@@ -34,7 +34,7 @@ export function Hero() {
             <span className="font-semibold text-ink">IITian &amp; expert supervision</span>.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/cbse-simulations" className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-semibold text-on-accent shadow-sm transition hover:opacity-90">
+            <Link to="/simulations" className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 font-semibold text-on-accent shadow-sm transition hover:opacity-90">
               Explore Simulations <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
             <Link to="/about" className="inline-flex items-center rounded-full border border-ink/20 bg-white/75 px-6 py-3 font-semibold text-ink transition hover:bg-white">Discover LuvUphysics</Link>

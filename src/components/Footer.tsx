@@ -18,10 +18,8 @@ export function Footer() {
         <div>
           <h2 className="mb-3 font-display text-base font-semibold">Quick links</h2>
           <ul className={col}>
-            <li><Link className={a} to="/cbse-simulations">CBSE Simulations</Link></li>
-            <li><Link className={a} to="/jee-mains-neet">JEE Mains/NEET</Link></li>
-            <li><Link className={a} to="/jee-advanced-olympiad">JEE Advanced + Olympiad</Link></li>
             <li><Link className={a} to="/3d-labs">3D Labs</Link></li>
+            <li><Link className={a} to="/complex-concepts">Complex Concepts</Link></li>
             <li><Link className={a} to="/about">About Us</Link></li>
             <li><Link className={a} to="/faq">FAQs</Link></li>
             <li><Link className={a} to="/feedback">Feedback</Link></li>

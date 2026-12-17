@@ -12,7 +12,7 @@ const C = (n: "About" | "WhyUs" | "FAQ" | "Disclaimer" | "Contact" | "Privacy" |
 const About = C("About"), WhyUs = C("WhyUs"), FAQ = C("FAQ"), Disclaimer = C("Disclaimer"), Contact = C("Contact"), Privacy = C("Privacy"), Terms = C("Terms");
 const Feedback = lazy(() => import("./pages/Forms").then((m) => ({ default: m.Feedback })));
 const RequestSimulation = lazy(() => import("./pages/Forms").then((m) => ({ default: m.RequestSimulation })));
-const TrackTopicsPage = lazy(() => import("./pages/Tracks").then((m) => ({ default: m.TrackTopicsPage })));
+const ComplexConceptsPage = lazy(() => import("./pages/Tracks").then((m) => ({ default: m.ComplexConceptsPage })));
 const Labs3DPage = lazy(() => import("./pages/Tracks").then((m) => ({ default: m.Labs3DPage })));
 
 function ScrollToTop() {
@@ -30,10 +30,8 @@ export default function App() {
         <Suspense fallback={<div className="container-x py-24 text-center text-muted" role="status">Loading…</div>}>
           <Routes>
             <Route path="/" element={<Home />} />
-            <Route path="/cbse-simulations" element={<TrackTopicsPage title="CBSE Simulations" intro="Interactive Physics simulations aligned with the CBSE curriculum." path="/cbse-simulations" />} />
-            <Route path="/jee-mains-neet" element={<TrackTopicsPage title="JEE Mains/NEET" intro="Concept-building Physics simulations for JEE Mains and NEET preparation." path="/jee-mains-neet" />} />
-            <Route path="/jee-advanced-olympiad" element={<TrackTopicsPage title="JEE Advanced + Olympiad" intro="Deep-dive Physics simulations for JEE Advanced and Olympiad problem solving." path="/jee-advanced-olympiad" />} />
             <Route path="/3d-labs" element={<Labs3DPage />} />
+            <Route path="/complex-concepts" element={<ComplexConceptsPage />} />
             <Route path="/simulations" element={<Simulations />} />
             <Route path="/simulations/:slug" element={<SimulationDetail />} />
             <Route path="/categories" element={<CategoriesIndex />} />

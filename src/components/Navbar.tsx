@@ -5,10 +5,8 @@ import { Logo } from "./Logo";
 
 const LINKS = [
   { to: "/", label: "Home", end: true },
-  { to: "/cbse-simulations", label: "CBSE Simulations" },
-  { to: "/jee-mains-neet", label: "JEE Mains/NEET" },
-  { to: "/jee-advanced-olympiad", label: "JEE Advanced + Olympiad" },
   { to: "/3d-labs", label: "3D Labs" },
+  { to: "/complex-concepts", label: "Complex Concepts" },
   { to: "/about", label: "About Us" },
   { to: "/request-simulation", label: "Request Simulation" },
   { to: "/feedback", label: "Feedback" },

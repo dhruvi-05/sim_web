@@ -70,56 +70,6 @@ export interface Simulation {
 }
 
 export const SIMULATIONS: Simulation[] = [
-  // ───────────────────────────── LIVE ─────────────────────────────
-  {
-    id: "sim001",
-    title: "Refractive Index Using Travelling Microscope",
-    slug: "refractive-index-travelling-microscope",
-    category: "optics",
-    status: "live",
-    file: "/sim-files/refractive-index-travelling-microscope.html",
-    thumbnail: "/assets/thumbnails/refractive-index-travelling-microscope.jpg",
-    description:
-      "Measure the refractive index of a glass slab by the apparent-depth method: focus a travelling microscope on a cross, through the slab, and on powder on the top face.",
-    intro:
-      "Work through the full laboratory procedure in 3D. Set up the microscope, read the vernier scale, record R₁, R₂ and R₃, and calculate the refractive index from your own observations.",
-    levels: ["CBSE 9–12", "Undergraduate"],
-    keywords: ["refractive index", "travelling microscope", "apparent depth", "glass slab", "vernier", "real depth", "practical", "lab"],
-    featured: true,
-    viewerHeight: 900,
-    contentNeedsReview: true,
-    objectives: [
-      "Explain why a point below a glass slab appears raised when viewed from above.",
-      "Read a vernier scale: main scale reading, vernier coincidence and least count.",
-      "Find real depth and apparent depth from three microscope readings (R₁, R₂, R₃).",
-      "Calculate the refractive index μ from your observations.",
-      "Compare how a constant direction of approach and mixed directions affect the result (backlash).",
-    ],
-    instructions: [
-      "Start with step 1: focus on the cross with no slab, then press Record R₁.",
-      "Press Place glass slab, refocus on the cross seen through the slab, and press Record R₂.",
-      "Press Sprinkle lycopodium to put powder on the top face, focus on it, and press Record R₃.",
-      "Judge focus by sharpness and by parallax: move the mouse across the eyepiece and look for the target sliding against the cross-hair.",
-      "Mouse wheel gives fine focus. Arrow keys move 0.01 mm, Shift+arrow 0.1 mm, PgUp/PgDn 1 mm.",
-      "Use the Overview, Slab, Side and Vernier buttons to change the view, and Show ray paths to see the refraction.",
-      "Repeat for more trials with New trial, then use Download CSV to keep your observation table.",
-      "Tick “Reveal the simulation’s true values” only after you have your own answer.",
-    ],
-    equations: [
-      { label: "Snell’s law (air → glass)", lines: ["sin i / sin r = μ"] },
-      { label: "Apparent depth (paraxial rays)", lines: ["d = t / μ   so   μ = t / d"] },
-      {
-        label: "From the three microscope readings",
-        lines: ["t = R₃ − R₁        d = R₃ − R₂", "μ = (R₃ − R₁) / (R₃ − R₂)"],
-      },
-    ],
-    observations: [
-      "The vernier zero error cancels in μ because only differences of readings are used.",
-      "Approaching each focus from the same direction cancels backlash; mixed directions do not.",
-      "The simulation includes dispersion, depth of field, working distance of the objective and spherical aberration. It does not model slab wedge or tilt, surface reflections, temperature, absorption or inhomogeneity.",
-    ],
-  },
-
   // ─────────────────── COMING SOON (placeholders) ───────────────────
   // Titles below are standard-curriculum placeholders so the library has shape.
   // Replace or delete them to match your real list of ~100 files.

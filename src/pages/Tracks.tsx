@@ -1,57 +1,24 @@
-import { Link } from "react-router-dom";
 import { PageHeader } from "../components/ui";
+import { SimulationCard } from "../components/SimulationCard";
+import { SIMULATIONS } from "../data/simulations";
 import { usePageMeta } from "../lib/meta";
+import { CategoryTiles } from "./Categories";
 
-const TOPICS = [
-  "Mathematical Tools",
-  "Units and Measurements",
-  "Motion in a Straight Line",
-  "Motion in a Plane",
-  "Laws of Motion",
-  "Work, Energy and Power",
-  "System of Particles and Rotational Motion",
-  "Gravitation",
-  "Mechanical Properties of Solids",
-  "Mechanical Properties of Fluids",
-  "Thermal Properties of Matter",
-  "Thermodynamics",
-  "Kinetic Theory",
-  "Oscillations",
-  "Waves",
-  "Electric Charges and Fields",
-  "Electrostatic Potential and Capacitance",
-  "Current Electricity",
-  "Moving Charges and Magnetism",
-  "Magnetism and Matter",
-  "Electromagnetic Induction",
-  "Alternating Current",
-  "Electromagnetic Waves",
-  "Ray Optics and Optical Instruments",
-  "Wave Optics",
-  "Dual Nature of Radiation and Matter",
-  "Atoms",
-  "Nuclei",
-  "Semiconductor Electronics: Materials, Devices and Simple Circuits",
-];
-
-export function TrackTopicsPage({ title, intro, path }: { title: string; intro: string; path: string }) {
-  usePageMeta({ title, description: intro, path });
+export function ComplexConceptsPage() {
+  usePageMeta({
+    title: "Complex Concepts",
+    description: "Explore major Physics categories through interactive simulations and visualisations.",
+    path: "/complex-concepts",
+  });
   return (
     <>
-      <PageHeader title={title} intro={intro} crumbs={[{ label: "Home", to: "/" }, { label: title }]} />
+      <PageHeader
+        title="Complex Concepts"
+        intro="Explore major Physics categories through interactive visualisations and simulations."
+        crumbs={[{ label: "Home", to: "/" }, { label: "Complex Concepts" }]}
+      />
       <section className="container-x py-12">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {TOPICS.map((topic) => (
-            <Link
-              key={topic}
-              to={`/simulations?q=${encodeURIComponent(topic)}`}
-              className="group rounded-2xl border border-line bg-card p-5 transition hover:-translate-y-0.5 hover:border-accent"
-            >
-              <h2 className="text-base font-semibold text-ink group-hover:text-accent">{topic}</h2>
-              <p className="mt-1.5 text-sm text-muted">Explore interactive simulations →</p>
-            </Link>
-          ))}
-        </div>
+        <CategoryTiles />
       </section>
     </>
   );
@@ -60,37 +27,30 @@ export function TrackTopicsPage({ title, intro, path }: { title: string; intro: 
 export function Labs3DPage() {
   usePageMeta({
     title: "3D Labs",
-    description: "Interactive 3D Physics laboratory experiments for Class 11 and Class 12.",
+    description: "Interactive 3D Physics laboratory experiments you can explore directly in your browser.",
     path: "/3d-labs",
   });
+  const live = SIMULATIONS.filter((s) => s.status === "live");
   return (
     <>
       <PageHeader
         title="3D Labs"
-        intro="Interactive 3D laboratory experiments organised by class."
+        intro="Interactive 3D laboratory experiments you can run directly in your browser."
         crumbs={[{ label: "Home", to: "/" }, { label: "3D Labs" }]}
       />
-      <section className="container-x space-y-12 py-12">
-        <div>
-          <h2 className="text-2xl font-bold text-ink">Class 11</h2>
-          <p className="mt-1 text-muted">Mechanics, properties of matter, thermal physics, and waves 3D lab experiments.</p>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Link to="/simulations" className="rounded-2xl border border-line bg-card p-6 transition hover:-translate-y-0.5 hover:border-accent">
-              <h3 className="text-lg font-semibold text-ink">Class 11 3D Experiments</h3>
-              <p className="mt-2 text-sm text-muted">Browse available Class 11 interactive simulations and virtual lab setups.</p>
-            </Link>
+      <section className="container-x py-12">
+        {live.length > 0 ? (
+          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {live.map((s) => (
+              <SimulationCard key={s.id} sim={s} />
+            ))}
           </div>
-        </div>
-        <div>
-          <h2 className="text-2xl font-bold text-ink">Class 12</h2>
-          <p className="mt-1 text-muted">Optics, electricity, magnetism, and modern physics 3D lab experiments.</p>
-          <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Link to="/simulations/refractive-index-travelling-microscope" className="rounded-2xl border border-line bg-card p-6 transition hover:-translate-y-0.5 hover:border-accent">
-              <h3 className="text-lg font-semibold text-ink">Refractive Index Using Travelling Microscope</h3>
-              <p className="mt-2 text-sm text-muted">Measure the refractive index of a glass slab using the apparent-depth method in 3D.</p>
-            </Link>
+        ) : (
+          <div className="rounded-2xl border border-line bg-card p-8 text-center">
+            <p className="text-lg font-semibold text-ink">New 3D Labs coming soon.</p>
+            <p className="mt-1 text-sm text-muted">Interactive 3D laboratory experiments are currently being prepared.</p>
           </div>
-        </div>
+        )}
       </section>
     </>
   );
