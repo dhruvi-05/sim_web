@@ -21,7 +21,7 @@ npm run check:sims   # verify every "live" registry entry has its file
      file: "/sim-files/<name>.html", description: "…", levels: ["CBSE 9–12"], keywords: ["…"] }
    ```
    Optional fields (`objectives`, `instructions`, `equations`, `observations`, `thumbnail`, `intro`) render on the simulation page only when supplied.
-   Set `is3D: true` if the simulation has a real 3D scene; only those appear on the **3D Labs** page. Set `featured: true` to show it as the large card on the home page.
+   Set `recordsReadings: true` if the learner can record readings (it then appears on the **3D Labs** page); every other live simulation appears on **Complex Concepts**, never both. Set `featured: true` to show it as the large card on the home page.
 3. For a thumbnail, save a 960×600 JPEG as `public/assets/thumbnails/<slug>.jpg` and set `thumbnail`. Without one, a category tile is shown.
 4. Run `npm run check:sims`, open the page, and test it. Only then set `status: "live"`.
 
