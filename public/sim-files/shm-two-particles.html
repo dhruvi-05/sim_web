@@ -1,0 +1,141 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>SHM of Two Particles</title>
+<style>
+body{margin:0;font:16px/1.6 system-ui,sans-serif;background:#f4f6fa;color:#182033}
+main{max-width:960px;margin:auto;padding:16px}h1{font-size:1.5rem;margin:.3em 0}h3{margin:.2em 0}h4{margin:.8em 0 0;color:#3949ab}
+.card{background:#fff;border:1px solid #dde2ee;border-radius:12px;padding:14px 16px;margin:12px 0;overflow-x:auto}
+nav{display:flex;gap:8px;flex-wrap:wrap}button,select,input{font:inherit;padding:6px 10px;border-radius:8px;border:1px solid #b9c1d6;background:#fff;color:inherit}
+button{cursor:pointer}button.on{background:#3949ab;color:#fff}
+.row{display:flex;gap:10px 18px;flex-wrap:wrap;align-items:center;margin:8px 0}input[type=number]{width:80px}
+canvas{width:100%;display:block}.tab{display:none}.tab.on{display:block}
+.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;line-height:1.25;margin:0 3px}
+.fr span:first-child{border-bottom:1px solid;padding:0 4px}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #dde2ee;padding:8px;text-align:center}
+#status{font-weight:600;min-height:1.6em}.red{color:#d32f2f}.blue{color:#1565c0}
+</style></head><body><main>
+<h1>SHM of two particles: same phase, meeting, opposite phase</h1>
+<nav><button class="on" data-t="sim">Simulation</button><button data-t="con">Concepts</button><button data-t="num">10 Numericals</button></nav>
+
+<div id="sim" class="tab on"><div class="card">
+<div class="row"><label>Case <select id="cs"><option value="a">(a) Opposite extremes</option><option value="b">(b) Mean, same direction</option><option value="c">(c) Mean, opposite directions</option></select></label>
+<label class="red">T₁ (s) <input id="t1" type="number" min="0.2" max="20" step="0.1" value="2"></label>
+<label class="blue">T₂ (s) <input id="t2" type="number" min="0.2" max="20" step="0.1" value="3"></label></div>
+<div class="row"><button id="play">▶ Play</button><button id="reset">Reset</button>
+<label>Speed <input id="sp" type="range" min="0.05" max="2" step="0.05" value="0.4"></label>
+<label><input id="ap" type="checkbox" checked> Pause at each event</label></div>
+<div class="row">Jump to next: <button data-j="same">Same phase</button><button data-j="meet">Meeting</button><button data-j="opp">Opposite phase</button></div>
+<div id="status"></div><canvas id="cv"></canvas></div>
+<div class="card"><h3>Event times for these values</h3><div id="ev"></div></div></div>
+
+<div id="con" class="tab">
+<section class="card"><h3>Core concepts</h3>
+<p><b>Phase</b> φ is the angle of the reference circle. With x = A sin φ, φ = ωt + δ and ω = 2π/T. Phase fixes both position and direction of motion.</p>
+<p><b>Same phase:</b> φ₁ − φ₂ = 2πn. Same position, same direction of motion.<br>
+<b>Opposite phase:</b> φ₁ − φ₂ = (2n+1)π. Positions are mirror images (x₁ = −x₂) and directions are opposite.<br>
+<b>Meeting:</b> x₁ = x₂, so sin φ₁ = sin φ₂. This gives <i>two</i> possibilities: φ₁ − φ₂ = 2πn (same phase) <b>or</b> φ₁ + φ₂ = (2m+1)π (crossing).</p>
+<p><b>Relative angular speed:</b> the phase difference changes at ω₁ − ω₂. It takes T₁T₂/(T₂−T₁) to change by 2π, and half of that to change by π. The phase sum changes at ω₁ + ω₂.</p>
+<p><b>Assumptions:</b> equal amplitude A, same line, same mean position, no collision, and T₁ &lt; T₂. If T₁ &gt; T₂, use |T₂ − T₁|. In the formulas n, m are whole numbers; in n-type formulas n = 0 is the starting instant, and in (2n+1) or (2m+1) formulas n, m start from 0.</p></section>
+<section class="card"><h3>Case (a): Initially at opposite extremes</h3>
+<p><b>Equations:</b> x₁ = A cos ω₁t, &nbsp; x₂ = −A cos ω₂t<br><b>Phases:</b> φ₁ = ω₁t + π/2, &nbsp; φ₂ = ω₂t + 3π/2<br><b>Phase difference:</b> Δφ = φ₁ − φ₂ = (ω₁ − ω₂)t − π</p>
+<h4>(I) Same phase: Δφ = 2πn</h4><p>(ω₁ − ω₂)t = (2n + 1)π &nbsp;⇒&nbsp; t = (2n + 1) <span class="fr"><span>T₁T₂</span><span>2(T₂ − T₁)</span></span><br><b>First time after start: <span class="fr"><span>T₁T₂</span><span>2(T₂ − T₁)</span></span></b></p>
+<h4>(II) Meeting: x₁ = x₂</h4><p>Either they are in the same phase (times in part I), or φ₁ + φ₂ = (2m + 1)π, where they cross moving in opposite directions:<br>(ω₁ + ω₂)t = (2m + 1)π &nbsp;⇒&nbsp; t = (2m + 1) <span class="fr"><span>T₁T₂</span><span>2(T₁ + T₂)</span></span><br><b>First meeting: <span class="fr"><span>T₁T₂</span><span>2(T₁ + T₂)</span></span></b></p>
+<h4>(III) Opposite phase: Δφ = (2n + 1)π</h4><p>(ω₁ − ω₂)t = 2nπ &nbsp;⇒&nbsp; t = n <span class="fr"><span>T₁T₂</span><span>T₂ − T₁</span></span><br><b>First time after start: <span class="fr"><span>T₁T₂</span><span>T₂ − T₁</span></span></b></p></section><section class="card"><h3>Case (b): At mean position, moving in the same direction</h3>
+<p><b>Equations:</b> x₁ = A sin ω₁t, &nbsp; x₂ = A sin ω₂t<br><b>Phases:</b> φ₁ = ω₁t, &nbsp; φ₂ = ω₂t<br><b>Phase difference:</b> Δφ = φ₁ − φ₂ = (ω₁ − ω₂)t</p>
+<h4>(I) Same phase: Δφ = 2πn</h4><p>(ω₁ − ω₂)t = 2nπ &nbsp;⇒&nbsp; t = n <span class="fr"><span>T₁T₂</span><span>T₂ − T₁</span></span><br><b>First time after start: <span class="fr"><span>T₁T₂</span><span>T₂ − T₁</span></span></b></p>
+<h4>(II) Meeting: x₁ = x₂</h4><p>Either they are in the same phase (times in part I), or φ₁ + φ₂ = (2m + 1)π, where they cross moving in opposite directions:<br>(ω₁ + ω₂)t = (2m + 1)π &nbsp;⇒&nbsp; t = (2m + 1) <span class="fr"><span>T₁T₂</span><span>2(T₁ + T₂)</span></span><br><b>First meeting: <span class="fr"><span>T₁T₂</span><span>2(T₁ + T₂)</span></span></b></p>
+<h4>(III) Opposite phase: Δφ = (2n + 1)π</h4><p>(ω₁ − ω₂)t = (2n + 1)π &nbsp;⇒&nbsp; t = (2n + 1) <span class="fr"><span>T₁T₂</span><span>2(T₂ − T₁)</span></span><br><b>First time after start: <span class="fr"><span>T₁T₂</span><span>2(T₂ − T₁)</span></span></b></p></section><section class="card"><h3>Case (c): At mean position, moving in opposite directions</h3>
+<p><b>Equations:</b> x₁ = A sin ω₁t, &nbsp; x₂ = −A sin ω₂t<br><b>Phases:</b> φ₁ = ω₁t, &nbsp; φ₂ = ω₂t + π<br><b>Phase difference:</b> Δφ = φ₁ − φ₂ = (ω₁ − ω₂)t − π</p>
+<h4>(I) Same phase: Δφ = 2πn</h4><p>(ω₁ − ω₂)t = (2n + 1)π &nbsp;⇒&nbsp; t = (2n + 1) <span class="fr"><span>T₁T₂</span><span>2(T₂ − T₁)</span></span><br><b>First time after start: <span class="fr"><span>T₁T₂</span><span>2(T₂ − T₁)</span></span></b></p>
+<h4>(II) Meeting: x₁ = x₂</h4><p>Either they are in the same phase (times in part I), or φ₁ + φ₂ = (2m + 1)π, where they cross moving in opposite directions:<br>(ω₁ + ω₂)t = 2mπ &nbsp;⇒&nbsp; t = m <span class="fr"><span>T₁T₂</span><span>T₁ + T₂</span></span><br><b>First meeting: <span class="fr"><span>T₁T₂</span><span>T₁ + T₂</span></span></b></p>
+<h4>(III) Opposite phase: Δφ = (2n + 1)π</h4><p>(ω₁ − ω₂)t = 2nπ &nbsp;⇒&nbsp; t = n <span class="fr"><span>T₁T₂</span><span>T₂ − T₁</span></span><br><b>First time after start: <span class="fr"><span>T₁T₂</span><span>T₂ − T₁</span></span></b></p></section>
+<section class="card"><h3>Summary (n = 0, 1, 2 …)</h3><table><tr><th>Case</th><th>Same phase</th><th>Opposite phase</th><th>First meeting</th></tr>
+<tr><td>(a) opposite extremes</td><td>(2n+1) <span class="fr"><span>T₁T₂</span><span>2(T₂ − T₁)</span></span></td><td>n <span class="fr"><span>T₁T₂</span><span>T₂ − T₁</span></span></td><td><span class="fr"><span>T₁T₂</span><span>2(T₁ + T₂)</span></span></td></tr>
+<tr><td>(b) mean, same direction</td><td>n <span class="fr"><span>T₁T₂</span><span>T₂ − T₁</span></span></td><td>(2n+1) <span class="fr"><span>T₁T₂</span><span>2(T₂ − T₁)</span></span></td><td><span class="fr"><span>T₁T₂</span><span>2(T₁ + T₂)</span></span></td></tr>
+<tr><td>(c) mean, opposite directions</td><td>(2n+1) <span class="fr"><span>T₁T₂</span><span>2(T₂ − T₁)</span></span></td><td>n <span class="fr"><span>T₁T₂</span><span>T₂ − T₁</span></span></td><td><span class="fr"><span>T₁T₂</span><span>T₁ + T₂</span></span></td></tr></table></section>
+<section class="card"><h3>Points students often miss</h3><ul>
+<li>Every same-phase instant is also a meeting. A meeting need not be a same-phase instant.</li>
+<li>In opposite phase the particles meet only if both are at the mean position.</li>
+<li>If T₁ = T₂ = T, the phase difference never changes. (a): always opposite phase, meet at t = T/4 + nT/2. (b): always together. (c): always opposite phase, meet at t = nT/2.</li>
+<li>With unequal amplitudes, same-phase and opposite-phase times are unchanged, but meeting times must be found from A₁ sin φ₁ = A₂ sin φ₂.</li></ul></section></div>
+
+<div id="num" class="tab"><section class="card"><h3>Q1. Basic: opposite extremes <small>case (a)</small></h3><p>Two particles with periods 2 s and 3 s start from opposite extremes. Find the first time they (i) meet, (ii) are in the same phase, (iii) are again in opposite phase.</p>
+<details><summary>Show solution</summary><ul><li>Meet: t = T₁T₂ / 2(T₁+T₂) = 6/10 = <b>0.6 s</b></li><li>Same phase: t = T₁T₂ / 2(T₂−T₁) = 6/2 = <b>3 s</b></li><li>Opposite phase: t = T₁T₂ / (T₂−T₁) = <b>6 s</b></li></ul></details>
+<button onclick="load('a',2,3)">Run in simulation</button></section><section class="card"><h3>Q2. Basic: same direction from mean <small>case (b)</small></h3><p>Periods are 3 s and 5 s. Both start from the mean position in the same direction. Find the first meeting, first opposite phase and first same phase after t = 0.</p>
+<details><summary>Show solution</summary><ul><li>Meet: t = 15 / (2×8) = <b>0.9375 s</b></li><li>Opposite phase: t = 15 / (2×2) = <b>3.75 s</b></li><li>Same phase: t = 15/2 = <b>7.5 s</b></li></ul></details>
+<button onclick="load('b',3,5)">Run in simulation</button></section><section class="card"><h3>Q3. Basic: opposite directions from mean <small>case (c)</small></h3><p>Periods are 4 s and 6 s. Both start from the mean position in opposite directions. Find the three first times.</p>
+<details><summary>Show solution</summary><ul><li>Meet: t = T₁T₂/(T₁+T₂) = 24/10 = <b>2.4 s</b></li><li>Same phase: t = T₁T₂/2(T₂−T₁) = 24/4 = <b>6 s</b></li><li>Opposite phase: t = T₁T₂/(T₂−T₁) = 24/2 = <b>12 s</b></li></ul></details>
+<button onclick="load('c',4,6)">Run in simulation</button></section><section class="card"><h3>Q4. Meeting position <small>case (b)</small></h3><p>A = 10 cm, T₁ = 2 s, T₂ = 6 s, both start from the mean in the same direction. Where do they first meet, and where are they when first in the same phase?</p>
+<details><summary>Show solution</summary><ul><li>First meeting: t = 12/16 = 0.75 s</li><li>x = 10 sin(π × 0.75) = 5√2 = <b>7.07 cm</b></li><li>Same phase: t = 12/4 = 3 s, x = 10 sin 3π = <b>0 (mean position, both moving in the negative direction)</b></li></ul></details>
+<button onclick="load('b',2,6)">Run in simulation</button></section><section class="card"><h3>Q5. First three meetings <small>case (a)</small></h3><p>Periods 3 s and 7 s, starting from opposite extremes. Find the first three meeting times.</p>
+<details><summary>Show solution</summary><ul><li>Crossing times: (2m+1) × 21/20 = 1.05, 3.15, 5.25 … s</li><li>Same-phase times: (2n+1) × 21/8 = 2.625, 7.875 … s</li><li>Merge the two lists in order: <b>1.05 s, 2.625 s, 3.15 s</b></li><li>Note: using only the crossing formula misses 2.625 s.</li></ul></details>
+<button onclick="load('a',3,7)">Run in simulation</button></section><section class="card"><h3>Q6. Find the unknown period <small>case (c)</small></h3><p>Particles start from the mean in opposite directions. T₁ = 2 s and they are first in the same phase at 5 s. If T₂ > T₁, find T₂ and the first meeting time.</p>
+<details><summary>Show solution</summary><ul><li>2T₂ / 2(T₂−2) = 5 ⇒ T₂ = 5T₂ − 10</li><li><b>T₂ = 2.5 s</b></li><li>First meeting: t = (2×2.5)/4.5 = 10/9 = <b>1.11 s</b></li></ul></details>
+<button onclick="load('c',2,2.5)">Run in simulation</button></section><section class="card"><h3>Q7. Find both periods <small>case (b)</small></h3><p>Starting from the mean in the same direction, two particles first meet at 1 s and are first in the same phase at 6 s. Find T₁ and T₂ (T₁ < T₂).</p>
+<details><summary>Show solution</summary><ul><li>Same phase: 1/T₁ − 1/T₂ = 1/6</li><li>First meeting: 1/T₁ + 1/T₂ = 1/(2×1) = 1/2</li><li>Adding: 2/T₁ = 2/3 ⇒ <b>T₁ = 3 s</b></li><li>1/T₂ = 1/2 − 1/3 ⇒ <b>T₂ = 6 s</b></li></ul></details>
+<button onclick="load('b',3,6)">Run in simulation</button></section><section class="card"><h3>Q8. Number of oscillations <small>case (b)</small></h3><p>Periods are 1.5 s and 1.6 s, starting from the mean in the same direction. When are they first in the same phase again, and how many oscillations has each completed?</p>
+<details><summary>Show solution</summary><ul><li>t = (1.5×1.6)/0.1 = <b>24 s</b></li><li>N₁ = 24/1.5 = <b>16</b>, N₂ = 24/1.6 = <b>15</b></li><li>The faster one has gained exactly one full oscillation.</li></ul></details>
+<button onclick="load('b',1.5,1.6)">Run in simulation</button></section><section class="card"><h3>Q9. Two simple pendulums <small>case (b)</small></h3><p>Pendulums of length 1.00 m and 1.21 m pass the mean position together in the same direction (take g = π² m/s²). After how many oscillations of the shorter one are they in the same phase again?</p>
+<details><summary>Show solution</summary><ul><li>T = 2π√(L/g) ⇒ T₁ = 2 s, T₂ = 2.2 s</li><li>t = (2×2.2)/0.2 = 22 s</li><li>Oscillations of shorter pendulum = 22/2 = <b>11</b> (longer one: 10)</li></ul></details>
+<button onclick="load('b',2,2.2)">Run in simulation</button></section><section class="card"><h3>Q10. Two spring–block oscillators <small>case (a)</small></h3><p>Two 1 kg blocks on springs of k₁ = 16π² N/m and k₂ = 4π² N/m are released from opposite extremes (same A, same mean position; ignore collision). Find the first meeting time and position, and the first same-phase time.</p>
+<details><summary>Show solution</summary><ul><li>T = 2π√(m/k) ⇒ T₁ = 0.5 s, T₂ = 1 s</li><li>Meet: t = 0.5 / (2×1.5) = <b>1/6 s</b></li><li>x = A cos(4π × 1/6) = <b>−A/2</b> (block 2’s side of the mean)</li><li>Same phase: t = 0.5 / (2×0.5) = <b>0.5 s</b></li></ul></details>
+<button onclick="load('a',0.5,1)">Run in simulation</button></section></div>
+</main><script>
+const $=id=>document.getElementById(id),TAU=2*Math.PI;
+let t=0,run=false,last=null,T1=2,T2=3,C='a',E={},flash='';
+const delta=()=>C=='a'?[Math.PI/2,3*Math.PI/2]:C=='b'?[0,0]:[0,Math.PI];
+const phase=(i,s)=>TAU*s/(i?T2:T1)+delta()[i];
+function times(){
+ const w1=TAU/T1,w2=TAU/T2,d=delta(),D=d[0]-d[1],S=d[0]+d[1],dw=w1-w2,N=60;
+ const solve=(rate,off,target,step)=>{const r=[];if(Math.abs(rate)<1e-9)return r;
+  for(let k=-400;k<=400;k++){const x=(target+k*step-off)/rate;if(x>1e-7)r.push(x)}return r.sort((a,b)=>a-b).slice(0,N)};
+ E.same=solve(dw,D,0,TAU);E.opp=solve(dw,D,Math.PI,TAU);
+ const cross=solve(w1+w2,S,Math.PI,TAU);
+ E.meet=[...E.same,...cross].sort((a,b)=>a-b).filter((v,i,a)=>!i||v-a[i-1]>1e-6).slice(0,N);
+}
+const NAME={same:'Same phase',meet:'Meeting',opp:'Opposite phase'};
+const next=(k,s)=>E[k].find(v=>v>s+1e-6);
+function label(s){return Object.keys(NAME).filter(k=>E[k].some(v=>Math.abs(v-s)<1e-6)).map(k=>NAME[k])}
+function setup(){
+ T1=Math.min(20,Math.max(.2,+$('t1').value||2));T2=Math.min(20,Math.max(.2,+$('t2').value||3));C=$('cs').value;
+ t=0;run=false;flash='';times();
+ let h='<table><tr><th>Event</th><th>First five times after t = 0 (s)</th></tr>';
+ for(const k in NAME)h+=`<tr><td>${NAME[k]}</td><td>${E[k].slice(0,5).map(v=>+v.toFixed(4)).join(', ')||(k=='meet'?'always together':'no separate instants (phase difference is constant)')}</td></tr>`;
+ $('ev').innerHTML=h+'</table>';draw();
+}
+function draw(){
+ const c=$('cv'),W=c.clientWidth||600,H=560,r=devicePixelRatio||1;
+ c.width=W*r;c.height=H*r;c.style.height=H+'px';const g=c.getContext('2d');g.scale(r,r);g.font='13px system-ui';
+ const line=(a,b,x,y,col,w=1)=>{g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(a,b);g.lineTo(x,y);g.stroke()};
+ const dot=(x,y,col,n)=>{g.fillStyle=col;g.beginPath();g.arc(x,y,10,0,TAU);g.fill();g.fillStyle='#fff';g.fillText(n,x-3.5,y+4.5)};
+ const col=['#d32f2f','#1565c0'],mid=W/2,A=W/2-40,p=[phase(0,t),phase(1,t)],x=p.map(v=>mid+A*Math.sin(v));
+ const R=Math.min(65,W/4-20);
+ p.forEach((v,i)=>{const cx=W*(i?.75:.25),cy=90;g.strokeStyle=col[i];g.lineWidth=1.5;g.beginPath();g.arc(cx,cy,R,0,TAU);g.stroke();
+  const px=cx+R*Math.sin(v),py=cy+R*Math.cos(v);line(cx,cy,px,py,col[i],2);line(cx-R,cy,cx+R,cy,'#ccd');dot(px,py,col[i],i+1);
+  g.fillStyle=col[i];g.fillText(`φ${i?'₂':'₁'} = ${(((v%TAU)+TAU)%TAU*180/Math.PI).toFixed(1)}°`,cx-30,cy+R+22)});
+ line(mid,185,mid,285,'#888');g.fillStyle='#555';g.fillText('−A',mid-A-8,298);g.fillText('mean',mid-15,298);g.fillText('+A',mid+A-8,298);
+ [215,255].forEach((y,i)=>{line(mid-A,y,mid+A,y,'#bbc',2);dot(x[i],y,col[i],i+1)});
+ if(Math.abs(x[0]-x[1])<1)line(x[0],215,x[0],255,'#2e7d32',3);
+ const gy=430,gh=90,span=2*Math.max(T1,T2),t0=Math.max(0,t-span*.7),X=s=>30+(s-t0)/span*(W-45);
+ line(30,gy,W-15,gy,'#889');line(30,gy-gh,30,gy+gh,'#889');g.fillStyle='#555';g.fillText('x–t graph',36,gy-gh-8);g.fillText('+A',6,gy-gh+5);g.fillText('−A',6,gy+gh);
+ for(let i=0;i<2;i++){g.strokeStyle=col[i];g.lineWidth=2;g.beginPath();for(let k=0;k<=500;k++){const s=t0+span*k/500,y=gy-gh*Math.sin(phase(i,s));k?g.lineTo(X(s),y):g.moveTo(X(s),y)}g.stroke()}
+ E.meet.filter(s=>s>=t0&&s<=t0+span).forEach(s=>{g.fillStyle='#2e7d32';g.beginPath();g.arc(X(s),gy-gh*Math.sin(phase(0,s)),4,0,TAU);g.fill()});
+ line(X(t),gy-gh,X(t),gy+gh,'#222');g.fillStyle='#555';g.fillText(`${t0.toFixed(1)} s`,32,H-8);g.fillText(`${(t0+span).toFixed(1)} s`,W-55,H-8);
+ $('status').textContent=`t = ${t.toFixed(4)} s   ${flash}`;$('play').textContent=run?'⏸ Pause':'▶ Play';
+}
+function frame(now){
+ if(run&&last!==null){let n=t+Math.min(.05,(now-last)/1000)*+$('sp').value;
+  const e=Math.min(...Object.keys(NAME).map(k=>next(k,t)??Infinity));
+  if(e<=n){flash='● '+label(e).join(' + ')+` at ${+e.toFixed(4)} s`;if($('ap').checked){n=e;run=false}}
+  t=n;draw()}
+ last=now;requestAnimationFrame(frame);
+}
+$('play').onclick=()=>{run=!run;draw()};$('reset').onclick=setup;
+['cs','t1','t2'].forEach(i=>$(i).onchange=setup);
+document.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>{const k=b.dataset.j,v=next(k,t);run=false;
+ if(v===undefined)flash='No further separate '+NAME[k].toLowerCase()+' instant';else{t=v;flash='● '+label(v).join(' + ')}draw()});
+function tab(n){document.querySelectorAll('.tab').forEach(e=>e.classList.toggle('on',e.id==n));
+ document.querySelectorAll('nav button').forEach(e=>e.classList.toggle('on',e.dataset.t==n));if(n=='sim')draw()}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>tab(b.dataset.t));
+function load(c,a,b){$('cs').value=c;$('t1').value=a;$('t2').value=b;tab('sim');setup();scrollTo(0,0)}
+addEventListener('resize',draw);setup();requestAnimationFrame(frame);
+</script></body></html>

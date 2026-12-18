@@ -30,7 +30,7 @@ export function Labs3DPage() {
     description: "Interactive 3D Physics laboratory experiments you can explore directly in your browser.",
     path: "/3d-labs",
   });
-  const live = SIMULATIONS.filter((s) => s.status === "live");
+  const live = SIMULATIONS.filter((s) => s.status === "live" && s.is3D);
   return (
     <>
       <PageHeader

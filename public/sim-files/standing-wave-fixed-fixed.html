@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Standing waves: string fixed at both ends</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f1420;color:#e8ecf4;font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif;padding:16px}
+main{max-width:1200px;margin:auto}
+h1{font-size:21px;margin:0 0 2px} h2{font-size:14px;margin:0 0 8px;color:#9fb4d8}
+p.sub{margin:0 0 12px;color:#9aa6bd}
+canvas{width:100%;display:block;background:#161d2e;border-radius:10px}
+#string{height:380px} #trace{height:170px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;margin-top:12px}
+.card{background:#161d2e;border-radius:10px;padding:12px}
+label{display:block;margin:8px 0 0} label b{float:right;color:#ffd166}
+input[type=range]{width:100%}
+button{background:#2b3a5c;color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer;margin:4px 4px 0 0}
+button.on{background:#3b82f6}
+.chk label{display:inline-block;margin:4px 12px 4px 0}
+table{width:100%;border-collapse:collapse} td,th{padding:3px 4px;text-align:right;border-bottom:1px solid #26314a}
+tbody tr{cursor:pointer} tbody tr.sel{background:#2b4a80}
+.eq{font-family:Consolas,monospace;color:#8ee3a1;margin:4px 0;overflow-wrap:anywhere}
+#warn{color:#ffb4a2;min-height:1.4em;margin-top:4px}
+</style>
+</head>
+<body>
+<main>
+<h1>Standing waves: string fixed at both ends</h1>
+<p class="sub">Boundary conditions: y(0,t) = 0 and y(L,t) = 0, so L = nλ/2 and every harmonic is allowed (n = 1, 2, 3 …).</p>
+<canvas id="string" role="img" aria-label="Animated string"></canvas>
+<div id="warn"></div>
+<div>
+<button id="play">Pause</button><button id="step">Step ⅛ period</button><button id="reset">Reset time</button><button id="snap">Save picture (PNG)</button>
+</div>
+<div class="grid">
+<div class="card"><h2>Parameters</h2>
+<label>Mode number, n <b id="vn"></b><input id="n" type="range" min="1" max="10" step="1" value="1"></label>
+<label>Amplitude at antinode, A <b id="vA"></b><input id="A" type="range" min="0.5" max="10" step="0.5" value="5"></label>
+<label>String length, L <b id="vL"></b><input id="L" type="range" min="0.2" max="3" step="0.05" value="1"></label>
+<label>Tension, T <b id="vT"></b><input id="T" type="range" min="1" max="200" step="1" value="40"></label>
+<label>Mass per unit length, μ <b id="vm"></b><input id="mu" type="range" min="0.5" max="20" step="0.5" value="4"></label>
+<label>Slow motion <b id="vs"></b><input id="slow" type="range" min="1.3" max="3.3" step="0.01" value="2"></label>
+</div>
+<div class="card"><h2>Show</h2>
+<div class="chk">
+<label><input type="checkbox" id="cInc" checked> <span style="color:#ff6b6b">Wave moving right →</span></label>
+<label><input type="checkbox" id="cRef" checked> <span style="color:#4ecdc4">Wave moving left ←</span></label>
+<label><input type="checkbox" id="cEnv" checked> Envelope</label>
+<label><input type="checkbox" id="cNod" checked> Nodes (N) and antinodes (A)</label>
+<label><input type="checkbox" id="cPar" checked> String particles</label>
+</div>
+<h2 style="margin-top:14px">Calculated values</h2>
+<div id="out"></div>
+</div>
+<div class="card"><h2>Allowed frequencies (click a row)</h2>
+<table><thead><tr><th>n</th><th>Harmonic</th><th>f (Hz)</th><th>λ (m)</th></tr></thead><tbody id="tb"></tbody></table>
+</div>
+</div>
+<div class="card" style="margin-top:12px"><h2>Motion of one particle (gold dot): displacement against time</h2>
+<label>Particle position, x/L <b id="vp"></b><input id="p" type="range" min="0" max="1" step="0.005" value="0.25"></label>
+<canvas id="trace" role="img" aria-label="Displacement-time graph"></canvas>
+</div>
+</main>
+<script>
+const FREE = false;
+const $ = id => document.getElementById(id);
+let phase = 0, running = true, last = null;
+
+// harmonic number for mode index n
+const harm = n => FREE ? 2*n-1 : n;
+
+function state(){
+  const n=+$('n').value, A=+$('A').value, L=+$('L').value, T=+$('T').value, mu=+$('mu').value/1000;
+  const slow=Math.pow(10,+$('slow').value), v=Math.sqrt(T/mu), h=harm(n);
+  const f=h*v/((FREE?4:2)*L), lam=v/f;
+  return {n,h,A,L,T,mu,v,f,lam,k:2*Math.PI/lam,w:2*Math.PI*f,slow,p:+$('p').value};
+}
+// positions in units of L
+function nodes(s){const a=[];for(let i=0;i<(FREE?s.n:s.n+1);i++)a.push(FREE?2*i/s.h:i/s.n);return a}
+function antinodes(s){const a=[];for(let i=0;i<s.n;i++)a.push(FREE?(2*i+1)/s.h:(i+0.5)/s.n);return a}
+
+function setup(c){
+  const d=window.devicePixelRatio||1, w=c.clientWidth, h=c.clientHeight;
+  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
+  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);
+  g.fillStyle='#161d2e';g.fillRect(0,0,w,h);return [g,w,h];
+}
+function line(g,x1,y1,x2,y2,col,wd,dash){g.strokeStyle=col;g.lineWidth=wd||1;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([])}
+function dot(g,x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function text(g,t,x,y,col,al){g.fillStyle=col||'#9aa6bd';g.font='12px system-ui';g.textAlign=al||'center';g.fillText(t,x,y)}
+
+function drawString(s){
+  const [g,w,h]=setup($('string'));
+  const x0=42,x1=w-30,mid=h/2-8,scale=(h*0.36)/10; // pixels per cm
+  const X=u=>x0+u*(x1-x0), Y=y=>mid-y*scale;
+  const curve=(fn,col,wd,dash)=>{g.strokeStyle=col;g.lineWidth=wd;g.setLineDash(dash||[]);g.beginPath();
+    for(let i=0;i<=600;i++){const u=i/600,y=Y(fn(u*s.L));i?g.lineTo(X(u),y):g.moveTo(X(u),y)}g.stroke();g.setLineDash([])};
+  for(let y=-10;y<=10;y+=5){line(g,x0,Y(y),x1,Y(y),'#232d45');text(g,y,x0-14,Y(y)+4,null,'right')}
+  text(g,'y (cm), not to the same scale as x',x0,14,null,'left');
+  if($('cEnv').checked){curve(x=>s.A*Math.sin(s.k*x),'#7b88a8',1,[5,5]);curve(x=>-s.A*Math.sin(s.k*x),'#7b88a8',1,[5,5])}
+  if($('cInc').checked)curve(x=>s.A/2*Math.sin(s.k*x-phase),'#ff6b6b',1.5);
+  if($('cRef').checked)curve(x=>s.A/2*Math.sin(s.k*x+phase),'#4ecdc4',1.5);
+  const yAt=x=>s.A*Math.sin(s.k*x)*Math.cos(phase);
+  curve(yAt,'#ffffff',3.5);
+  if($('cPar').checked)for(let i=1;i<(FREE?41:40);i++)dot(g,X(i/40),Y(yAt(i/40*s.L)),2.6,'#a9c6ff');
+  // supports
+  g.fillStyle='#8a94ab';g.fillRect(x0-7,mid-28,7,56);
+  if(FREE){line(g,x1,Y(11),x1,Y(-11),'#8a94ab',3);g.strokeStyle='#ffd166';g.lineWidth=3;g.beginPath();g.arc(x1,Y(yAt(s.L)),7,0,7);g.stroke();text(g,'free end (ring)',x1-10,h-44,null,'right')}
+  else g.fillRect(x1,mid-28,7,56);
+  if($('cNod').checked){
+    for(const u of nodes(s)){dot(g,X(u),mid,5,'#ff4d6d');text(g,'N',X(u),mid+22,'#ff4d6d')}
+    for(const u of antinodes(s)){line(g,X(u),Y(s.A),X(u),Y(-s.A),'#8ee3a1',1,[2,4]);text(g,'A',X(u),Y(s.A)-9,'#8ee3a1')}
+  }
+  dot(g,X(s.p),Y(yAt(s.p*s.L)),6,'#ffd166');
+  line(g,x0,h-28,x1,h-28,'#7b88a8');
+  for(let i=0;i<=4;i++){const u=i/4;line(g,X(u),h-32,X(u),h-24,'#7b88a8');text(g,(u*s.L).toFixed(2)+' m',X(u),h-10)}
+}
+
+function drawTrace(s){
+  const [g,w,h]=setup($('trace'));
+  const x0=42,x1=w-30,mid=h/2,sc=(h*0.4)/10, amp=s.A*Math.sin(s.k*s.p*s.L);
+  line(g,x0,mid,x1,mid,'#7b88a8');line(g,x0,8,x0,h-8,'#7b88a8');
+  text(g,'+10 cm',x0-3,mid-10*sc+4,null,'right');text(g,'−10',x0-3,mid+10*sc+4,null,'right');
+  g.strokeStyle='#ffd166';g.lineWidth=2;g.beginPath();
+  for(let i=0;i<=400;i++){const y=mid-amp*Math.cos(i/400*4*Math.PI)*sc,x=x0+i/400*(x1-x0);i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();
+  const frac=(phase/(4*Math.PI))%1, cx=x0+frac*(x1-x0);
+  line(g,cx,8,cx,h-8,'#ffffff55');dot(g,cx,mid-amp*Math.cos(phase)*sc,5,'#ffd166');
+  text(g,'two periods = '+(2000/s.f).toPrecision(3)+' ms',x1,h-6,null,'right');
+}
+
+function info(){
+  const s=state();
+  $('vn').textContent=FREE?`${s.n} (harmonic ${s.h})`:`${s.n}`;
+  $('vA').textContent=s.A.toFixed(1)+' cm';$('vL').textContent=s.L.toFixed(2)+' m';
+  $('vT').textContent=s.T+' N';$('vm').textContent=(s.mu*1000).toFixed(1)+' g/m';
+  $('vs').textContent=Math.round(s.slow)+'× slower';
+  $('vp').textContent=`${s.p.toFixed(3)} (x = ${(s.p*s.L).toFixed(3)} m)`;
+  const list=a=>a.map(u=>(u*s.L).toFixed(3)).join(', ');
+  $('out').innerHTML=
+   `<div>Wave speed v = √(T/μ) = <b>${s.v.toFixed(1)} m/s</b></div>
+    <div>Frequency f = ${FREE?'(2m−1)v/4L':'nv/2L'} = <b>${s.f.toFixed(2)} Hz</b></div>
+    <div>Wavelength λ = ${FREE?'4L/(2m−1)':'2L/n'} = <b>${s.lam.toFixed(3)} m</b></div>
+    <div>Period = <b>${(1000/s.f).toPrecision(3)} ms</b></div>
+    <div>Nodes (${nodes(s).length}) at x = ${list(nodes(s))} m</div>
+    <div>Antinodes (${antinodes(s).length}) at x = ${list(antinodes(s))} m</div>
+    <div>Gold particle amplitude = <b>${Math.abs(s.A*Math.sin(s.k*s.p*s.L)).toFixed(2)} cm</b></div>
+    <div class="eq">y(x,t) = ${s.A} sin(${s.k.toFixed(2)}x) cos(${s.w.toFixed(1)}t) cm</div>`;
+  $('tb').innerHTML='';
+  for(let m=1;m<=10;m++){
+    const f=harm(m)*s.v/((FREE?4:2)*s.L), tr=document.createElement('tr');
+    tr.innerHTML=`<td>${m}</td><td>${harm(m)}</td><td>${f.toFixed(2)}</td><td>${(s.v/f).toFixed(3)}</td>`;
+    if(m===s.n)tr.className='sel';
+    tr.onclick=()=>{$('n').value=m;info()};
+    $('tb').appendChild(tr);
+  }
+  $('warn').textContent = s.f/s.slow>6 ? 'Animation capped at 6 cycles per second so it stays visible. Increase "Slow motion" to compare speeds correctly.' : '';
+}
+
+function frame(t){
+  const s=state(), dt=last===null?0:Math.min((t-last)/1000,0.05);last=t;
+  if(running)phase=(phase+2*Math.PI*Math.min(s.f/s.slow,6)*dt)%(4*Math.PI);
+  drawString(s);drawTrace(s);requestAnimationFrame(frame);
+}
+document.querySelectorAll('input').forEach(e=>e.addEventListener('input',info));
+function setRun(r){running=r;$('play').textContent=r?'Pause':'Play'}
+$('play').onclick=()=>setRun(!running);
+$('step').onclick=()=>{setRun(false);phase=(phase+Math.PI/4)%(4*Math.PI)};
+$('reset').onclick=()=>{phase=0};
+$('snap').onclick=()=>{const a=document.createElement('a');a.download='standing_wave_fixed_fixed.png';a.href=$('string').toDataURL('image/png');a.click()};
+info();requestAnimationFrame(frame);
+</script>
+</body>
+</html>
