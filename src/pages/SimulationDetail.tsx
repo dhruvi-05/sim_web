@@ -33,7 +33,7 @@ function Detail({ slug }: { slug: string }) {
       description: sim.description,
       url: SITE.url + path,
       learningResourceType: "Interactive simulation",
-      educationalLevel: sim.levels.join(", "),
+      ...(sim.levels.length > 0 && { educationalLevel: sim.levels.join(", ") }),
       about: cat.name,
       isAccessibleForFree: true,
       inLanguage: "en",

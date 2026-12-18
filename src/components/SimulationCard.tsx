@@ -37,7 +37,7 @@ export function SimulationCard({ sim }: { sim: Simulation }) {
           <Link to={`/simulations/${sim.slug}`} className="after:absolute after:inset-0 hover:text-accent">{sim.title}</Link>
         </h3>
         <p className="mt-2 line-clamp-3 flex-1 text-sm text-muted">{sim.description}</p>
-        <div className="mt-4 flex flex-wrap gap-1.5">{sim.levels.map((l) => <Tag key={l}>{l}</Tag>)}</div>
+        {sim.levels.length > 0 && <div className="mt-4 flex flex-wrap gap-1.5">{sim.levels.map((l) => <Tag key={l}>{l}</Tag>)}</div>}
         <span className={`mt-5 inline-flex items-center gap-1.5 text-sm font-semibold ${live ? "text-accent" : "text-muted"}`}>
           {live ? "Explore Simulation" : "View details"} <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" aria-hidden="true" />
         </span>

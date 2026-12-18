@@ -13,6 +13,7 @@ const About = C("About"), WhyUs = C("WhyUs"), FAQ = C("FAQ"), Disclaimer = C("Di
 const Feedback = lazy(() => import("./pages/Forms").then((m) => ({ default: m.Feedback })));
 const RequestSimulation = lazy(() => import("./pages/Forms").then((m) => ({ default: m.RequestSimulation })));
 const ComplexConceptsPage = lazy(() => import("./pages/Tracks").then((m) => ({ default: m.ComplexConceptsPage })));
+const ComplexConceptsCategoryPage = lazy(() => import("./pages/Tracks").then((m) => ({ default: m.ComplexConceptsCategoryPage })));
 const Labs3DPage = lazy(() => import("./pages/Tracks").then((m) => ({ default: m.Labs3DPage })));
 
 function ScrollToTop() {
@@ -32,6 +33,7 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/3d-labs" element={<Labs3DPage />} />
             <Route path="/complex-concepts" element={<ComplexConceptsPage />} />
+            <Route path="/complex-concepts/:id" element={<ComplexConceptsCategoryPage />} />
             <Route path="/simulations" element={<Simulations />} />
             <Route path="/simulations/:slug" element={<SimulationDetail />} />
             <Route path="/categories" element={<CategoriesIndex />} />

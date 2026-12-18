@@ -98,7 +98,7 @@ export default function Home() {
         <ul className="mt-10 grid gap-x-12 md:grid-cols-2">
           {LEARNERS.map(([t, d]) => (
             <li key={t} className="border-t border-line py-5">
-              <Link to={`/simulations?level=${encodeURIComponent(t === "CBSE Classes 11 & 12" ? "CBSE 9–12" : t === "Physics Olympiads" ? "Olympiad" : t)}`} className="font-display text-xl font-semibold hover:text-accent">{t}</Link>
+              <Link to={t === "CBSE Classes 11 & 12" ? "/simulations" : `/simulations?level=${encodeURIComponent(t === "Physics Olympiads" ? "Olympiad" : t)}`} className="font-display text-xl font-semibold hover:text-accent">{t}</Link>
               <p className="mt-1 text-muted">{d}</p>
             </li>
           ))}

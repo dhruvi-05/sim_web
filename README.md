@@ -18,7 +18,7 @@ npm run check:sims   # verify every "live" registry entry has its file
 2. Open `src/data/simulations.ts`. Edit the matching placeholder, or add an entry:
    ```ts
    { id: "sim026", title: "…", slug: "…", category: "optics", status: "live",
-     file: "/sim-files/<name>.html", description: "…", levels: ["CBSE 9–12"], keywords: ["…"] }
+     file: "/sim-files/<name>.html", description: "…", levels: [], keywords: ["…"] }
    ```
    Optional fields (`objectives`, `instructions`, `equations`, `observations`, `thumbnail`, `intro`) render on the simulation page only when supplied.
    Set `recordsReadings: true` if the learner can record readings (it then appears on the **3D Labs** page); every other live simulation appears on **Complex Concepts**, never both. Set `featured: true` to show it as the large card on the home page.
@@ -53,7 +53,7 @@ No backend is included. Until you set `VITE_FORM_ENDPOINT`, both forms validate 
 - **Draft copy for the live simulation.** Its objectives, instructions and observations were written from the simulation's own on-screen text. They carry a visible "Draft content" note; remove it by deleting `contentNeedsReview` once you have checked them.
 - **Contact details** (email, phone) are marked "to be added". Nothing was invented.
 - **Privacy Policy and Terms** are templates and should be reviewed.
-- **Level tags** (e.g. CBSE 9–12) are editable in the registry.
+- **Level tags** are optional; `levels: []` shows no tag. Edit them in the registry.
 
 ## Not built yet (by design)
 

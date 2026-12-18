@@ -18,9 +18,9 @@ export type CategoryId =
   | "electromagnetic-induction" | "optics" | "modern-physics" | "electronics";
 
 export type Level =
-  | "JEE Main" | "JEE Advanced" | "NEET" | "CBSE 9–12" | "Olympiad" | "Undergraduate";
+  | "JEE Main" | "JEE Advanced" | "NEET" | "Olympiad" | "Undergraduate";
 
-export const LEVELS: Level[] = ["CBSE 9–12", "JEE Main", "JEE Advanced", "NEET", "Olympiad", "Undergraduate"];
+export const LEVELS: Level[] = ["JEE Main", "JEE Advanced", "NEET", "Olympiad", "Undergraduate"];
 
 export interface Category {
   id: CategoryId;
@@ -81,7 +81,7 @@ export const SIMULATIONS: Simulation[] = [
     id: "sim026", title: "Banked Road Simulator", slug: "banked-road", category: "mechanics", status: "live",
     file: "/sim-files/banked-road.html", thumbnail: "/assets/thumbnails/banked-road.jpg",
     description: "Drive a car, treated as a point mass, round a banked circular track. Change the bank angle, friction and radius and see the forces and the safe speed window.",
-    levels: ["CBSE 9–12"],
+    levels: [],
     keywords: ["banked road", "circular motion", "centripetal force", "friction", "bank angle", "safe speed", "maximum speed"],
     contentNeedsReview: true,
     objectives: [
@@ -105,7 +105,7 @@ export const SIMULATIONS: Simulation[] = [
     id: "sim027", title: "Galvanometer: Figure of Merit by Half-Deflection", slug: "galvanometer-half-deflection", category: "current-electricity", status: "live",
     file: "/sim-files/galvanometer-half-deflection.html", thumbnail: "/assets/thumbnails/galvanometer-half-deflection.jpg", recordsReadings: true,
     description: "Find the resistance and figure of merit of a galvanometer by the half-deflection method, using a 3D bench with keys, a resistance box and a shunt.",
-    levels: ["CBSE 9–12", "Undergraduate"],
+    levels: ["Undergraduate"],
     keywords: ["galvanometer", "half deflection", "figure of merit", "shunt", "resistance box", "current sensitivity", "practical", "lab"],
     contentNeedsReview: true,
     objectives: [
@@ -129,7 +129,7 @@ export const SIMULATIONS: Simulation[] = [
     id: "sim028", title: "Meter Bridge: Resistivity of a Wire", slug: "meter-bridge", category: "current-electricity", status: "live",
     file: "/sim-files/meter-bridge.html", thumbnail: "/assets/thumbnails/meter-bridge.jpg", recordsReadings: true,
     description: "Use a 3D meter bridge to find the null point, the unknown resistance of a test wire and its resistivity, including the screw-gauge diameter measurement.",
-    levels: ["CBSE 9–12", "Undergraduate"],
+    levels: ["Undergraduate"],
     keywords: ["meter bridge", "metre bridge", "wheatstone bridge", "resistivity", "null point", "jockey", "unknown resistance", "practical", "lab"],
     contentNeedsReview: true,
     objectives: [
@@ -153,7 +153,7 @@ export const SIMULATIONS: Simulation[] = [
     id: "sim029", title: "p–n Junction Diode: Forward and Reverse Bias", slug: "pn-junction-diode", category: "electronics", status: "live",
     file: "/sim-files/pn-junction-diode.html", thumbnail: "/assets/thumbnails/pn-junction-diode.jpg", recordsReadings: true,
     description: "Run forward and reverse bias experiments on a p–n junction diode, read the V–I characteristic, and look inside the junction in 3D.",
-    levels: ["CBSE 9–12", "Undergraduate"],
+    levels: ["Undergraduate"],
     keywords: ["pn junction", "diode", "forward bias", "reverse bias", "V-I characteristic", "knee voltage", "depletion region", "semiconductor", "silicon", "germanium"],
     contentNeedsReview: true,
     objectives: [
@@ -177,7 +177,7 @@ export const SIMULATIONS: Simulation[] = [
     id: "sim030", title: "Prism: Angle of Minimum Deviation", slug: "prism-minimum-deviation", category: "optics", status: "live",
     file: "/sim-files/prism-minimum-deviation.html", thumbnail: "/assets/thumbnails/prism-minimum-deviation.jpg", recordsReadings: true,
     description: "Vary the angle of incidence on a prism, record the deviation with the pin method, plot δ against i, and find the refractive index of the prism material.",
-    levels: ["CBSE 9–12"],
+    levels: [],
     keywords: ["prism", "minimum deviation", "refractive index", "angle of incidence", "dispersion", "pins", "practical", "lab"],
     contentNeedsReview: true,
     objectives: [
@@ -199,7 +199,7 @@ export const SIMULATIONS: Simulation[] = [
     id: "sim031", title: "Resonance Tube: Speed of Sound", slug: "resonance-tube", category: "waves-and-sound", status: "live",
     file: "/sim-files/resonance-tube.html", thumbnail: "/assets/thumbnails/resonance-tube.jpg", recordsReadings: true,
     description: "Find the speed of sound in air from two resonance lengths, striking tuning forks of different frequencies over a closed air column in a 3D lab.",
-    levels: ["CBSE 9–12"],
+    levels: [],
     keywords: ["resonance tube", "speed of sound", "tuning fork", "air column", "end correction", "resonance", "practical", "lab"],
     contentNeedsReview: true,
     objectives: [
@@ -222,7 +222,7 @@ export const SIMULATIONS: Simulation[] = [
     id: "sim032", title: "Screw Gauge: Diameter of a Pin", slug: "screw-gauge", category: "mechanics", status: "live",
     file: "/sim-files/screw-gauge.html", thumbnail: "/assets/thumbnails/screw-gauge.jpg", recordsReadings: true,
     description: "Practise reading a screw gauge in 3D: find the least count and zero error, then measure the diameter of a pin, with a magnified view of the scales.",
-    levels: ["CBSE 9–12"],
+    levels: [],
     keywords: ["screw gauge", "micrometer", "least count", "zero error", "pitch", "thimble", "ratchet", "measurement", "practical", "lab"],
     contentNeedsReview: true,
     objectives: [
@@ -245,7 +245,7 @@ export const SIMULATIONS: Simulation[] = [
     id: "sim033", title: "Young’s Modulus by Searle’s Apparatus", slug: "youngs-modulus-searle", category: "properties-of-matter", status: "live",
     file: "/sim-files/youngs-modulus-searle.html", thumbnail: "/assets/thumbnails/youngs-modulus-searle.jpg", recordsReadings: true,
     description: "Load a wire in a 3D Searle’s apparatus, level the spirit level with the micrometer screw, record loading and unloading readings, and calculate Young’s modulus.",
-    levels: ["CBSE 9–12", "Undergraduate"],
+    levels: ["Undergraduate"],
     keywords: ["searle", "young's modulus", "stress", "strain", "wire", "extension", "micrometer", "spirit level", "elasticity", "practical", "lab"],
     contentNeedsReview: true,
     objectives: [
@@ -268,7 +268,7 @@ export const SIMULATIONS: Simulation[] = [
     id: "sim034", title: "SHM of Two Particles", slug: "shm-two-particles", category: "oscillations", status: "live",
     file: "/sim-files/shm-two-particles.html", thumbnail: "/assets/thumbnails/shm-two-particles.jpg",
     description: "Watch two particles in simple harmonic motion with different time periods, and find when they are in the same phase, meet, or are in opposite phase.",
-    levels: ["CBSE 9–12"],
+    levels: [],
     keywords: ["shm", "simple harmonic motion", "phase", "phase difference", "two particles", "reference circle", "time period", "numericals"],
     contentNeedsReview: true,
     objectives: [
@@ -290,7 +290,7 @@ export const SIMULATIONS: Simulation[] = [
     id: "sim035", title: "Spring Constant Lab", slug: "spring-constant", category: "oscillations", status: "live",
     file: "/sim-files/spring-constant.html", thumbnail: "/assets/thumbnails/spring-constant.jpg", recordsReadings: true,
     description: "Find the spring constant three ways: from load and extension, from the time period of oscillation, and by showing how k depends on spring length.",
-    levels: ["CBSE 9–12"],
+    levels: [],
     keywords: ["spring constant", "hooke's law", "force constant", "oscillation", "time period", "extension", "load", "series", "parallel", "practical", "lab"],
     contentNeedsReview: true,
     objectives: [
@@ -313,7 +313,7 @@ export const SIMULATIONS: Simulation[] = [
     id: "sim036", title: "Two-Rope Wave Lab", slug: "two-rope-wave", category: "waves-and-sound", status: "live",
     file: "/sim-files/two-rope-wave.html", thumbnail: "/assets/thumbnails/two-rope-wave.jpg",
     description: "Send pulses and waves along two ropes of different thickness joined at a junction, and see reflection, transmission, speed and wavelength change.",
-    levels: ["CBSE 9–12", "Undergraduate"],
+    levels: ["Undergraduate"],
     keywords: ["waves", "rope", "reflection", "transmission", "pulse", "impedance", "wave speed", "tension", "linear density", "junction"],
     contentNeedsReview: true,
     objectives: [
@@ -337,7 +337,7 @@ export const SIMULATIONS: Simulation[] = [
     id: "sim037", title: "Vernier Callipers: Sphere and Cylinder", slug: "vernier-callipers", category: "mechanics", status: "live",
     file: "/sim-files/vernier-callipers.html", thumbnail: "/assets/thumbnails/vernier-callipers.jpg", recordsReadings: true,
     description: "Measure the outer diameter of a sphere and the inner diameter and depth of a cylinder with 3D vernier callipers and a magnified scale.",
-    levels: ["CBSE 9–12"],
+    levels: [],
     keywords: ["vernier calliper", "vernier caliper", "least count", "zero error", "sphere", "cylinder", "inner diameter", "depth", "measurement", "practical", "lab"],
     contentNeedsReview: true,
     objectives: [
@@ -361,7 +361,7 @@ export const SIMULATIONS: Simulation[] = [
     id: "sim038", title: "Standing Waves: String Fixed at Both Ends", slug: "standing-wave-fixed-fixed", category: "waves-and-sound", status: "live",
     file: "/sim-files/standing-wave-fixed-fixed.html", thumbnail: "/assets/thumbnails/standing-wave-fixed-fixed.jpg",
     description: "See how the two travelling waves on a string fixed at both ends combine into a standing wave, with its nodes, antinodes and allowed frequencies.",
-    levels: ["CBSE 9–12", "Undergraduate"],
+    levels: ["Undergraduate"],
     keywords: ["standing wave", "stationary wave", "string", "fixed ends", "harmonics", "nodes", "antinodes", "superposition", "wave speed", "tension"],
     contentNeedsReview: true,
     objectives: [
@@ -384,7 +384,7 @@ export const SIMULATIONS: Simulation[] = [
     id: "sim039", title: "Standing Waves: String Fixed at One End, Free at the Other", slug: "standing-wave-fixed-free", category: "waves-and-sound", status: "live",
     file: "/sim-files/standing-wave-fixed-free.html", thumbnail: "/assets/thumbnails/standing-wave-fixed-free.jpg",
     description: "Explore standing waves on a string fixed at one end and free at the other, where only odd harmonics are allowed and the free end is an antinode.",
-    levels: ["CBSE 9–12", "Undergraduate"],
+    levels: ["Undergraduate"],
     keywords: ["standing wave", "stationary wave", "string", "free end", "odd harmonics", "nodes", "antinodes", "open end", "wave speed"],
     contentNeedsReview: true,
     objectives: [
@@ -431,24 +431,24 @@ export const SIMULATIONS: Simulation[] = [
   // Titles below are standard-curriculum placeholders so the library has shape.
   // Replace or delete them to match your real list of ~100 files.
   ...[
-    ["sim002", "Projectile Motion", "projectile-motion", "mechanics", ["CBSE 9–12", "JEE Main", "NEET"]],
-    ["sim003", "Atwood Machine", "atwood-machine", "mechanics", ["CBSE 9–12", "JEE Main"]],
-    ["sim005", "Terminal Velocity in a Viscous Liquid", "terminal-velocity-viscous-liquid", "properties-of-matter", ["CBSE 9–12", "JEE Main", "NEET"]],
-    ["sim006", "Specific Heat by Method of Mixtures", "specific-heat-method-of-mixtures", "thermal-physics", ["CBSE 9–12", "NEET"]],
-    ["sim007", "Ideal Gas Laws", "ideal-gas-laws", "thermal-physics", ["CBSE 9–12", "JEE Main", "NEET"]],
-    ["sim008", "Simple Pendulum", "simple-pendulum", "oscillations", ["CBSE 9–12", "JEE Main", "NEET"]],
-    ["sim012", "Electric Field of Point Charges", "electric-field-point-charges", "electrostatics", ["CBSE 9–12", "JEE Main", "JEE Advanced"]],
-    ["sim013", "Capacitors in Series and Parallel", "capacitors-series-parallel", "electrostatics", ["CBSE 9–12", "JEE Main"]],
-    ["sim014", "Ohm’s Law and Resistivity", "ohms-law-resistivity", "current-electricity", ["CBSE 9–12", "NEET"]],
+    ["sim002", "Projectile Motion", "projectile-motion", "mechanics", ["JEE Main", "NEET"]],
+    ["sim003", "Atwood Machine", "atwood-machine", "mechanics", ["JEE Main"]],
+    ["sim005", "Terminal Velocity in a Viscous Liquid", "terminal-velocity-viscous-liquid", "properties-of-matter", ["JEE Main", "NEET"]],
+    ["sim006", "Specific Heat by Method of Mixtures", "specific-heat-method-of-mixtures", "thermal-physics", ["NEET"]],
+    ["sim007", "Ideal Gas Laws", "ideal-gas-laws", "thermal-physics", ["JEE Main", "NEET"]],
+    ["sim008", "Simple Pendulum", "simple-pendulum", "oscillations", ["JEE Main", "NEET"]],
+    ["sim012", "Electric Field of Point Charges", "electric-field-point-charges", "electrostatics", ["JEE Main", "JEE Advanced"]],
+    ["sim013", "Capacitors in Series and Parallel", "capacitors-series-parallel", "electrostatics", ["JEE Main"]],
+    ["sim014", "Ohm’s Law and Resistivity", "ohms-law-resistivity", "current-electricity", ["NEET"]],
     ["sim016", "Charged Particle in a Magnetic Field", "charged-particle-magnetic-field", "magnetism", ["JEE Main", "JEE Advanced", "NEET"]],
     ["sim017", "Biot–Savart Law", "biot-savart-law", "magnetism", ["JEE Advanced", "Undergraduate"]],
-    ["sim018", "Faraday’s Law and Lenz’s Law", "faraday-lenz-law", "electromagnetic-induction", ["CBSE 9–12", "JEE Main", "NEET"]],
-    ["sim019", "AC Generator", "ac-generator", "electromagnetic-induction", ["CBSE 9–12", "JEE Main"]],
-    ["sim020", "Convex Lens: Focal Length by Displacement", "convex-lens-focal-length", "optics", ["CBSE 9–12", "NEET"]],
+    ["sim018", "Faraday’s Law and Lenz’s Law", "faraday-lenz-law", "electromagnetic-induction", ["JEE Main", "NEET"]],
+    ["sim019", "AC Generator", "ac-generator", "electromagnetic-induction", ["JEE Main"]],
+    ["sim020", "Convex Lens: Focal Length by Displacement", "convex-lens-focal-length", "optics", ["NEET"]],
     ["sim021", "Young’s Double Slit Experiment", "youngs-double-slit", "optics", ["JEE Main", "JEE Advanced", "Undergraduate"]],
-    ["sim022", "Photoelectric Effect", "photoelectric-effect", "modern-physics", ["CBSE 9–12", "JEE Main", "NEET"]],
-    ["sim023", "Bohr Model of the Hydrogen Atom", "bohr-hydrogen-atom", "modern-physics", ["CBSE 9–12", "JEE Main", "NEET"]],
-    ["sim025", "Logic Gates", "logic-gates", "electronics", ["CBSE 9–12", "NEET"]],
+    ["sim022", "Photoelectric Effect", "photoelectric-effect", "modern-physics", ["JEE Main", "NEET"]],
+    ["sim023", "Bohr Model of the Hydrogen Atom", "bohr-hydrogen-atom", "modern-physics", ["JEE Main", "NEET"]],
+    ["sim025", "Logic Gates", "logic-gates", "electronics", ["NEET"]],
   ].map(
     ([id, title, slug, category, levels]) =>
       ({

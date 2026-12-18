@@ -9,7 +9,7 @@
  */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { CATEGORIES, SIMULATIONS } from "../src/data/simulations";
+import { CATEGORIES, SIMULATIONS, conceptSimulations } from "../src/data/simulations";
 
 try { process.loadEnvFile(".env"); } catch { /* no .env file */ }
 const SITE = (process.env.VITE_SITE_URL ?? "https://www.example.com").replace(/\/$/, "");
@@ -21,6 +21,8 @@ interface P { path: string; title: string; description: string; noindex?: boolea
 
 const STATIC: P[] = [
   { path: "/simulations", title: "Physics Simulations Library", description: "Browse interactive Physics simulations by topic, level and availability. Search by name, filter by category and open live simulations in your browser." },
+  { path: "/3d-labs", title: "3D Labs", description: "Interactive 3D Physics laboratory experiments you can explore directly in your browser." },
+  { path: "/complex-concepts", title: "Complex Concepts", description: "Explore major Physics categories through interactive simulations and visualisations." },
   { path: "/categories", title: "Physics Categories", description: "Browse simulations by Physics topic: mechanics, optics, electrostatics, magnetism, modern physics and more." },
   { path: "/about", title: "About Us", description: "LuvUphysics makes Physics more intuitive and engaging through interactive simulations that help students visualise phenomena and explore relationships between variables." },
   { path: "/why-luvuphysics", title: "Why LuvUphysics?", description: "Our approach: Physics is more than formulas. Visualisation, experimentation and interactive learning help connect equations with physical reality." },
@@ -36,6 +38,7 @@ const STATIC: P[] = [
 const pages: P[] = [
   ...STATIC,
   ...CATEGORIES.map((c) => ({ path: `/categories/${c.id}`, title: `${c.name} Simulations`, description: `${c.blurb} Interactive ${c.name.toLowerCase()} simulations from LuvUphysics.` })),
+  ...CATEGORIES.map((c) => ({ path: `/complex-concepts/${c.id}`, title: `${c.name}: Complex Concepts`, description: `${c.blurb} Interactive ${c.name.toLowerCase()} simulations and visualisations.`, noindex: !conceptSimulations().some((s) => s.category === c.id) })),
   ...SIMULATIONS.map((s) => ({ path: `/simulations/${s.slug}`, title: s.title, description: s.description, noindex: s.status !== "live" })),
 ];
 
