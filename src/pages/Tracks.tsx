@@ -1,8 +1,9 @@
 import { PageHeader } from "../components/ui";
 import { SimulationCard } from "../components/SimulationCard";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
-import { CATEGORIES, conceptSimulations, labSimulations, type Category, type CategoryId } from "../data/simulations";
+import { CATEGORIES, conceptSimulations, getCategory, labSimulations, type Category, type CategoryId } from "../data/simulations";
+import { SearchBar, matchesQuery } from "../components/SearchBar";
 import { categoryIcon } from "../lib/icons";
 import { usePageMeta } from "../lib/meta";
 import NotFound from "./NotFound";
@@ -95,7 +96,15 @@ export function Labs3DPage() {
     description: "Interactive 3D Physics laboratory experiments you can explore directly in your browser.",
     path: "/3d-labs",
   });
-  const live = labSimulations();
+  const [sp, setSp] = useSearchParams();
+  const q = sp.get("q") ?? "";
+  const all = labSimulations();
+  const live = all.filter((s) => !q.trim() || matchesQuery(q, [s.title, s.description, getCategory(s.category).name, ...s.keywords]));
+  const setQ = (v: string) => {
+    const n = new URLSearchParams(sp);
+    v ? n.set("q", v) : n.delete("q");
+    setSp(n, { replace: true });
+  };
   return (
     <>
       <PageHeader
@@ -104,11 +113,27 @@ export function Labs3DPage() {
         crumbs={[{ label: "Home", to: "/" }, { label: "3D Labs" }]}
       />
       <section className="container-x py-12">
+        {all.length > 0 && (
+          <div className="mb-8 max-w-xl">
+            <SearchBar id="labs-search" value={q} onChange={setQ} placeholder="Search 3D Labs by name, topic or keyword" />
+            <p className="mt-3 text-sm text-muted" aria-live="polite">
+              {q.trim() ? `${live.length} of ${all.length} labs match` : `${all.length} labs`}
+            </p>
+          </div>
+        )}
         {live.length > 0 ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {live.map((s) => (
               <SimulationCard key={s.id} sim={s} />
             ))}
+          </div>
+        ) : all.length > 0 ? (
+          <div className="rounded-2xl border border-line bg-card p-8 text-center">
+            <p className="text-lg font-semibold text-ink">No labs match “{q.trim()}”.</p>
+            <p className="mt-1 text-sm text-muted">
+              Try a different word, or{" "}
+              <button type="button" onClick={() => setQ("")} className="font-medium text-accent underline">clear the search</button>.
+            </p>
           </div>
         ) : (
           <div className="rounded-2xl border border-line bg-card p-8 text-center">

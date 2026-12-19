@@ -50,7 +50,6 @@ No backend is included. Until you set `VITE_FORM_ENDPOINT`, both forms validate 
 ## Things to review before launch
 
 - **Placeholder simulations.** The 24 "Coming soon" entries use standard curriculum titles and indicative levels so the library has shape. Replace them with your real list.
-- **Draft copy for the live simulation.** Its objectives, instructions and observations were written from the simulation's own on-screen text. They carry a visible "Draft content" note; remove it by deleting `contentNeedsReview` once you have checked them.
 - **Contact details** (email, phone) are marked "to be added". Nothing was invented.
 - **Privacy Policy and Terms** are templates and should be reviewed.
 - **Level tags** are optional; `levels: []` shows no tag. Edit them in the registry.

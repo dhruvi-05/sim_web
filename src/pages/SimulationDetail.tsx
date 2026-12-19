@@ -114,11 +114,6 @@ function Detail({ slug }: { slug: string }) {
         <section className="container-x py-12">
           <h2 className="flex items-center gap-2 text-2xl font-semibold"><Lightbulb className="h-6 w-6 text-accent" aria-hidden="true" /> Important observations</h2>
           <ul className="mt-4 max-w-3xl list-disc space-y-2 pl-5 marker:text-accent">{sim.observations.map((o) => <li key={o}>{o}</li>)}</ul>
-          {sim.contentNeedsReview && (
-            <p className="mt-6 max-w-3xl rounded-xl bg-warn-bg px-4 py-3 text-sm text-warn-ink">
-              <strong>Draft content.</strong> The objectives, instructions and observations on this page were written from the simulation’s own on-screen text and are awaiting the author’s review.
-            </p>
-          )}
         </section>
       )}
 

@@ -69,21 +69,18 @@ export interface Simulation {
   instructions?: string[];
   equations?: { label: string; lines: string[] }[];
   observations?: string[];
-  /** Set true while theory/instructions still need the author's review. */
-  contentNeedsReview?: boolean;
 }
 
 export const SIMULATIONS: Simulation[] = [
   // ───────────────────────────── LIVE ─────────────────────────────
   // Equations, objectives and observations below are taken from each simulation's own
-  // theory / procedure panel and still await the author's review (contentNeedsReview).
+  // theory / procedure panel.
   {
     id: "sim026", title: "Banked Road Simulator", slug: "banked-road", category: "mechanics", status: "live",
     file: "/sim-files/banked-road.html", thumbnail: "/assets/thumbnails/banked-road.jpg",
     description: "Drive a car, treated as a point mass, round a banked circular track. Change the bank angle, friction and radius and see the forces and the safe speed window.",
     levels: [],
     keywords: ["banked road", "circular motion", "centripetal force", "friction", "bank angle", "safe speed", "maximum speed"],
-    contentNeedsReview: true,
     objectives: [
       "Resolve the weight, normal force and friction on a car moving on a banked road.",
       "Find the ideal speed, at which no friction is needed.",
@@ -107,7 +104,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Find the resistance and figure of merit of a galvanometer by the half-deflection method, using a 3D bench with keys, a resistance box and a shunt.",
     levels: ["Undergraduate"],
     keywords: ["galvanometer", "half deflection", "figure of merit", "shunt", "resistance box", "current sensitivity", "practical", "lab"],
-    contentNeedsReview: true,
     objectives: [
       "Set up the half-deflection circuit with keys K₁ and K₂, a series resistance R and a shunt S.",
       "Find the galvanometer resistance G from R and S.",
@@ -131,7 +127,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Use a 3D meter bridge to find the null point, the unknown resistance of a test wire and its resistivity, including the screw-gauge diameter measurement.",
     levels: ["Undergraduate"],
     keywords: ["meter bridge", "metre bridge", "wheatstone bridge", "resistivity", "null point", "jockey", "unknown resistance", "practical", "lab"],
-    contentNeedsReview: true,
     objectives: [
       "Find the balance point of a meter bridge using the jockey and galvanometer.",
       "Calculate an unknown resistance X from the balance length l.",
@@ -155,7 +150,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Run forward and reverse bias experiments on a p–n junction diode, read the V–I characteristic, and look inside the junction in 3D.",
     levels: ["Undergraduate"],
     keywords: ["pn junction", "diode", "forward bias", "reverse bias", "V-I characteristic", "knee voltage", "depletion region", "semiconductor", "silicon", "germanium"],
-    contentNeedsReview: true,
     objectives: [
       "Plot the V–I characteristic of a diode in forward and reverse bias.",
       "Identify the knee voltage and the small reverse saturation current.",
@@ -179,7 +173,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Vary the angle of incidence on a prism, record the deviation with the pin method, plot δ against i, and find the refractive index of the prism material.",
     levels: [],
     keywords: ["prism", "minimum deviation", "refractive index", "angle of incidence", "dispersion", "pins", "practical", "lab"],
-    contentNeedsReview: true,
     objectives: [
       "Trace the path of a ray through a prism using the pin method.",
       "Record the deviation δ for at least six angles of incidence on both sides of the minimum.",
@@ -201,7 +194,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Find the speed of sound in air from two resonance lengths, striking tuning forks of different frequencies over a closed air column in a 3D lab.",
     levels: [],
     keywords: ["resonance tube", "speed of sound", "tuning fork", "air column", "end correction", "resonance", "practical", "lab"],
-    contentNeedsReview: true,
     objectives: [
       "Strike a tuning fork and lower the water level to find the first and second resonance lengths.",
       "Calculate the wavelength and the speed of sound from L₁ and L₂.",
@@ -224,7 +216,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Load a wire in a 3D Searle’s apparatus, level the spirit level with the micrometer screw, record loading and unloading readings, and calculate Young’s modulus.",
     levels: ["Undergraduate"],
     keywords: ["searle", "young's modulus", "stress", "strain", "wire", "extension", "micrometer", "spirit level", "elasticity", "practical", "lab"],
-    contentNeedsReview: true,
     objectives: [
       "Measure the length and diameter of the experimental wire, including screw-gauge zero error.",
       "Load and unload the wire step by step and record the micrometer readings.",
@@ -247,7 +238,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Watch two particles in simple harmonic motion with different time periods, and find when they are in the same phase, meet, or are in opposite phase.",
     levels: [],
     keywords: ["shm", "simple harmonic motion", "phase", "phase difference", "two particles", "reference circle", "time period", "numericals"],
-    contentNeedsReview: true,
     objectives: [
       "Relate position and direction of motion to the phase φ on the reference circle.",
       "Tell apart “same phase”, “meeting” and “opposite phase”.",
@@ -269,7 +259,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Find the spring constant three ways: from load and extension, from the time period of oscillation, and by showing how k depends on spring length.",
     levels: [],
     keywords: ["spring constant", "hooke's law", "force constant", "oscillation", "time period", "extension", "load", "series", "parallel", "practical", "lab"],
-    contentNeedsReview: true,
     objectives: [
       "Use the static method to find k from the slope of the load–extension graph.",
       "Use the oscillation method to find k from the slope of the T²–m graph.",
@@ -292,7 +281,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Send pulses and waves along two ropes of different thickness joined at a junction, and see reflection, transmission, speed and wavelength change.",
     levels: ["Undergraduate"],
     keywords: ["waves", "rope", "reflection", "transmission", "pulse", "impedance", "wave speed", "tension", "linear density", "junction"],
-    contentNeedsReview: true,
     objectives: [
       "Send a pulse or a continuous wave from a lighter rope into a heavier one, and the reverse.",
       "See how wave speed and wavelength change at the junction while the frequency stays the same.",
@@ -316,7 +304,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Measure the outer diameter of a sphere and the inner diameter and depth of a cylinder with 3D vernier callipers and a magnified scale.",
     levels: [],
     keywords: ["vernier calliper", "vernier caliper", "least count", "zero error", "sphere", "cylinder", "inner diameter", "depth", "measurement", "practical", "lab"],
-    contentNeedsReview: true,
     objectives: [
       "Find the least count of the vernier callipers.",
       "Find the zero error, with its sign, with the jaws closed.",
@@ -340,7 +327,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "See how the two travelling waves on a string fixed at both ends combine into a standing wave, with its nodes, antinodes and allowed frequencies.",
     levels: ["Undergraduate"],
     keywords: ["standing wave", "stationary wave", "string", "fixed ends", "harmonics", "nodes", "antinodes", "superposition", "wave speed", "tension"],
-    contentNeedsReview: true,
     objectives: [
       "See a standing wave as the sum of a wave moving right and a wave moving left.",
       "Locate the nodes and antinodes for each mode n.",
@@ -363,7 +349,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Explore standing waves on a string fixed at one end and free at the other, where only odd harmonics are allowed and the free end is an antinode.",
     levels: ["Undergraduate"],
     keywords: ["standing wave", "stationary wave", "string", "free end", "odd harmonics", "nodes", "antinodes", "open end", "wave speed"],
-    contentNeedsReview: true,
     objectives: [
       "See why the free end of the string is an antinode.",
       "Locate the nodes and antinodes for each mode.",
@@ -386,7 +371,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Explore bending vibrations of a thin rod clamped at its midpoint, with both ends free: mode shapes, nodes, frequencies and bending stress.",
     levels: ["Undergraduate"],
     keywords: ["thin rod", "bending vibration", "flexural", "euler-bernoulli", "cantilever", "clamped", "modes", "nodes", "young's modulus", "bending stress"],
-    contentNeedsReview: true,
     objectives: [
       "See the mode shapes of a rod clamped at its midpoint, with both halves moving together or on opposite sides.",
       "Find how the frequency depends on Young’s modulus, density, cross-section and length.",
@@ -410,7 +394,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Practise reading a screw gauge in 3D: choose a gauge type, find the least count and zero error, then measure a pin’s diameter with a magnified scale, auto-run and an exam mode.",
     levels: [],
     keywords: ["screw gauge", "micrometer", "least count", "zero error", "pitch", "thimble", "ratchet", "measurement", "mystery pin", "practical", "lab"],
-    contentNeedsReview: true,
     objectives: [
       "Find the least count from the pitch and the number of circular divisions, for any of the gauge presets.",
       "Find the zero error, with its sign, with the jaws closed by the ratchet.",
@@ -434,7 +417,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Find the frequency of the AC mains with a sonometer: a wire in a horseshoe magnet’s field vibrates at the supply frequency, and you tune a knife edge until the paper rider flies off.",
     levels: [],
     keywords: ["sonometer", "ac mains", "frequency", "vibrating wire", "resonance", "tension", "horseshoe magnet", "loops", "practical", "lab"],
-    contentNeedsReview: true,
     objectives: [
       "Choose a load, wire and knife-edge positions, keeping the magnet midway between the edges.",
       "Move one knife edge slowly until the wire vibrates most and the paper rider flies off.",
@@ -457,7 +439,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Learn to use a digital multimeter in 3D: probe 19 components, from resistors to diodes, LEDs and batteries, in the right mode, and note your readings.",
     levels: [],
     keywords: ["multimeter", "voltmeter", "ohmmeter", "continuity", "diode test", "capacitance", "resistor", "probe", "identify component", "practical", "lab"],
-    contentNeedsReview: true,
     objectives: [
       "Choose the right meter mode for each component: DC volts, resistance, continuity, diode or capacitance.",
       "Place the red and black probes on a component’s terminals and read the display.",
@@ -476,7 +457,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Raise or lower the temperature and watch a floating block and its liquid expand, change density and shift the immersed depth, then record readings or sweep the temperature.",
     levels: [],
     keywords: ["buoyancy", "thermal expansion", "temperature", "floating", "density", "immersed depth", "archimedes", "expansion coefficient", "practical", "lab"],
-    contentNeedsReview: true,
     objectives: [
       "See how a block and a liquid expand at different rates as the temperature changes.",
       "Follow the block’s density, the liquid’s density and the immersed fraction as the temperature rises.",
@@ -499,7 +479,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Charge oil drops, time their motion with the field off and on between two plates, and calculate the charge on each to see that charge comes in whole multiples of e.",
     levels: [],
     keywords: ["millikan", "oil drop", "elementary charge", "charge quantisation", "stokes law", "terminal velocity", "electric field", "practical", "lab"],
-    contentNeedsReview: true,
     objectives: [
       "Record the free-fall speed of a drop with the field off, then its speed with the field on.",
       "Calculate the radius and charge of each drop and add it to the data table.",
@@ -524,7 +503,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "A bob moves in a horizontal circle on a string, hanging from above or on a table. Change the angle, radius, speed, gravity, friction and breaking tension, and cut the string to see the path.",
     levels: [],
     keywords: ["conical pendulum", "circular motion", "centripetal force", "tension", "bob on a string", "string cut", "spherical pendulum", "friction"],
-    contentNeedsReview: true,
     objectives: [
       "Resolve the tension and weight into the centripetal force for a conical pendulum.",
       "Find the exact speed for a horizontal circle and see what other speeds do.",
@@ -547,7 +525,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Drive a car round the inside of a sphere, in a vertical loop or a horizontal ring, and see the forces, the speed limits and what the driver feels.",
     levels: [],
     keywords: ["death sphere", "wall of death", "vertical loop", "circular motion", "normal reaction", "friction", "minimum speed", "centripetal"],
-    contentNeedsReview: true,
     objectives: [
       "Find the normal force and the friction needed at any position on the loop.",
       "See the minimum speed at the top and the minimum bottom speed when coasting.",
@@ -569,7 +546,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Change wing size, wing shape, body shape, angle and speed, and watch the air speed up over the top, the pressure drop and the lift appear, in cross-section, in 3D and from the front.",
     levels: [],
     keywords: ["airplane", "lift", "bernoulli", "wing", "angle of attack", "pressure", "streamlines", "kutta-joukowski", "aerofoil", "fluid dynamics"],
-    contentNeedsReview: true,
     objectives: [
       "See why air moves faster over the top of a wing and why the pressure there is lower.",
       "Read the pressure distribution and the lift force on the wing.",
@@ -592,7 +568,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "See angular momentum conserved when a gymnast tucks in mid-somersault and when a person on a turntable pulls dumbbells in.",
     levels: [],
     keywords: ["angular momentum", "conservation", "moment of inertia", "turntable", "gymnast", "rotational kinetic energy", "torque", "dumbbells"],
-    contentNeedsReview: true,
     objectives: [
       "See that with no external torque, L = Iω stays constant.",
       "Watch ω rise when the moment of inertia falls on tucking or pulling the dumbbells in.",
@@ -616,7 +591,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Squeeze air through a narrow throat: the air speeds up, its pressure drops, and atmospheric pressure pushes liquid up the dip tube until it sprays.",
     levels: [],
     keywords: ["atomiser", "bernoulli", "perfume spray", "venturi", "pressure drop", "suction head", "dip tube", "liquid density", "nozzle"],
-    contentNeedsReview: true,
     objectives: [
       "Raise the air speed slowly and find the threshold at which spraying starts.",
       "See how the throat diameter changes the pressure drop.",
@@ -639,7 +613,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Follow an ideal fluid through a variable-diameter tube and see continuity and Bernoulli’s theorem at work, with live pressure, speed and energy readouts.",
     levels: [],
     keywords: ["bernoulli", "continuity equation", "venturi", "pressure", "kinetic energy", "tube", "hydraulic grade line", "fluid flow", "incompressible"],
-    contentNeedsReview: true,
     objectives: [
       "See that a narrower section means faster flow (continuity).",
       "Follow the pressure, kinetic and potential energy per unit volume along the tube.",
@@ -663,7 +636,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Find the direction and size of the road’s friction on the front and rear wheels of a bicycle in pure rolling, while pedalling, braking or freewheeling.",
     levels: [],
     keywords: ["bicycle", "friction", "rolling", "static friction", "pure rolling", "wheel", "torque", "braking", "traction"],
-    contentNeedsReview: true,
     objectives: [
       "Find the direction of the friction on each wheel when pedalling, braking and coasting.",
       "See why the friction on a rolling wheel is static and does no work.",
@@ -687,7 +659,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Two bodies move under their mutual gravity while the centre of mass stays fixed. Change the masses and separation and watch each body orbit the centre of mass.",
     levels: [],
     keywords: ["binary system", "centre of mass", "center of mass", "gravity", "two body", "orbit", "reduced mass", "mutual gravitation"],
-    contentNeedsReview: true,
     objectives: [
       "See that the centre of mass of the system stays fixed at the origin.",
       "Find how far each body is from the centre of mass for different masses.",
@@ -708,7 +679,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Push or tilt a block on a rough surface and see whether it slides or topples, with the shift of the normal reaction shown live.",
     levels: [],
     keywords: ["block toppling", "friction", "sliding", "normal reaction", "torque", "inclined plane", "centre of mass", "tipping"],
-    contentNeedsReview: true,
     objectives: [
       "Find when a block starts to slide and when it starts to topple.",
       "See the normal reaction shift away from the centre as the force grows.",
@@ -730,7 +700,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Explore surface tension in 3D: the excess pressure in a drop and a soap bubble, two bubbles on a tube, a double bubble, and liquid between parallel plates.",
     levels: [],
     keywords: ["surface tension", "excess pressure", "soap bubble", "drop", "laplace", "double bubble", "parallel plates", "capillary", "pressure"],
-    contentNeedsReview: true,
     objectives: [
       "Find the excess pressure in a liquid drop, a soap bubble and an air bubble in a liquid.",
       "See why a smaller bubble has a larger excess pressure.",
@@ -752,7 +721,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Immerse objects in liquids from kerosene to mercury and see the buoyant force, apparent weight, fraction submerged and level change, with melting ice and floating ship experiments.",
     levels: [],
     keywords: ["archimedes", "buoyancy", "floatation", "buoyant force", "density", "apparent weight", "melting ice", "ship", "spring balance"],
-    contentNeedsReview: true,
     objectives: [
       "Find the buoyant force and the apparent weight on a spring balance.",
       "Find the fraction of a floating object that is submerged.",
@@ -774,7 +742,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Slide a dielectric slab into a charged parallel-plate capacitor in 3D, with the battery connected or disconnected, and see the charge, field, energy and force.",
     levels: [],
     keywords: ["capacitor", "dielectric", "parallel plate", "capacitance", "energy stored", "polarisation", "bound charge", "battery", "dielectric constant"],
-    contentNeedsReview: true,
     objectives: [
       "Compare inserting the slab with the battery connected and with it disconnected.",
       "See how the capacitance, charge, voltage and energy change.",
@@ -797,7 +764,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Four 3D experiments on the centre of mass: a projectile that bursts in mid-air, a block on a wedge, a semi-cylindrical wedge and a concave quarter-cylinder.",
     levels: [],
     keywords: ["centre of mass", "center of mass", "explosion", "momentum conservation", "wedge", "semi-cylinder", "projectile", "internal forces"],
-    contentNeedsReview: true,
     objectives: [
       "See that internal forces in an explosion do not change the path of the centre of mass.",
       "Change the burst type, the speed and the direction of the pieces.",
@@ -818,7 +784,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Place charges inside cavities in a charged conductor and see the induced surface charge, the field lines and the shielding, solved live by a boundary-element method.",
     levels: [],
     keywords: ["conductor", "cavity", "electrostatic induction", "shielding", "surface charge density", "earthing", "electrostatic shielding", "field lines", "induced charge"],
-    contentNeedsReview: true,
     objectives: [
       "See the induced charge on a cavity wall and on the outer surface.",
       "Move a charge inside a cavity and see how the charge on the surfaces redistributes.",
@@ -837,7 +802,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Push a 3D door and see the torque about the hinge axis, the applied force and the reaction force on each hinge, live.",
     levels: [],
     keywords: ["door", "torque", "hinge", "reaction force", "moment", "lever arm", "rotation", "applied force", "angular acceleration"],
-    contentNeedsReview: true,
     objectives: [
       "See the torque change with the handle distance and the force direction.",
       "Compare a normal push, a push near the hinge and an angled push.",
@@ -858,7 +822,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Explore electric flux through a plane, cone, cylinder, hemisphere and sphere in 3D, with field lines, the area vector and Gauss’s law checked against a built-in self-test.",
     levels: [],
     keywords: ["electric flux", "gauss's law", "gauss law", "area vector", "field lines", "closed surface", "electric field", "solid angle"],
-    contentNeedsReview: true,
     objectives: [
       "Find the flux through an open surface from the angle between E and the area vector.",
       "See that the flux through a closed surface depends only on the charge inside.",
@@ -881,7 +844,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Pump a hydraulic lift and a hydraulic brake in 3D and see Pascal’s law, the pressure, the mechanical advantage and the work done.",
     levels: [],
     keywords: ["hydraulic lift", "hydraulic brake", "pascal's law", "pressure", "mechanical advantage", "piston", "force multiplier", "incompressible fluid"],
-    contentNeedsReview: true,
     objectives: [
       "See that pressure applied to an enclosed fluid is transmitted equally everywhere.",
       "Find the output force and the mechanical advantage from the piston areas.",
@@ -904,7 +866,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Spin a thin rod about a vertical axis at a fixed angle to it and see why the angular momentum points away from the angular velocity, and the torque that results.",
     levels: [],
     keywords: ["inclined rod", "angular momentum", "angular velocity", "torque", "moment of inertia", "precession", "rigid body", "rotation"],
-    contentNeedsReview: true,
     objectives: [
       "See why L and ω are not parallel for an inclined rod.",
       "See L sweep out a cone around the axis once per turn.",
@@ -928,7 +889,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Launch a spinning ball and see it swerve: the air moves faster on one side, so the pressure there is lower and the ball is pushed sideways.",
     levels: [],
     keywords: ["magnus effect", "spinning ball", "bernoulli", "swing", "lift coefficient", "drag", "football", "cricket ball", "spin"],
-    contentNeedsReview: true,
     objectives: [
       "See why a spinning ball is pushed perpendicular to its velocity and its spin axis.",
       "Compare the path with spin and without spin, in side view and top view.",
@@ -950,7 +910,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Place an object between two plane mirrors at any angle and see every image, the number of reflections that made it, and whether it is inverted.",
     levels: [],
     keywords: ["plane mirrors", "inclined mirrors", "images", "number of images", "reflection", "angle between mirrors", "lateral inversion", "kaleidoscope"],
-    contentNeedsReview: true,
     objectives: [
       "Find the number of images for different angles between the mirrors.",
       "Follow how each image is made by one or more reflections.",
@@ -971,7 +930,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Launch a projectile with and without air resistance in 3D, with graphs of height, acceleration, velocity and distance side by side, on Earth, the Moon, Mars or Jupiter.",
     levels: [],
     keywords: ["projectile motion", "range", "maximum height", "time of flight", "air resistance", "drag", "trajectory", "launch angle", "gravity"],
-    contentNeedsReview: true,
     objectives: [
       "Compare the paths with and without air resistance.",
       "Change the speed, angle, azimuth, launch height and gravity.",
@@ -989,7 +947,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Move masses by hand and see how the string length ties their motion together, then release them and see the dynamics, for four pulley systems.",
     levels: [],
     keywords: ["pulley", "string constraint", "atwood machine", "floating pulley", "block and tackle", "constraint relation", "tension", "acceleration"],
-    contentNeedsReview: true,
     objectives: [
       "Use the fixed-length string to find the constraint between the positions and speeds.",
       "Move the masses by hand and watch the string-length ledger balance.",
@@ -1011,7 +968,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Spin a container of liquid and watch its surface become a paraboloid. Change the speed, liquid, gravity, fill level and container, and see the forces and pressures.",
     levels: [],
     keywords: ["rotating liquid", "paraboloid", "free surface", "centrifugal force", "angular velocity", "pressure", "vortex", "fluid in rotating container"],
-    contentNeedsReview: true,
     objectives: [
       "See the free surface of a rotating liquid take the shape of a paraboloid.",
       "Find the heights at the axis and at the wall, and the slope at the wall.",
@@ -1033,7 +989,6 @@ export const SIMULATIONS: Simulation[] = [
     description: "Apply a force to a block on a horizontal surface or an inclined plane and see static friction adjust itself, up to its limit, before the block slips.",
     levels: [],
     keywords: ["static friction", "kinetic friction", "inclined plane", "angle of repose", "normal reaction", "limiting friction", "coefficient of friction"],
-    contentNeedsReview: true,
     objectives: [
       "See that static friction grows or shrinks to match the force trying to move the block.",
       "Find the maximum static friction and the point where the block starts to slide.",
