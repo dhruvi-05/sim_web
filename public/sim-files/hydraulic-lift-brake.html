@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hydraulic Lift &amp; Brake — Pascal's Law Simulator</title>
+<style>
+:root{--bg:#0f1720;--panel:#16212d;--panel2:#1c2a39;--line:#2b3c4f;--tx:#e6edf3;--mut:#8ea1b4;--acc:#35b6ff;--acc2:#ffb347;--ok:#4cd98a;--bad:#ff6b6b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif}
+#app{display:grid;grid-template-columns:330px 1fr;height:100vh}
+#side{background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:14px 14px 30px}
+h1{font-size:16px;margin:0 0 2px}
+.sub{color:var(--mut);font-size:12px;margin-bottom:12px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+.tabs button,.vbar button,.btn{background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:7px;padding:7px 10px;cursor:pointer;font:inherit}
+.tabs button{flex:1}
+.tabs button.on,.vbar button.on{background:var(--acc);color:#04202f;border-color:var(--acc);font-weight:600}
+.btn:hover,.tabs button:hover,.vbar button:hover{filter:brightness(1.15)}
+.btn.go{background:var(--ok);color:#04230f;border-color:var(--ok);font-weight:600}
+.btn.warn{background:var(--acc2);color:#2b1900;border-color:var(--acc2);font-weight:600}
+fieldset{border:1px solid var(--line);border-radius:9px;margin:0 0 10px;padding:8px 10px 10px}
+legend{color:var(--acc);font-size:12px;padding:0 6px;text-transform:uppercase;letter-spacing:.05em}
+.row{margin:7px 0}
+.row label{display:flex;justify-content:space-between;color:var(--mut);font-size:12px}
+.row label b{color:var(--tx);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--acc)}
+select{width:100%;background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+#main{position:relative;min-width:0}
+.vbar{position:absolute;top:10px;left:10px;display:flex;gap:6px;z-index:5;flex-wrap:wrap}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab}
+#cv:active{cursor:grabbing}
+#hud{position:absolute;right:10px;top:10px;background:rgba(15,23,32,.88);border:1px solid var(--line);border-radius:9px;padding:10px 12px;min-width:250px;z-index:5;font-size:12px}
+#hud h3{cursor:pointer;margin:0 0 6px;font-size:12px;color:var(--acc);text-transform:uppercase;letter-spacing:.05em}
+#hud div{display:flex;justify-content:space-between;gap:14px;padding:1px 0}
+#hud span{color:var(--mut)}
+#hud b{font-variant-numeric:tabular-nums}
+#hud.min div{display:none}#hud.min h3::after{content:' ▸';}#hud h3::after{content:' ▾';}#hud .st{margin-top:6px;padding-top:6px;border-top:1px solid var(--line);font-weight:600}
+#hint{position:absolute;left:10px;bottom:8px;color:var(--mut);font-size:11px;z-index:5}
+.law{background:var(--panel2);border-radius:8px;padding:8px 10px;font-size:12px;color:var(--mut);margin-bottom:10px}
+.law b{color:var(--tx)}
+@media(max-width:820px){#app{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:auto}#side{max-height:46vh}#main{height:70vh}#hud{top:auto;bottom:24px;min-width:200px}}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="side">
+<h1>Hydraulic Lift &amp; Brake</h1>
+<div class="sub">Pascal's law simulator &middot; works offline</div>
+<div class="tabs"><button id="tLift" class="on">Hydraulic Lift</button><button id="tBrake">Hydraulic Brake</button></div>
+<div class="law"><b>Pascal's law:</b> pressure applied to an enclosed fluid is transmitted equally everywhere.<br><b>P = F₁/A₁ = F₂/A₂</b> &nbsp;·&nbsp; volume: <b>A₁·d₁ = A₂·d₂</b></div>
+<div id="controls"></div>
+</div>
+<div id="main">
+<div class="vbar" id="vbar">
+<button data-v="persp" class="on">3D</button><button data-v="front">Front</button><button data-v="top">Top</button><button data-v="side">Side</button><button data-v="quad">All 4</button><button data-v="reset">Reset view</button>
+</div>
+<canvas id="cv"></canvas>
+<div id="hud"></div>
+<div id="hint">Drag to orbit (3D view) · scroll to zoom · click the readout title to collapse it</div>
+</div>
+</div>
+<script>
+/* ================= Tiny 3D engine (canvas, painter's algorithm) ================= */
+const V = {
+  add:(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],
+  sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],
+  mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],
+  dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+  cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],
+  norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l]}
+};
+const LIGHT = V.norm([0.45,0.85,0.5]);
+
+class Scene3D {
+  constructor(){ this.clear(); }
+  clear(){ this.faces=[]; this.lines=[]; this.labels=[]; this.arrows=[]; }
+  poly(pts,col,a=1,edge=null){ this.faces.push({pts,col,a,edge}); }
+  line(p,q,col,w=1){ this.lines.push({p,q,col,w}); }
+  label(p,text,col='#e6edf3',dx=0,dy=0){ this.labels.push({p,text,col,dx,dy}); }
+  arrow(p,q,col,w=3,text){ this.arrows.push({p,q,col,w,text}); }
+  box(cx,cy,cz,sx,sy,sz,col,a=1,edge=null){
+    const x0=cx-sx/2,x1=cx+sx/2,y0=cy-sy/2,y1=cy+sy/2,z0=cz-sz/2,z1=cz+sz/2;
+    const P=[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]];
+    const F=[[0,1,2,3],[5,4,7,6],[4,0,3,7],[1,5,6,2],[3,2,6,7],[4,5,1,0]];
+    for(const f of F) this.poly(f.map(i=>P[i]),col,a,edge);
+  }
+  /* cylinder along axis 'x'|'y'|'z', starting at base point b, length len */
+  cyl(b,axis,r,len,col,a=1,o={}){
+    const seg=o.seg||28, r0=o.r0||0; // r0>0 -> hollow ring caps (annulus drawn as ring)
+    const map=(u,v,t)=>{ // u,v on circle, t along axis
+      if(axis==='y') return [b[0]+u,b[1]+t,b[2]+v];
+      if(axis==='x') return [b[0]+t,b[1]+u,b[2]+v];
+      return [b[0]+u,b[1]+v,b[2]+t];
+    };
+    const ring=(rad,t)=>{const p=[];for(let i=0;i<seg;i++){const g=i/seg*Math.PI*2;p.push(map(rad*Math.cos(g),rad*Math.sin(g),t));}return p;};
+    const A=ring(r,0),B=ring(r,len);
+    for(let i=0;i<seg;i++){const j=(i+1)%seg;this.poly([A[i],A[j],B[j],B[i]],col,a,o.edge||null);}
+    if(!o.open){
+      if(o.cap0!==false) this.poly(A.slice().reverse(),col,a,o.edge||null);
+      if(o.cap1!==false) this.poly(B,col,a,o.edge||null);
+    }
+    if(o.rim){ for(let i=0;i<seg;i++){const j=(i+1)%seg;this.line(A[i],A[j],o.rim,1.2);this.line(B[i],B[j],o.rim,1.2);} }
+  }
+}
+
+function shade(col,n,a){
+  const d=Math.abs(V.dot(n,LIGHT));
+  const k=0.42+0.58*d;
+  return `rgba(${Math.min(255,col[0]*k|0)},${Math.min(255,col[1]*k|0)},${Math.min(255,col[2]*k|0)},${a})`;
+}
+
+/* Camera description for a viewport */
+function makeCamera(kind,orb,bounds,vw,vh){
+  const t=bounds.c;
+  let R,U,F,persp=false,dist=0,scale=1;
+  if(kind==='front'){R=[1,0,0];U=[0,1,0];F=[0,0,-1];}
+  else if(kind==='top'){R=[1,0,0];U=[0,0,-1];F=[0,-1,0];}
+  else if(kind==='side'){R=[0,0,-1];U=[0,1,0];F=[-1,0,0];}
+  else {
+    persp=true;
+    const cp=Math.cos(orb.pitch),sp=Math.sin(orb.pitch);
+    const dir=[cp*Math.sin(orb.yaw),sp,cp*Math.cos(orb.yaw)];
+    F=V.mul(dir,-1); R=V.norm(V.cross(F,[0,1,0])); U=V.cross(R,F);
+    dist=bounds.size*1.5/orb.zoom;
+  }
+  const span=Math.min(vw,vh);
+  if(!persp) scale=span/(bounds.size*1.15)*orb.zoom;
+  const eye=persp? V.sub(t,V.mul(F,dist)) : V.sub(t,V.mul(F,500));
+  const focal=persp? span*0.95*dist/ (bounds.size*1.5) * 1.55 : 0;
+  return {R,U,F,persp,eye,scale,focal,t};
+}
+
+function project(cam,p,vp){
+  const d=V.sub(p,cam.eye);
+  const x=V.dot(d,cam.R), y=V.dot(d,cam.U), z=V.dot(d,cam.F);
+  let sx,sy;
+  if(cam.persp){const s=cam.focal/Math.max(z,1e-3);sx=x*s;sy=y*s;}
+  else {sx=x*cam.scale;sy=y*cam.scale;}
+  return {x:vp.x+vp.w/2+sx,y:vp.y+vp.h/2-sy,z};
+}
+
+function renderScene(ctx,scene,cam,vp,title){
+  ctx.save();
+  ctx.beginPath();ctx.rect(vp.x,vp.y,vp.w,vp.h);ctx.clip();
+  // backdrop
+  const g=ctx.createLinearGradient(0,vp.y,0,vp.y+vp.h);
+  g.addColorStop(0,'#1a2838');g.addColorStop(1,'#0e1620');
+  ctx.fillStyle=g;ctx.fillRect(vp.x,vp.y,vp.w,vp.h);
+
+  // gather drawables with depth
+  const items=[];
+  for(const f of scene.faces){
+    const pr=f.pts.map(p=>project(cam,p,vp));
+    if(cam.persp && pr.some(q=>q.z<=0.05)) continue;
+    let cz=0;for(const q of pr)cz+=q.z;cz/=pr.length;
+    items.push({t:0,z:cz,pr,f});
+  }
+  for(const l of scene.lines){
+    const a=project(cam,l.p,vp),b=project(cam,l.q,vp);
+    if(cam.persp&&(a.z<=0.05||b.z<=0.05))continue;
+    items.push({t:1,z:(a.z+b.z)/2-0.02,a,b,l});
+  }
+  items.sort((p,q)=>q.z-p.z);
+  for(const it of items){
+    if(it.t===0){
+      const {pr,f}=it;
+      const p0=f.pts[0],p1=f.pts[1],p2=f.pts[2];
+      const n=V.norm(V.cross(V.sub(p1,p0),V.sub(p2,p0)));
+      ctx.beginPath();ctx.moveTo(pr[0].x,pr[0].y);
+      for(let i=1;i<pr.length;i++)ctx.lineTo(pr[i].x,pr[i].y);
+      ctx.closePath();
+      ctx.fillStyle=shade(f.col,n,f.a);ctx.fill();
+      if(f.edge){ctx.strokeStyle=f.edge;ctx.lineWidth=0.6;ctx.stroke();}
+    } else {
+      ctx.beginPath();ctx.moveTo(it.a.x,it.a.y);ctx.lineTo(it.b.x,it.b.y);
+      ctx.strokeStyle=it.l.col;ctx.lineWidth=it.l.w;ctx.stroke();
+    }
+  }
+  // arrows (on top)
+  for(const ar of scene.arrows){
+    const a=project(cam,ar.p,vp),b=project(cam,ar.q,vp);
+    const dx=b.x-a.x,dy=b.y-a.y,L=Math.hypot(dx,dy);
+    if(L<3)continue;
+    const ux=dx/L,uy=dy/L,hs=Math.min(14,6+ar.w*2);
+    ctx.strokeStyle=ar.col;ctx.fillStyle=ar.col;ctx.lineWidth=ar.w;ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x-ux*hs*0.8,b.y-uy*hs*0.8);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(b.x,b.y);
+    ctx.lineTo(b.x-ux*hs-uy*hs*0.5,b.y-uy*hs+ux*hs*0.5);
+    ctx.lineTo(b.x-ux*hs+uy*hs*0.5,b.y-uy*hs-ux*hs*0.5);ctx.closePath();ctx.fill();
+    if(ar.text){ctx.font='600 12px system-ui,sans-serif';ctx.textAlign='center';
+      ctx.fillStyle=ar.col;ctx.fillText(ar.text,(a.x+b.x)/2+uy*-14,(a.y+b.y)/2+ux*14+4);}
+  }
+  // labels
+  ctx.font='12px system-ui,sans-serif';ctx.textAlign='left';
+  for(const lb of scene.labels){
+    const p=project(cam,lb.p,vp);
+    ctx.fillStyle='rgba(10,16,24,.7)';
+    const w=ctx.measureText(lb.text).width+8;
+    ctx.fillRect(p.x+lb.dx-4,p.y+lb.dy-12,w,17);
+    ctx.fillStyle=lb.col;ctx.fillText(lb.text,p.x+lb.dx,p.y+lb.dy);
+  }
+  // viewport title
+  if(title){
+    ctx.font='600 12px system-ui,sans-serif';ctx.textAlign='right';
+    ctx.fillStyle='rgba(142,161,180,.9)';ctx.fillText(title,vp.x+vp.w-12,vp.y+vp.h-12);
+  }
+  ctx.restore();
+}
+/* ================= Shared state ================= */
+const G = 9.81;
+const FLUID = [255,176,48];
+const STEEL = [150,162,180];
+const fmt=(v,d=1)=>{ if(!isFinite(v)) return '—'; const a=Math.abs(v); if(a>=1e6) return (v/1e6).toFixed(2)+'M'; if(a>=1e4) return (v/1e3).toFixed(1)+'k'; return v.toFixed(d); };
+const SUB={1:'₁',2:'₂'};
+
+const LP = { d1:4, d2:25, h1:30, h2:30, F1:400, load:1200, preset:'car', speed:4 };
+const LS = { e:0, l:0, pressing:false, auto:false, dir:1, release:false, stalled:false, Win:0, Wout:0, sealWarn:false };
+
+function liftCalc(){
+  const r1=LP.d1/200, r2=LP.d2/200;
+  const A1=Math.PI*r1*r1, A2=Math.PI*r2*r2;
+  const W=LP.load*G;
+  return { r1,r2,A1,A2,W,H1:LP.h1/100,H2:LP.h2/100,
+    P:LP.F1/A1, F2:LP.F1*A2/A1, Pload:W/A2,
+    Fmin:W*A1/A2, ratio:A2/A1,
+    Smax:(LP.h1/100)*0.85, Lmax:(LP.h2/100)*0.85 };
+}
+
+function liftStep(dt){
+  const c=liftCalc();
+  const canLift = c.F2 >= c.W*0.9999;
+  const sp=LP.speed;
+  let wantDown = LS.pressing || (LS.auto && LS.dir>0);
+  LS.stalled=false;
+  if(LS.release){
+    LS.l=Math.max(0,LS.l-0.10*dt);
+  }
+  if(wantDown && !LS.release){
+    const room = Math.min(c.Smax-LS.e, (c.Lmax-LS.l)*c.A2/c.A1);
+    if(canLift && room>1e-7){
+      const de=Math.min(0.25*sp*dt, room);
+      LS.e+=de; LS.l+=de*c.A1/c.A2;
+      LS.Win+=LP.F1*de; LS.Wout+=c.W*de*c.A1/c.A2;
+    } else {
+      LS.stalled = !canLift;
+      if(LS.auto && room<=1e-7) LS.dir=-1;
+    }
+  } else {
+    // upstroke: check valve closes, load holds, reservoir refills
+    LS.e=Math.max(0,LS.e-0.5*sp*dt);
+    if(LS.auto && LS.e<=0) LS.dir=1;
+  }
+  if(LS.auto && LS.dir>0 && !canLift) LS.stalled=true;
+  LS.l=Math.min(LS.l,c.Lmax);
+}
+
+/* ---------- vehicle / load model ---------- */
+function loadKind(m){ return m<300?'bike':m<1800?'car':m<4000?'suv':'truck'; }
+function buildVehicle(sc,cx,y0,w,mass){
+  const k=loadKind(mass), L=w*0.92, D=w*0.42;
+  const wr=L*(k==='bike'?0.13:k==='truck'?0.11:0.1);
+  const colBody = k==='bike'?[210,70,60]:k==='car'?[70,140,220]:k==='suv'?[90,170,110]:[220,150,60];
+  const dark=[40,44,52];
+  const wheel=(x,z)=>{ sc.cyl([cx+x,y0+wr,z-D*0.07],'z',wr,D*0.14,dark,1,{seg:16}); sc.cyl([cx+x,y0+wr,z-D*0.07],'z',wr*0.5,D*0.145,[170,175,185],1,{seg:12}); };
+  let top=y0;
+  if(k==='bike'){
+    wheel(-L*0.3,0); wheel(L*0.3,0);
+    sc.box(cx,y0+wr*1.5,0,L*0.6,wr*0.5,D*0.12,colBody);
+    sc.box(cx-L*0.05,y0+wr*2.0,0,L*0.25,wr*0.5,D*0.16,[50,50,60]);
+    sc.box(cx+L*0.28,y0+wr*2.1,0,0.02,wr*0.9,D*0.5,[90,90,100]);
+    top=y0+wr*2.6;
+  } else if(k==='car'){
+    const h=L*0.15;
+    wheel(-L*0.3,D/2);wheel(L*0.3,D/2);wheel(-L*0.3,-D/2);wheel(L*0.3,-D/2);
+    sc.box(cx,y0+wr+h/2,0,L,h,D,colBody);
+    sc.box(cx-L*0.05,y0+wr+h+h*0.4,0,L*0.5,h*0.8,D*0.9,[170,210,240],0.85);
+    top=y0+wr+h*1.8;
+  } else if(k==='suv'){
+    const h=L*0.2;
+    wheel(-L*0.3,D/2);wheel(L*0.3,D/2);wheel(-L*0.3,-D/2);wheel(L*0.3,-D/2);
+    sc.box(cx,y0+wr*1.3+h/2,0,L,h,D,colBody);
+    sc.box(cx-L*0.03,y0+wr*1.3+h+h*0.45,0,L*0.72,h*0.9,D*0.92,[170,210,240],0.85);
+    top=y0+wr*1.3+h*1.9;
+  } else {
+    wheel(-L*0.33,D/2);wheel(L*0.18,D/2);wheel(L*0.36,D/2);
+    wheel(-L*0.33,-D/2);wheel(L*0.18,-D/2);wheel(L*0.36,-D/2);
+    sc.box(cx-L*0.14,y0+wr*1.3+L*0.15,0,L*0.68,L*0.3,D,colBody);
+    sc.box(cx+L*0.37,y0+wr*1.3+L*0.1,0,L*0.24,L*0.2,D*0.95,[230,230,235]);
+    top=y0+wr*1.3+L*0.31;
+  }
+  return top;
+}
+
+function liftBounds(){
+  const c=liftCalc();
+  const totalW=2*c.r2+2*c.r1+0.55;
+  const platW=Math.max(0.55,2.5*c.r2+0.2);
+  const hMax=c.Lmax+c.H2+0.09+platW*0.4+0.5;
+  const hEff=c.H1+c.H1*0.7+0.5;
+  const top=Math.max(hMax,hEff);
+  const size=Math.max(totalW+0.5,top+0.3,platW*1.4);
+  return { c:[0,top/2-0.1,0], size };
+}
+
+function buildLift(sc){
+  const c=liftCalc(), {r1,r2,H1,H2}=c;
+  const totalW=2*r2+2*r1+0.55;
+  const xL=-totalW/2+r2, xE=totalW/2-r1;
+  const zr=Math.max(r1,r2);
+  const Yp=0.04+LS.l;            // load piston underside
+  const Yp1=H1-0.06-LS.e;        // effort piston underside
+  const loaded = LP.F1>0;
+  const pk = Math.min(1,c.P/ (c.Pload*1.3));
+  const fl=[FLUID[0],FLUID[1]-30*pk|0,FLUID[2]];
+
+  // base plate and pipe
+  sc.box(0,-0.02,0,totalW+0.3,0.04,zr*2+0.3,[78,88,104]);
+  sc.cyl([xL-r2*0.4,-0.08,0],'x',0.03,(xE-xL)+r2*0.4+r1*0.4,fl,0.9,{seg:14});
+  sc.cyl([xL,-0.08,0],'y',0.03,0.08,fl,0.9,{seg:14});
+  sc.cyl([xE,-0.08,0],'y',0.03,0.08,fl,0.9,{seg:14});
+  // release valve
+  const vx=(xL+xE)/2;
+  sc.box(vx,-0.08,0,0.08,0.09,0.08,LS.release?[80,220,130]:[220,80,80]);
+  sc.label([vx,-0.14,0],LS.release?'Release valve: OPEN':'Release valve: closed',LS.release?'#4cd98a':'#ff8f8f',-60,16);
+  // reservoir
+  const rz=-(zr+0.28);
+  sc.box(xE,0.07,rz,0.14,0.14,0.14,[255,176,48],0.35,'rgba(255,200,120,.6)');
+  sc.line([xE,0.0,rz],[xE,-0.08,rz],'#ffb030',4);
+  sc.line([xE,-0.08,rz],[xE,-0.08,0],'#ffb030',4);
+  sc.label([xE,0.22,rz],'Reservoir','#ffcf7a',-24,-4);
+
+  // cylinders: walls (transparent), fluid, piston
+  sc.cyl([xL,0,0],'y',r2+0.008,H2,[150,195,230],0.16,{open:true,rim:'rgba(180,215,240,.8)'});
+  sc.cyl([xE,0,0],'y',r1+0.008,H1,[150,195,230],0.16,{open:true,rim:'rgba(180,215,240,.8)'});
+  if(Yp>0.002) sc.cyl([xL,0,0],'y',r2*0.995,Yp,fl,0.62,{seg:30});
+  if(Yp1>0.002) sc.cyl([xE,0,0],'y',r1*0.995,Yp1,fl,0.62,{seg:30});
+
+  // load piston (ram) + platform + vehicle
+  const ramLen=H2+0.05;
+  sc.cyl([xL,Yp,0],'y',r2*0.985,ramLen,[170,182,200],1,{seg:30,edge:'rgba(0,0,0,.18)'});
+  const platW=Math.max(0.55,2.5*r2+0.2), platY=Yp+ramLen;
+  sc.box(xL,platY+0.02,0,platW,0.04,platW*0.55,[110,120,138]);
+  const vTop=buildVehicle(sc,xL,platY+0.04,platW,LP.load);
+  sc.label([xL,vTop+0.06,0],`Load ${fmt(LP.load,0)} kg`,'#ffe3a8',-38,0);
+  // weight arrow (down) and F2 arrow (up)
+  const aLen=Math.min(0.45,0.12+0.05*Math.log10(LP.load));
+  sc.arrow([xL+platW*0.62,platY+0.04+aLen+0.05,0],[xL+platW*0.62,platY+0.06,0],'#ff6b6b',4,`W=${fmt(c.W,0)} N`);
+  sc.arrow([xL-platW*0.62,platY-0.30,0],[xL-platW*0.62,platY-0.02,0],'#4cd98a',4,`F₂=${fmt(c.F2,0)} N`);
+
+  // effort piston
+  sc.cyl([xE,Yp1,0],'y',r1*0.985,0.045,[170,182,200],1,{seg:24});
+  const rodLen=H1*0.7+0.15, rodTop=Yp1+0.045+rodLen;
+  sc.cyl([xE,Yp1+0.045,0],'y',0.014,rodLen,[185,195,210],1,{seg:10});
+  sc.box(xE,rodTop+0.015,0,0.22,0.03,0.12,[225,95,70]);
+  const fa=0.15+0.25*Math.min(1,LP.F1/1500);
+  sc.arrow([xE,rodTop+0.05+fa,0],[xE,rodTop+0.05,0],'#35b6ff',4,`F₁=${fmt(LP.F1,0)} N`);
+
+  // dimensions
+  const rimY=Math.max(H2,0)+0.0;
+  sc.line([xL-r2,H2+0.02,0],[xL+r2,H2+0.02,0],'#35b6ff',2);
+  sc.line([xE-r1,H1+0.02,0],[xE+r1,H1+0.02,0],'#35b6ff',2);
+  sc.label([xL,0.03,r2],`A₂ = ${fmt(c.A2*1e4,1)} cm²  (d₂=${LP.d2} cm)`,'#9bd8ff',-62,26);
+  sc.label([xE,0.03,r1],`A₁ = ${fmt(c.A1*1e4,1)} cm²  (d₁=${LP.d1} cm)`,'#9bd8ff',-62,26);
+  // lift height ruler
+  const rx=xL-r2-0.12;
+  sc.line([rx,0.04,0],[rx,0.04+c.Lmax,0],'rgba(255,255,255,.35)',1);
+  for(let i=0;i<=5;i++){ const y=0.04+c.Lmax*i/5; sc.line([rx-0.02,y,0],[rx+0.02,y,0],'rgba(255,255,255,.55)',1); }
+  sc.line([rx-0.04,Yp,0],[rx+0.04,Yp,0],'#4cd98a',3);
+  // displacement markers on effort side
+  const ex=xE+r1+0.12;
+  sc.line([ex,H1-0.06,0],[ex,H1-0.06-c.Smax,0],'rgba(255,255,255,.35)',1);
+  sc.line([ex-0.04,Yp1,0],[ex+0.04,Yp1,0],'#35b6ff',3);
+  sc.label([ex,Yp1,0],`d₁ = ${fmt(LS.e*100,1)} cm`,'#9bd8ff',8,4);
+  sc.label([rx,Yp,0],`d₂ = ${fmt(LS.l*100,2)} cm`,'#7be8a8',-84,4);
+}
+/* ================= Hydraulic brake ================= */
+const BP = { pedal:150, lever:4, dm:2.0, dw:4.0, hm:5, hw:3, mass:1200, v0:20, mu:0.40, rdisc:14, nPist:2 };
+const BS = { pedalPos:0, active:false, v:20, x:0, running:false, stopped:false, gap:0.0 };
+
+function brakeCalc(){
+  const rm=BP.dm/200, rw=BP.dw/200;
+  const Am=Math.PI*rm*rm, Aw=Math.PI*rw*rw;
+  const Fm=BP.pedal*BP.lever;            // force on master piston
+  const P=Fm/Am;                          // line pressure
+  const Fw=P*Aw;                          // clamp force per wheel piston
+  const clamp=Fw*BP.nPist;                // pads on both sides -> friction on 2 faces; nPist pistons per caliper
+  const Tq=2*BP.mu*Fw*(BP.rdisc/100);     // two pads per disc, per wheel
+  const wheels=4, Rw=0.30;
+  const Fb=wheels*Tq/Rw;                  // total retarding force
+  const a=Fb/BP.mass;
+  const amax=BP.mu*0*G; // (tyre limit shown separately)
+  const tyreLim=0.9*G;
+  const aEff=Math.min(a,tyreLim);
+  const stop=BP.v0*BP.v0/(2*aEff), tstop=BP.v0/aEff;
+  const strokeM=(BP.hm/100)*0.85;
+  const strokeW=strokeM*Am/Aw;            // volume conservation
+  return { rm,rw,Am,Aw,Fm,P,Fw,Tq,Fb,a,aEff,stop,tstop,strokeM,strokeW,locked:a>tyreLim,tyreLim };
+}
+
+function brakeStep(dt){
+  const c=brakeCalc();
+  const target = BS.active?1:0;
+  BS.pedalPos += (target-BS.pedalPos)*Math.min(1,dt*6);
+  if(BS.running && !BS.stopped){
+    if(BS.pedalPos>0.5){
+      BS.v=Math.max(0,BS.v-c.aEff*dt);
+    }
+    BS.x+=BS.v*dt;
+    if(BS.v<=0.001){BS.stopped=true;BS.running=false;}
+  }
+}
+
+function brakeBounds(){
+  return { c:[0.55,0.55,0], size:2.9 };
+}
+
+function buildBrake(sc){
+  const c=brakeCalc();
+  const pp=BS.pedalPos;                 // 0..1
+  const rm=0.06+BP.dm*0.012, rw=0.08+BP.dw*0.015; // visual radii (m)
+  const Hm=0.28+BP.hm*0.03, Hw=0.2+BP.hw*0.02;
+  const sM=pp*Hm*0.7;                   // master piston travel
+  const sW=Math.min(sM*c.Am/c.Aw*(0.9+0.1*pp), 0.06)*1.0; // visual pad travel (clamped)
+  const padTravel=Math.min(0.045,sM*(rm*rm)/(rw*rw))*1; // visual
+
+  const fl=[255,176,48];
+  const hot=Math.min(1,c.P/4e6);
+  const flc=[fl[0],Math.max(80,fl[1]-110*hot*pp)|0,fl[2]];
+
+  // floor
+  sc.box(0.55,-0.02,0,3.6,0.04,1.5,[60,68,82]);
+
+  // ---- pedal assembly (left) ----
+  const px=-1.05;
+  sc.box(px-0.3,0.55,0,0.06,1.1,0.5,[70,76,90]);       // firewall
+  // pedal lever pivots about top
+  const ang=-pp*0.38, L=0.8, pivY=0.95;
+  const bx=px+0.05, by=pivY;
+  const ex=bx+(-Math.sin(ang))*L, ey=by-Math.cos(ang)*L;
+  const mx=bx+(-Math.sin(ang))*L*0.25, my=by-Math.cos(ang)*L*0.25;   // pushrod attach (1/4 up)
+  sc.line([bx,by,0],[ex,ey,0],'#d6dae2',7);
+  sc.box(ex,ey,0,0.07,0.05,0.2,[40,44,52]);
+  sc.cyl([bx,by,-0.12],'z',0.04,0.24,[200,205,215]);
+  sc.arrow([ex+0.35,ey+0.05+0.0,0],[ex+0.03,ey+0.0,0],'#35b6ff',4,`Pedal ${fmt(BP.pedal,0)} N`);
+  sc.label([ex,ey-0.06,0],`× ${BP.lever}`,'#9bd8ff',-24,16);
+
+  // ---- master cylinder (horizontal along x) ----
+  const mcx=px+0.55, mcy=0.95-0.2;      // axis height
+  const mcLen=Hm+0.35;
+  // body axis along x at y=mcy,z=0
+  sc.cyl([mcx,mcy,0],'x',rm+0.012,mcLen,[150,195,230],0.18,{open:true,rim:'rgba(180,215,240,.8)'});
+  // fluid fills from piston face to end
+  const pf=sM;                          // piston face offset from start
+  sc.cyl([mcx+pf+0.05,mcy,0],'x',rm*0.995,mcLen-pf-0.05,flc,0.7,{seg:22});
+  // piston + rod
+  sc.cyl([mcx+pf,mcy,0],'x',rm*0.99,0.05,[175,186,204],1,{seg:22});
+  sc.cyl([mcx+pf-0.45,mcy,0],'x',0.014,0.45,[190,200,215],1,{seg:8});
+  sc.line([mx,my,0],[mcx+pf-0.45,mcy,0],'#c9ced8',3);
+  sc.label([mcx+mcLen/2,mcy+rm+0.05,0],`Master  Ø${BP.dm} cm`,'#9bd8ff',-44,-2);
+  // reservoir
+  sc.box(mcx+mcLen*0.5,mcy+rm+0.13,0,0.16,0.14,0.14,[255,176,48],0.35,'rgba(255,200,120,.6)');
+
+  // ---- brake line (to wheel): from master end, down & over ----
+  const lx0=mcx+mcLen, lx1=1.2;
+  const wy=0.42;                        // wheel/disc center
+  sc.cyl([lx0,mcy,0],'x',0.022,lx1-lx0,flc,0.95,{seg:10});
+  sc.cyl([lx1,wy,0],'y',0.022,mcy-wy,flc,0.95,{seg:10});
+
+  // ---- wheel + disc (axis along z) ----
+  const wcx=lx1+0.0, rot=BS.x*2.2/0.30;
+  const rT=0.34;
+  sc.cyl([wcx,wy,-0.1],'z',rT,0.2,[28,30,36],1,{seg:28});   // tyre
+  sc.cyl([wcx,wy,-0.1],'z',rT*0.72,0.205,[135,140,150],0.45,{seg:24});
+  const rd=BP.rdisc/100*1.55;                              // visual disc radius
+  sc.cyl([wcx,wy,-0.012],'z',rd,0.024,[170,176,188],1,{seg:36,rim:'rgba(255,255,255,.35)'});
+  // spokes to show rotation
+  for(let i=0;i<5;i++){const a=rot+i*Math.PI*2/5;
+    sc.line([wcx,wy,0.03],[wcx+Math.cos(a)*rd*0.9,wy+Math.sin(a)*rd*0.9,0.03],'rgba(30,34,42,.8)',3);}
+  sc.cyl([wcx,wy,-0.03],'z',0.04,0.06,[90,96,108],1,{seg:12});
+
+  // ---- caliper at top of disc: two wheel cylinders squeezing from both faces ----
+  const cy=wy+rd*0.72, padGap=0.045*(1-pp)+0.0;
+  const Hcyl=0.10+BP.hw*0.012;
+  for(const s of [-1,1]){
+    const zface=s*(0.012+padGap);
+    // pad
+    sc.box(wcx,cy,zface+s*0.012,0.14,0.11,0.024,[205,120,70]);
+    // piston
+    const pz=zface+s*0.024;
+    sc.cyl([wcx,cy,pz],'z',rw*0.55,s*0.05,[175,186,204],1,{seg:16});
+    // cylinder + fluid
+    const cb=pz+s*0.05;
+    sc.cyl([wcx,cy,cb],'z',rw*0.55+0.012,s*Hcyl,[150,195,230],0.22,{open:true,rim:'rgba(180,215,240,.8)',seg:16});
+    sc.cyl([wcx,cy,cb],'z',rw*0.55*0.97,s*Hcyl,flc,0.7,{seg:16});
+    sc.arrow([wcx+0.0,cy+0.0,pz+s*0.0+s*0.34*0],[wcx,cy,pz],'#35b6ff',1);
+  }
+  sc.box(wcx,cy+0.11,0,0.2,0.05,0.4+Hcyl*0.0+0.06,[90,100,118]);  // caliper bridge
+  // clamp-force arrows
+  sc.arrow([wcx+0.22,cy,0.36],[wcx+0.22,cy,0.07],'#4cd98a',3,`F₂=${fmt(c.Fw,0)} N`);
+  sc.arrow([wcx+0.22,cy,-0.36],[wcx+0.22,cy,-0.07],'#4cd98a',3);
+  sc.label([wcx+rd+0.1,wy,0],`Wheel piston Ø${BP.dw} cm`,'#9bd8ff',6,0);
+  sc.label([lx0+0.1,mcy-0.14,0],`P = ${fmt(c.P/1e5,1)} bar`,'#ffcf7a',0,-4);
+
+  // vehicle motion arrow
+  if(BS.running||BS.stopped) sc.arrow([wcx-0.5,0.02,0.55],[wcx-0.5+Math.min(0.9,BS.v*0.05),0.02,0.55],'#aab',3,`v=${fmt(BS.v,1)} m/s`);
+}
+/* ================= UI ================= */
+const $=id=>document.getElementById(id);
+let mode='lift', view='persp';
+const orb={yaw:0.75,pitch:0.38,zoom:1};
+const cv=$('cv'), ctx=cv.getContext('2d');
+
+function slider(id,label,min,max,step,get,set,unit){
+  return `<div class="row"><label>${label}<b id="${id}_v"></b></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}"></div>`;
+}
+const LIFT_UI=[
+ ['grp','Effort piston (small, A₁)'],
+ ['d1','Diameter d₁ (cm)',1,15,0.5,'d1','cm'],
+ ['h1','Cylinder height H₁ (cm)',10,80,1,'h1','cm'],
+ ['F1','Effort force F₁ (N)',10,3000,10,'F1','N'],
+ ['grp','Load piston (large, A₂)'],
+ ['d2','Diameter d₂ (cm)',5,60,0.5,'d2','cm'],
+ ['h2','Cylinder height H₂ (cm)',10,80,1,'h2','cm'],
+ ['load','Load mass (kg)',10,8000,10,'load','kg'],
+ ['grp','Animation'],
+ ['speed','Pump speed',1,10,1,'speed','']
+];
+const BRAKE_UI=[
+ ['grp','Pedal & master cylinder'],
+ ['pedal','Pedal force (N)',20,800,10,'pedal','N'],
+ ['lever','Pedal lever ratio',1,8,0.5,'lever','×'],
+ ['dm','Master piston Ø (cm)',1,5,0.1,'dm','cm'],
+ ['hm','Master cylinder height (cm)',3,12,0.5,'hm','cm'],
+ ['grp','Wheel cylinders'],
+ ['dw','Wheel piston Ø (cm)',1,8,0.1,'dw','cm'],
+ ['hw','Wheel cylinder height (cm)',2,8,0.5,'hw','cm'],
+ ['nPist','Pistons per caliper side',1,6,1,'nPist',''],
+ ['grp','Vehicle'],
+ ['mass','Vehicle mass (kg)',100,6000,50,'mass','kg'],
+ ['v0','Initial speed (m/s)',5,50,1,'v0','m/s'],
+ ['mu','Pad friction μ',0.1,0.8,0.01,'mu',''],
+ ['rdisc','Disc radius (cm)',8,20,0.5,'rdisc','cm']
+];
+
+function buildControls(){
+  const P = mode==='lift'?LP:BP, spec = mode==='lift'?LIFT_UI:BRAKE_UI;
+  let h='';
+  let open=false;
+  for(const s of spec){
+    if(s[0]==='grp'){ if(open)h+='</fieldset>'; h+=`<fieldset><legend>${s[1]}</legend>`; open=true; }
+    else h+=slider(s[0],s[1],s[2],s[3],s[4]);
+  }
+  if(open)h+='</fieldset>';
+  if(mode==='lift'){
+    h+=`<fieldset><legend>Load preset</legend><select id="preset">
+      <option value="bike">Motorbike · 200 kg</option><option value="car" selected>Car · 1200 kg</option>
+      <option value="suv">SUV · 2500 kg</option><option value="truck">Truck · 6000 kg</option></select></fieldset>
+    <div class="btns">
+      <button class="btn go" id="bPump">Hold to pump ▼</button>
+      <button class="btn" id="bAuto">Auto-pump</button>
+      <button class="btn warn" id="bRel">Release valve</button>
+      <button class="btn" id="bReset">Reset</button></div>
+      <div class="sub" style="margin-top:8px">Tip: if F₂ &lt; load weight, the pump stalls — raise F₁ or enlarge d₂/shrink d₁.</div>`;
+  } else {
+    h+=`<fieldset><legend>Vehicle presets</legend><select id="preset">
+      <option value="car">Car · 1200 kg · 20 m/s</option><option value="bike">Motorbike · 200 kg · 25 m/s</option>
+      <option value="suv">SUV · 2500 kg · 25 m/s</option><option value="truck">Truck · 6000 kg · 20 m/s</option></select></fieldset>
+    <div class="btns">
+      <button class="btn go" id="bPedal">Hold to brake</button>
+      <button class="btn warn" id="bRun">Drive &amp; brake</button>
+      <button class="btn" id="bReset">Reset</button></div>
+      <div class="sub" style="margin-top:8px">“Drive &amp; brake” starts the car at the set speed; hold the pedal button to slow it.</div>`;
+  }
+  $('controls').innerHTML=h;
+  for(const s of spec){ if(s[0]==='grp')continue;
+    const el=$(s[0]); el.value=P[s[5]];
+    const upd=()=>{ P[s[5]]=parseFloat(el.value); $(s[0]+'_v').textContent=' '+(+P[s[5]]).toString()+' '+s[6];
+      if(mode==='brake'&&!BS.running&&!BS.stopped) BS.v=BP.v0; };
+    el.addEventListener('input',upd); upd();
+  }
+  wireButtons();
+}
+
+function wireButtons(){
+  const hold=(el,on,off)=>{ if(!el)return;
+    const d=e=>{e.preventDefault();on();}, u=()=>off();
+    el.addEventListener('pointerdown',d); el.addEventListener('pointerup',u);
+    el.addEventListener('pointerleave',u); el.addEventListener('pointercancel',u); };
+  if(mode==='lift'){
+    hold($('bPump'),()=>{LS.pressing=true;LS.release=false;$('bRel').textContent='Release valve';},()=>{LS.pressing=false;});
+    $('bAuto').onclick=()=>{LS.auto=!LS.auto;LS.dir=1;LS.release=false;$('bAuto').textContent=LS.auto?'Stop auto':'Auto-pump';};
+    $('bRel').onclick=()=>{LS.release=!LS.release;LS.auto=false;$('bAuto').textContent='Auto-pump';$('bRel').textContent=LS.release?'Close valve':'Release valve';};
+    $('bReset').onclick=()=>{Object.assign(LS,{e:0,l:0,pressing:false,auto:false,dir:1,release:false,stalled:false,Win:0,Wout:0});
+      $('bAuto').textContent='Auto-pump';$('bRel').textContent='Release valve';};
+    $('preset').onchange=e=>{const m={bike:200,car:1200,suv:2500,truck:6000}[e.target.value];LP.load=m;$('load').value=m;$('load').dispatchEvent(new Event('input'));};
+  } else {
+    hold($('bPedal'),()=>{BS.active=true;},()=>{BS.active=false;});
+    $('bRun').onclick=()=>{BS.v=BP.v0;BS.x=0;BS.stopped=false;BS.running=true;};
+    $('bReset').onclick=()=>{Object.assign(BS,{pedalPos:0,active:false,v:BP.v0,x:0,running:false,stopped:false});};
+    $('preset').onchange=e=>{const p={car:[1200,20],bike:[200,25],suv:[2500,25],truck:[6000,20]}[e.target.value];
+      BP.mass=p[0];BP.v0=p[1];['mass','v0'].forEach((k,i)=>{$(k).value=p[i];$(k).dispatchEvent(new Event('input'));});};
+  }
+}
+
+function setMode(m){
+  mode=m;$('tLift').classList.toggle('on',m==='lift');$('tBrake').classList.toggle('on',m==='brake');
+  BS.active=false;LS.pressing=false;buildControls();
+}
+$('tLift').onclick=()=>setMode('lift');$('tBrake').onclick=()=>setMode('brake');
+
+document.querySelectorAll('#vbar button').forEach(b=>b.onclick=()=>{
+  const v=b.dataset.v;
+  if(v==='reset'){orb.yaw=0.75;orb.pitch=0.38;orb.zoom=1;return;}
+  view=v;document.querySelectorAll('#vbar button[data-v]').forEach(x=>x.classList.toggle('on',x.dataset.v===v));
+});
+
+/* orbit controls */
+let drag=null;
+cv.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId);});
+cv.addEventListener('pointermove',e=>{ if(!drag)return;
+  orb.yaw-= (e.clientX-drag.x)*0.008; orb.pitch=Math.max(-0.2,Math.min(1.45,orb.pitch+(e.clientY-drag.y)*0.006));
+  drag={x:e.clientX,y:e.clientY}; });
+cv.addEventListener('pointerup',()=>drag=null);
+cv.addEventListener('wheel',e=>{e.preventDefault();orb.zoom=Math.max(0.4,Math.min(4,orb.zoom*(e.deltaY<0?1.1:0.9)));},{passive:false});
+
+/* HUD */
+function hud(){
+  let h='';
+  if(mode==='lift'){
+    const c=liftCalc();
+    const ok=c.F2>=c.W;
+    h=`<h3>Pascal's law · Lift</h3>
+    <div><span>Fluid pressure P = F₁/A₁</span><b>${fmt(c.P/1e3,1)} kPa</b></div>
+    <div><span>Piston areas A₁ / A₂</span><b>${fmt(c.A1*1e4,1)} / ${fmt(c.A2*1e4,1)} cm²</b></div>
+    <div><span>Mechanical advantage A₂/A₁</span><b>${fmt(c.ratio,1)} ×</b></div>
+    <div><span>Output force F₂ = P·A₂</span><b>${fmt(c.F2,0)} N</b></div>
+    <div><span>Load weight W = mg</span><b>${fmt(c.W,0)} N</b></div>
+    <div><span>Min effort to lift load</span><b>${fmt(c.Fmin,0)} N</b></div>
+    <div><span>Effort stroke d₁ / lift d₂</span><b>${fmt(LS.e*100,1)} / ${fmt(LS.l*100,2)} cm</b></div>
+    <div><span>Work in / out</span><b>${fmt(LS.Win,0)} / ${fmt(LS.Wout,0)} J</b></div>
+    <div class="st" style="color:${ok?'var(--ok)':'var(--bad)'}">${ok?(LS.l>=c.Lmax-1e-4?'Piston at max height':(LS.release?'Lowering…':'Load can be lifted ✓')):'F₂ < W — cannot lift (increase F₁ or A₂/A₁)'}</div>`;
+  } else {
+    const c=brakeCalc();
+    h=`<h3>Pascal's law · Brake</h3>
+    <div><span>Master force = pedal × lever</span><b>${fmt(c.Fm,0)} N</b></div>
+    <div><span>Line pressure P = Fm/Am</span><b>${fmt(c.P/1e5,1)} bar</b></div>
+    <div><span>Areas Am / Aw</span><b>${fmt(c.Am*1e4,1)} / ${fmt(c.Aw*1e4,1)} cm²</b></div>
+    <div><span>Clamp force / piston Fw = P·Aw</span><b>${fmt(c.Fw,0)} N</b></div>
+    <div><span>Brake torque per wheel</span><b>${fmt(c.Tq,0)} N·m</b></div>
+    <div><span>Total braking force</span><b>${fmt(c.Fb,0)} N</b></div>
+    <div><span>Deceleration</span><b>${fmt(c.aEff,2)} m/s²${c.locked?' (tyre-limited)':''}</b></div>
+    <div><span>Stopping distance / time</span><b>${fmt(c.stop,1)} m / ${fmt(c.tstop,1)} s</b></div>
+    <div><span>Speed · distance</span><b>${fmt(BS.v,1)} m/s · ${fmt(BS.x,1)} m</b></div>
+    <div class="st" style="color:${c.locked?'var(--acc2)':'var(--ok)'}">${BS.stopped?'Vehicle stopped':c.locked?'Wheels would lock (tyre grip limit)':'Pad force within grip limit ✓'}</div>`;
+  }
+  const el=$('hud'); if(el._h!==h){el.innerHTML=h;el._h=h;}
+  if(el._q!==view){el._q=view;el.classList.toggle('min',view==='quad');}
+}
+
+/* render loop */
+const sc=new Scene3D();
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  const W=cv.clientWidth,H=cv.clientHeight,dpr=Math.min(2,window.devicePixelRatio||1);
+  if(cv.width!==W*dpr||cv.height!==H*dpr){cv.width=W*dpr;cv.height=H*dpr;}
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  let b;
+  if(mode==='lift'){liftStep(dt);sc.clear();buildLift(sc);b=liftBounds();}
+  else{brakeStep(dt);sc.clear();buildBrake(sc);b=brakeBounds();}
+  ctx.clearRect(0,0,W,H);
+  const names={persp:'3D view',front:'Front view',top:'Top view',side:'Side view'};
+  if(view==='quad'){
+    const w=W/2,h=H/2, vs=[['persp',0,0],['front',w,0],['top',0,h],['side',w,h]];
+    for(const [k,x,y] of vs){
+      const vp={x,y,w,h};renderScene(ctx,sc,makeCamera(k,orb,b,w,h),vp,names[k]);
+      ctx.strokeStyle='#2b3c4f';ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,w-1,h-1);
+    }
+  } else {
+    const vp={x:0,y:0,w:W,h:H};renderScene(ctx,sc,makeCamera(view,orb,b,W,H),vp,names[view]);
+  }
+  hud();
+  requestAnimationFrame(frame);
+}
+$('hud').addEventListener('click',e=>{if(e.target.tagName==='H3')$('hud').classList.toggle('min');});
+buildControls();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

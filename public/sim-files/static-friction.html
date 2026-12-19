@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Static Friction – Self-Adjusting Force (3D Simulation)</title>
+<style>
+:root{--bg:#0e141b;--panel:#161e29;--line:#273445;--txt:#e6edf3;--mut:#8fa0b4;--acc:#4da3ff}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,"Segoe UI",Roboto,sans-serif}
+#app{display:flex;height:100%}
+#view{flex:1;position:relative;min-width:0;overflow:hidden}
+#view canvas{display:block}
+#badge{position:absolute;left:14px;top:14px;max-width:calc(100% - 28px);padding:9px 13px;border-radius:9px;font-weight:600;background:rgba(10,15,22,.8);border:1px solid var(--line);border-left:6px solid #3fb68b}
+#badge.slide{border-left-color:#e5534b}
+#badge.edge{border-left-color:#9aa0a6}
+#meterwrap{margin-top:6px;height:8px;border-radius:4px;background:#243142;overflow:hidden}
+#meter{height:100%;width:0;background:#3fb68b;transition:background .15s}
+#hint{position:absolute;left:14px;bottom:10px;color:var(--mut);font-size:12px}
+#panel{width:370px;overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);padding:14px 16px 30px}
+h1{font-size:17px;margin:0 0 2px}
+h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:18px 0 8px;border-top:1px solid var(--line);padding-top:12px}
+.sub{color:var(--mut);font-size:12.5px;margin:0 0 6px}
+.seg{display:flex;gap:6px}
+.seg label{flex:1;text-align:center;padding:7px 4px;border:1px solid var(--line);border-radius:8px;cursor:pointer;background:#0f1722}
+.seg input{display:none}
+.seg input:checked+span{color:#fff}
+.seg label:has(input:checked){background:var(--acc);border-color:var(--acc);color:#fff}
+.row{margin:9px 0}
+.row label{display:block;font-size:13px;margin-bottom:3px}
+.ctl{display:flex;gap:8px;align-items:center}
+.ctl input[type=range]{flex:1;accent-color:var(--acc)}
+.ctl input[type=number]{width:78px;background:#0f1722;color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+.ctl input:disabled{opacity:.4}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{background:#1f2c3d;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:7px 10px;cursor:pointer;font:inherit}
+button:hover{background:#27384f}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+button.sm{padding:3px 8px;font-size:12px}
+.chk{display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer}
+.sw{width:22px;height:6px;border-radius:3px;display:inline-block}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:3px 0;border-bottom:1px solid #1d2938}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#graph{width:100%;height:190px;display:block;background:#0e141b;border:1px solid var(--line);border-radius:8px}
+details{margin-top:10px;color:var(--mut);font-size:13px}
+summary{cursor:pointer;color:var(--txt)}
+details li{margin:4px 0}
+@media(max-width:820px){#app{flex-direction:column}#view{flex:none;height:56vh}#panel{width:100%;border-left:0;border-top:1px solid var(--line);flex:1}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="view">
+    <div id="badge"><div id="badgeText">…</div><div id="meterwrap"><div id="meter"></div></div></div>
+    <div id="hint">Drag to rotate · scroll to zoom · right-drag to pan</div>
+  </div>
+  <div id="panel">
+    <h1>Static friction is self-adjusting</h1>
+    <p class="sub">Friction on a resting block grows or shrinks to match the force trying to move it – up to a limit of μs·N.</p>
+
+    <h2>Setup</h2>
+    <div class="seg">
+      <label><input type="radio" name="mode" value="horizontal"><span>Horizontal surface</span></label>
+      <label><input type="radio" name="mode" value="incline" checked><span>Inclined plane</span></label>
+    </div>
+
+    <h2>Parameters (each one independent)</h2>
+    <div id="sliders"></div>
+    <div class="btns" id="gpresets">
+      <span style="color:var(--mut);font-size:12px;align-self:center">g presets:</span>
+      <button class="sm" data-g="1.62">Moon</button>
+      <button class="sm" data-g="3.71">Mars</button>
+      <button class="sm" data-g="9.81">Earth</button>
+      <button class="sm" data-g="24.79">Jupiter</button>
+    </div>
+
+    <h2>Controls</h2>
+    <div class="btns">
+      <button id="bPause">⏸ Pause</button>
+      <button id="bReset">↺ Reset block</button>
+      <button id="bDefaults">Default parameters</button>
+    </div>
+    <div class="btns">
+      <button id="bAutoF" title="Resets F to 0, then slowly increases F until the block slips">▲ Auto-increase force</button>
+      <button id="bAutoA" title="Resets θ and F to 0, then slowly tilts the plane until the block slips">▲ Auto-tilt plane</button>
+    </div>
+    <div class="btns">
+      <button id="bSide">Side view</button>
+      <button id="bIso">3D view</button>
+    </div>
+
+    <h2>Force arrows (separate for each force)</h2>
+    <div id="legend"></div>
+    <p class="sub">All arrows use the same scale. Positive F / f point up the slope (or to the right on the horizontal surface).</p>
+
+    <h2>Live values</h2>
+    <table id="readouts"></table>
+
+    <h2>Friction vs driving force</h2>
+    <canvas id="graph"></canvas>
+    <p class="sub">The dot shows the current state. Friction follows the straight line (f = driving force) until it reaches μs·N, then drops to the constant kinetic value μk·N.</p>
+
+    <details open>
+      <summary>Things to try</summary>
+      <ul>
+        <li><b>Horizontal:</b> press “Auto-increase force”. Watch the orange friction arrow grow exactly as the blue applied force grows – then the block slips once F &gt; μs·N.</li>
+        <li><b>Incline:</b> press “Auto-tilt plane”. Friction = mg sinθ the whole time, until tan θ = μs.</li>
+        <li>Change the mass: the slipping angle does <i>not</i> change (it only depends on μs).</li>
+        <li>Switch g to Moon / Jupiter: all forces rescale, but the critical angle stays the same.</li>
+      </ul>
+    </details>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+if(typeof THREE==='undefined'){
+  $('view').insertAdjacentHTML('beforeend','<p style="padding:70px 20px">three.js could not be loaded. This file needs an internet connection the first time it opens (it loads three.js from a CDN).</p>');
+  return;
+}
+const D2R=Math.PI/180;
+const L=14, W=4, T=0.3, PX=-7;          // ramp length, width, thickness, pivot x
+const H=1/240;                           // physics time-step
+const DEF={mode:'incline',angle:20,mass:5,g:9.81,mus:0.5,muk:0.4,F:0,scale:0.05,speed:1};
+const P=Object.assign({},DEF);
+
+/* ---------- three.js scene ---------- */
+const view=$('view');
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+view.insertBefore(renderer.domElement,view.firstChild);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0e141b);
+const camera=new THREE.PerspectiveCamera(42,1,.1,300);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true; controls.dampingFactor=.08;
+function setView(kind){
+  if(kind==='side') camera.position.set(0,5,29); else camera.position.set(12,10,22);
+  controls.target.set(0,3.5,0); controls.update();
+}
+setView('iso');
+scene.add(new THREE.AmbientLight(0xffffff,.75));
+const sun=new THREE.DirectionalLight(0xffffff,.65); sun.position.set(6,14,10); scene.add(sun);
+
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(90,60),new THREE.MeshLambertMaterial({color:0x162130}));
+ground.rotation.x=-Math.PI/2; scene.add(ground);
+const grid=new THREE.GridHelper(90,90,0x2b3b50,0x1c2939); grid.position.y=.01; scene.add(grid);
+
+function checkerTex(){
+  const c=document.createElement('canvas'); c.width=c.height=64; const x=c.getContext('2d');
+  x.fillStyle='#a3afbd'; x.fillRect(0,0,64,64);
+  x.fillStyle='#8795a8'; x.fillRect(0,0,32,32); x.fillRect(32,32,32,32);
+  const t=new THREE.CanvasTexture(c); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(L/2,W/2); return t;
+}
+const ramp=new THREE.Group(); ramp.position.set(PX,T,0); scene.add(ramp);
+const sideMat=new THREE.MeshLambertMaterial({color:0x6b7a8d});
+const slab=new THREE.Mesh(new THREE.BoxGeometry(L,T,W),
+  [sideMat,sideMat,new THREE.MeshLambertMaterial({map:checkerTex()}),sideMat,sideMat,sideMat]);
+slab.position.set(L/2,-T/2,0); ramp.add(slab);
+
+let wedge=null; const wedgeMat=new THREE.MeshLambertMaterial({color:0x34445a});
+function buildWedge(th){
+  if(wedge){scene.remove(wedge);wedge.geometry.dispose();wedge=null;}
+  if(th<0.02) return;
+  const sn=Math.sin(th),cs=Math.cos(th),xF=L*cs+T*sn,yF=L*sn-T*cs;
+  const sh=new THREE.Shape();
+  sh.moveTo(T*sn,-T*cs); sh.lineTo(T*sn,-T); sh.lineTo(xF,-T); sh.lineTo(xF,yF); sh.closePath();
+  const geo=new THREE.ExtrudeGeometry(sh,{depth:W,bevelEnabled:false}); geo.translate(0,0,-W/2);
+  wedge=new THREE.Mesh(geo,wedgeMat); wedge.position.set(PX,T,0); scene.add(wedge);
+}
+
+const blockMat=new THREE.MeshLambertMaterial({color:0x3fb68b});
+const bGeo=new THREE.BoxGeometry(1,1,1);
+const block=new THREE.Mesh(bGeo,blockMat);
+block.add(new THREE.LineSegments(new THREE.EdgesGeometry(bGeo),new THREE.LineBasicMaterial({color:0x0b1118})));
+scene.add(block);
+
+/* angle arc */
+const arcGeo=new THREE.BufferGeometry();
+const arcLine=new THREE.Line(arcGeo,new THREE.LineBasicMaterial({color:0xcfd8e3})); scene.add(arcLine);
+
+/* ---------- arrows & labels ---------- */
+const Yaxis=new THREE.Vector3(0,1,0);
+function makeArrow(color){
+  const g=new THREE.Group();
+  const mat=new THREE.MeshBasicMaterial({color,depthTest:false,transparent:true,opacity:.95});
+  const shGeo=new THREE.CylinderGeometry(.06,.06,1,12); shGeo.translate(0,.5,0);
+  const hdGeo=new THREE.ConeGeometry(.17,1,16); hdGeo.translate(0,.5,0);
+  const shaft=new THREE.Mesh(shGeo,mat), head=new THREE.Mesh(hdGeo,mat);
+  shaft.renderOrder=head.renderOrder=10; g.add(shaft,head); g.userData={shaft,head}; return g;
+}
+function setArrow(a,origin,dir,len){
+  a.position.copy(origin); a.quaternion.setFromUnitVectors(Yaxis,dir);
+  const {shaft,head}=a.userData;
+  const hl=Math.min(.45,len*.45), hs=Math.min(1,len/.9), sl=len-hl;
+  shaft.visible=sl>.01; shaft.scale.set(hs,Math.max(sl,.001),hs);
+  head.position.set(0,sl,0); head.scale.set(hs,hl,hs);
+}
+function makeLabel(color,w,h){
+  const c=document.createElement('canvas'); c.width=420; c.height=84;
+  const tex=new THREE.CanvasTexture(c); tex.minFilter=THREE.LinearFilter;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,depthTest:false,transparent:true}));
+  sp.scale.set(w||3.6,h||.72,1); sp.renderOrder=20;
+  sp.userData={c,tex,text:'',color:'#'+color.toString(16).padStart(6,'0')};
+  return sp;
+}
+function setLabel(sp,text){
+  const u=sp.userData; if(u.text===text) return; u.text=text;
+  const x=u.c.getContext('2d'); x.clearRect(0,0,420,84);
+  x.fillStyle='rgba(10,15,22,.8)'; x.fillRect(4,8,412,68);
+  x.fillStyle=u.color; x.font='bold 38px system-ui,Segoe UI,sans-serif'; x.textAlign='center'; x.textBaseline='middle';
+  x.fillText(text,210,44); u.tex.needsUpdate=true;
+}
+const AR={
+  W:  {color:0xff5c5c,name:'Weight  mg',on:true},
+  N:  {color:0x39d98a,name:'Normal reaction  N',on:true},
+  f:  {color:0xffa63d,name:'Friction  f  (static / kinetic)',on:true},
+  F:  {color:0x4da3ff,name:'Applied force  F',on:true},
+  Gs: {color:0xb583ff,name:'mg sinθ  (weight component along surface)',on:false},
+  Gc: {color:0xff7ac8,name:'mg cosθ  (weight component into surface)',on:false},
+  Net:{color:0xffffff,name:'Net force',on:false}
+};
+Object.keys(AR).forEach(k=>{
+  const A=AR[k]; A.arrow=makeArrow(A.color); A.label=makeLabel(A.color);
+  A.arrow.visible=A.label.visible=false; scene.add(A.arrow,A.label);
+});
+const thLabel=makeLabel(0xcfd8e3,2.6,.52); scene.add(thLabel);
+
+/* ---------- physics state ---------- */
+let s=L/2, v=0, sliding=false, state='static', fNow=0, accelNow=0, paused=false, auto=null;
+function theta(){return P.mode==='incline'?P.angle*D2R:0;}
+function dims(){const sc=Math.min(1.5,Math.max(.6,Math.cbrt(P.mass/5)));return{bw:1.8*sc,bh:1.3*sc,bd:1.5*sc};}
+function derived(){
+  const th=theta(),m=P.mass,g=P.g,N=m*g*Math.cos(th),Gs=m*g*Math.sin(th),D=P.F-Gs;
+  return{th,N,Gs,Wt:m*g,D,fsmax:P.mus*N,fk:P.muk*N};
+}
+function autoAdvance(dt){
+  if(auto==='force'){
+    const d=derived(); P.F+=Math.max(.05,.08*d.fsmax)*dt;
+    if(P.F>=Fmax()){P.F=Fmax();stopAuto();}
+  }else if(auto==='angle'){
+    P.angle=Math.min(80,P.angle+2.5*dt);
+    if(P.angle>=80) stopAuto();
+  }
+}
+function step(dt){
+  if(auto) autoAdvance(dt);
+  const d=derived(),dm=dims(),smin=dm.bw/2+.05,smax=L-dm.bw/2-.05;
+  s=Math.min(smax,Math.max(smin,s));
+  if(sliding && v===0 && Math.abs(d.D)<=d.fsmax) sliding=false;
+  if(!sliding){
+    if(Math.abs(d.D)<=d.fsmax){ fNow=-d.D; v=0; accelNow=0; state='static'; return; }
+    sliding=true; v=0;
+  }
+  const dir=v!==0?Math.sign(v):Math.sign(d.D);
+  fNow=-dir*d.fk;
+  const a=(d.D+fNow)/P.mass, vn=v+a*dt;
+  if(v!==0 && vn*v<0){                       // came to rest – re-evaluate as static next step
+    v=0; sliding=false; accelNow=0; state='static';
+    fNow=Math.max(-d.fsmax,Math.min(d.fsmax,-d.D)); return;
+  }
+  v=vn; s+=v*dt; accelNow=a; state='sliding';
+  if(s>=smax){s=smax; if(v>0){v=0;} }
+  else if(s<=smin){s=smin; if(v<0){v=0;} }
+  if((s>=smax-1e-9&&dir>0)||(s<=smin+1e-9&&dir<0)){ state='edge'; accelNow=0; v=0; }
+  if(sliding && state!=='static' && auto) stopAuto();
+}
+
+/* ---------- scene update ---------- */
+let lastTh=-1;
+function applyGeometry(th){
+  ramp.rotation.z=th;
+  if(Math.abs(th-lastTh)>1e-6){
+    lastTh=th; buildWedge(th);
+    const pts=[],r=3;
+    for(let i=0;i<=32;i++){const a=th*i/32;pts.push(new THREE.Vector3(PX+r*Math.cos(a),T+r*Math.sin(a),W/2+.02));}
+    arcGeo.setFromPoints(pts); arcGeo.computeBoundingSphere();
+    arcLine.visible=thLabel.visible=th>.01;
+    setLabel(thLabel,'θ = '+(th/D2R).toFixed(1)+'°');
+    thLabel.position.set(PX+(r+1.7)*Math.cos(th/2),T+(r+1.7)*Math.sin(th/2)+.3,W/2+.1);
+  }
+}
+function put(key,origin,dir,mag,text){
+  const A=AR[key], len=Math.min(mag*P.scale,10), vis=A.on&&len>.04;
+  A.arrow.visible=A.label.visible=vis; if(!vis) return;
+  setArrow(A.arrow,origin,dir,len);
+  const tip=origin.clone().addScaledVector(dir,len);
+  A.label.position.set(tip.x+dir.x*2.2,tip.y+dir.y*.75,.5);
+  setLabel(A.label,text);
+}
+const f1=(x,dd)=>{dd=dd===undefined?2:dd;return (Math.abs(x)<5*Math.pow(10,-dd-1)?0:x).toFixed(dd);};
+function updateScene(){
+  const d=derived(),th=d.th,dm=dims();
+  applyGeometry(th);
+  const t=new THREE.Vector3(Math.cos(th),Math.sin(th),0), n=new THREE.Vector3(-Math.sin(th),Math.cos(th),0);
+  const base=new THREE.Vector3(PX,T,0).addScaledVector(t,s);
+  const center=base.clone().addScaledVector(n,dm.bh/2);
+  block.position.copy(center); block.rotation.z=th; block.scale.set(dm.bw,dm.bh,dm.bd);
+  blockMat.color.set(state==='static'?0x3fb68b:(state==='edge'?0x8d949b:0xe5534b));
+
+  put('W',center,new THREE.Vector3(0,-1,0),d.Wt,'mg = '+f1(d.Wt,1)+' N');
+  put('N',base,n,d.N,'N = '+f1(d.N,1)+' N');
+  const fabs=Math.abs(fNow), fdir=t.clone().multiplyScalar(fNow>=0?1:-1);
+  put('f',base,fdir,fabs,(state==='static'?'f_s':'f_k')+' = '+f1(fabs,1)+' N');
+  const fa=Math.abs(P.F);
+  put('F',center.clone().addScaledVector(t,(P.F>=0?1:-1)*dm.bw/2),t.clone().multiplyScalar(P.F>=0?1:-1),fa,'F = '+f1(fa,1)+' N');
+  put('Gs',center,t.clone().negate(),d.Gs,'mg sinθ = '+f1(d.Gs,1)+' N');
+  put('Gc',center,n.clone().negate(),d.N,'mg cosθ = '+f1(d.N,1)+' N');
+  const net=P.mass*accelNow;
+  put('Net',center,t.clone().multiplyScalar(net>=0?1:-1),Math.abs(net),'Net = '+f1(Math.abs(net),1)+' N');
+}
+
+/* ---------- UI: sliders ---------- */
+const defs=[
+ {k:'angle',label:'Angle of inclined plane θ',unit:'°',min:0,max:80,step:.5,dec:1},
+ {k:'mass', label:'Mass of block m',unit:'kg',min:.5,max:20,step:.1,dec:1},
+ {k:'g',    label:'Acceleration due to gravity g',unit:'m/s²',min:1,max:25,step:.01,dec:2},
+ {k:'mus',  label:'Static friction coefficient μs',unit:'',min:0,max:1.5,step:.01,dec:2},
+ {k:'muk',  label:'Kinetic friction coefficient μk',unit:'',min:0,max:1.5,step:.01,dec:2},
+ {k:'F',    label:'Applied force F along the surface',unit:'N',min:-100,max:100,step:.1,dec:1},
+ {k:'scale',label:'Arrow scale (display only)',unit:'m/N',min:.005,max:.15,step:.005,dec:3,sec:'Display'},
+ {k:'speed',label:'Simulation speed (display only)',unit:'×',min:.1,max:3,step:.05,dec:2}
+];
+const CT={};
+const slidersEl=$('sliders');
+defs.forEach(df=>{
+  const row=document.createElement('div'); row.className='row';
+  row.innerHTML='<label>'+df.label+(df.unit?' ('+df.unit+')':'')+'</label><div class="ctl"><input type="range"><input type="number"></div>';
+  const r=row.querySelector('[type=range]'), nb=row.querySelector('[type=number]');
+  [r,nb].forEach(e=>{e.min=df.min;e.max=df.max;e.step=df.step;});
+  r.addEventListener('input',()=>userSet(df.k,parseFloat(r.value)));
+  nb.addEventListener('change',()=>{const x=parseFloat(nb.value); if(!isNaN(x)) userSet(df.k,x); else syncUI();});
+  CT[df.k]={df,r,nb,row}; slidersEl.appendChild(row);
+});
+function Fmax(){return Math.max(5,Math.ceil(1.5*P.mass*P.g*(1+P.mus)/5)*5);}
+function updateFRange(){
+  const m=Fmax(),c=CT.F, st=m>200?1:(m>50?.5:.1);
+  c.df.min=-m;c.df.max=m;c.df.step=st;
+  [c.r,c.nb].forEach(e=>{e.min=-m;e.max=m;e.step=st;});
+  P.F=Math.max(-m,Math.min(m,P.F));
+}
+function syncUI(){
+  defs.forEach(df=>{const c=CT[df.k]; c.r.value=P[df.k]; c.nb.value=Number(P[df.k]).toFixed(df.dec);});
+  const inc=P.mode==='incline';
+  CT.angle.r.disabled=CT.angle.nb.disabled=!inc;
+  document.querySelectorAll('input[name=mode]').forEach(x=>x.checked=(x.value===P.mode));
+}
+function setParam(k,val){
+  const df=CT[k].df; val=Math.min(df.max,Math.max(df.min,val)); P[k]=val;
+  if(k==='mus'&&P.muk>P.mus) P.muk=P.mus;
+  if(k==='muk'&&P.muk>P.mus) P.muk=P.mus;
+  if(k==='mass'||k==='g'||k==='mus') updateFRange();
+  syncUI();
+}
+function userSet(k,val){ if(auto&&(k==='F'||k==='angle')) stopAuto(); setParam(k,val); }
+document.querySelectorAll('#gpresets [data-g]').forEach(b=>b.addEventListener('click',()=>userSet('g',parseFloat(b.dataset.g))));
+document.querySelectorAll('input[name=mode]').forEach(x=>x.addEventListener('change',()=>{ if(x.checked) setMode(x.value); }));
+function setMode(m){ P.mode=m; if(auto==='angle'&&m!=='incline') stopAuto(); syncUI(); }
+
+/* legend */
+const leg=$('legend');
+Object.keys(AR).forEach(k=>{
+  const A=AR[k], hex='#'+A.color.toString(16).padStart(6,'0');
+  const l=document.createElement('label'); l.className='chk';
+  l.innerHTML='<input type="checkbox" '+(A.on?'checked':'')+'><span class="sw" style="background:'+hex+'"></span><span>'+A.name+'</span>';
+  l.querySelector('input').addEventListener('change',e=>{A.on=e.target.checked;});
+  leg.appendChild(l);
+});
+
+/* readouts */
+const rows=[['r_N','Normal force  N = mg cosθ'],['r_Gs','Weight component along surface  mg sinθ'],
+ ['r_D','Pull along surface before friction  F − mg sinθ'],['r_fs','Max static friction  μs·N'],
+ ['r_fk','Kinetic friction  μk·N'],['r_f','Friction acting now'],['r_net','Net force'],
+ ['r_a','Acceleration'],['r_v','Velocity'],['r_thc','Critical angle  tan⁻¹(μs)']];
+$('readouts').innerHTML=rows.map(r=>'<tr><td>'+r[1]+'</td><td id="'+r[0]+'">–</td></tr>').join('');
+function dirWord(x){
+  if(Math.abs(x)<1e-3) return '';
+  return P.mode==='incline'?(x>0?' (up slope)':' (down slope)'):(x>0?' (→ right)':' (← left)');
+}
+function updateReadouts(){
+  const d=derived(), set=(id,t)=>{$(id).textContent=t;};
+  set('r_N',f1(d.N)+' N'); set('r_Gs',f1(d.Gs)+' N');
+  set('r_D',f1(d.D)+' N'+dirWord(d.D));
+  set('r_fs',f1(d.fsmax)+' N'); set('r_fk',f1(d.fk)+' N');
+  set('r_f',f1(Math.abs(fNow))+' N'+dirWord(fNow)+(state==='static'?'  [static]':'  [kinetic]'));
+  set('r_net',f1(P.mass*accelNow)+' N'); set('r_a',f1(accelNow)+' m/s²'); set('r_v',f1(v)+' m/s');
+  set('r_thc',(Math.atan(P.mus)/D2R).toFixed(1)+'°');
+  const fabs=Math.abs(fNow), pct=d.fsmax>1e-9?fabs/d.fsmax*100:(fabs>1e-9?100:0);
+  const b=$('badge'), bt=$('badgeText'), me=$('meter');
+  b.className=state==='static'?'':(state==='edge'?'edge':'slide');
+  if(state==='static') bt.textContent='STATIC – friction has adjusted itself to '+f1(fabs,1)+' N  ('+pct.toFixed(0)+'% of its '+f1(d.fsmax,1)+' N limit)';
+  else if(state==='edge') bt.textContent='The block reached the end of the surface – press “Reset block”';
+  else bt.textContent='SLIDING – friction drops to the kinetic value '+f1(d.fk,1)+' N';
+  const q=state==='static'?Math.min(100,pct):100;
+  me.style.width=q+'%'; me.style.background=state!=='static'?'#e5534b':(pct>85?'#ffa63d':'#3fb68b');
+  drawGraph(d);
+}
+
+/* graph */
+const gc=$('graph'), gx=gc.getContext('2d');
+function drawGraph(d){
+  const dpr=Math.min(window.devicePixelRatio||1,2), cw=gc.clientWidth, ch=gc.clientHeight;
+  if(!cw||!ch) return;
+  if(gc.width!==Math.round(cw*dpr)){gc.width=Math.round(cw*dpr);gc.height=Math.round(ch*dpr);}
+  gx.setTransform(dpr,0,0,dpr,0,0); gx.clearRect(0,0,cw,ch);
+  const ml=46,mr=12,mt=12,mb=34,pw=cw-ml-mr,ph=ch-mt-mb;
+  const Da=Math.abs(d.D), fa=Math.abs(fNow);
+  const xmax=Math.max(d.fsmax*1.8,Da*1.1,.5), ymax=Math.max(d.fsmax*1.3,fa*1.1,.5);
+  const X=u=>ml+u/xmax*pw, Y=u=>mt+ph-u/ymax*ph;
+  gx.lineWidth=1; gx.strokeStyle='#3a4a5f'; gx.fillStyle='#8fa0b4'; gx.font='11px system-ui,sans-serif';
+  gx.beginPath(); gx.moveTo(ml,mt); gx.lineTo(ml,mt+ph); gx.lineTo(ml+pw,mt+ph); gx.stroke();
+  gx.textAlign='center'; gx.fillText('driving force |F − mg sinθ| (N)',ml+pw/2,ch-6);
+  gx.save(); gx.translate(12,mt+ph/2); gx.rotate(-Math.PI/2); gx.fillText('friction f (N)',0,0); gx.restore();
+  // limit lines
+  gx.setLineDash([4,4]); gx.strokeStyle='#55677f';
+  gx.beginPath(); gx.moveTo(X(d.fsmax),mt+ph); gx.lineTo(X(d.fsmax),Y(d.fsmax)); gx.moveTo(ml,Y(d.fsmax)); gx.lineTo(X(d.fsmax),Y(d.fsmax)); gx.stroke();
+  gx.setLineDash([]);
+  // curve
+  gx.lineWidth=2.5; gx.strokeStyle='#4da3ff'; gx.beginPath();
+  gx.moveTo(X(0),Y(0)); gx.lineTo(X(d.fsmax),Y(d.fsmax)); gx.stroke();
+  gx.strokeStyle='#e5534b'; gx.beginPath();
+  gx.moveTo(X(d.fsmax),Y(d.fk)); gx.lineTo(X(xmax),Y(d.fk)); gx.stroke();
+  gx.strokeStyle='#55677f'; gx.lineWidth=1.5; gx.setLineDash([2,3]);
+  gx.beginPath(); gx.moveTo(X(d.fsmax),Y(d.fsmax)); gx.lineTo(X(d.fsmax),Y(d.fk)); gx.stroke(); gx.setLineDash([]);
+  // tick labels
+  gx.textAlign='right'; gx.fillStyle='#4da3ff'; gx.fillText(f1(d.fsmax,1),ml-4,Y(d.fsmax)+4);
+  gx.fillStyle='#e5534b'; if(Math.abs(Y(d.fk)-Y(d.fsmax))>12) gx.fillText(f1(d.fk,1),ml-4,Y(d.fk)+4);
+  gx.textAlign='center'; gx.fillStyle='#8fa0b4'; gx.fillText(f1(d.fsmax,1),X(d.fsmax),mt+ph+13);
+  gx.fillStyle='#4da3ff'; gx.textAlign='left'; gx.fillText('static: f = driving force',ml+8,mt+12);
+  gx.fillStyle='#e5534b'; gx.textAlign='right'; gx.fillText('kinetic: f = μk·N',ml+pw-4,Y(d.fk)-6);
+  // current point
+  gx.fillStyle=state==='static'?'#3fb68b':'#e5534b'; gx.strokeStyle='#fff'; gx.lineWidth=2;
+  gx.beginPath(); gx.arc(X(Math.min(Da,xmax)),Y(Math.min(fa,ymax)),6,0,7); gx.fill(); gx.stroke();
+}
+
+/* ---------- buttons ---------- */
+function resetBlock(){ s=L/2; v=0; sliding=false; state='static'; accelNow=0; }
+function stopAuto(){ auto=null; updateButtons(); }
+function updateButtons(){
+  $('bAutoF').classList.toggle('on',auto==='force'); $('bAutoA').classList.toggle('on',auto==='angle');
+  $('bAutoF').textContent=auto==='force'?'■ Stop auto force':'▲ Auto-increase force';
+  $('bAutoA').textContent=auto==='angle'?'■ Stop auto tilt':'▲ Auto-tilt plane';
+  $('bPause').textContent=paused?'▶ Play':'⏸ Pause';
+}
+$('bPause').onclick=()=>{paused=!paused;updateButtons();};
+$('bReset').onclick=()=>{auto=null;resetBlock();updateButtons();};
+$('bDefaults').onclick=()=>{auto=null;Object.assign(P,DEF);updateFRange();syncUI();resetBlock();updateButtons();};
+$('bAutoF').onclick=()=>{
+  if(auto==='force'){stopAuto();return;}
+  auto=null; resetBlock(); setParam('F',0); auto='force'; paused=false; updateButtons();
+};
+$('bAutoA').onclick=()=>{
+  if(auto==='angle'){stopAuto();return;}
+  auto=null; resetBlock(); P.mode='incline'; setParam('angle',0); setParam('F',0); auto='angle'; paused=false; syncUI(); updateButtons();
+};
+$('bSide').onclick=()=>setView('side');
+$('bIso').onclick=()=>setView('iso');
+
+/* ---------- main loop ---------- */
+function resize(){
+  const w=view.clientWidth,h=view.clientHeight; if(!w||!h) return;
+  renderer.setSize(w,h); camera.aspect=w/h; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view); resize();
+updateFRange(); syncUI(); updateButtons();
+let last=performance.now(), acc=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,(now-last)/1000); last=now;
+  if(!paused){
+    acc+=dt*P.speed; let n=0;
+    while(acc>=H&&n<3000){step(H);acc-=H;n++;}
+    if(acc>=H) acc=0;
+    if(auto||n>0){ // keep the sliders in sync while auto modes drive them
+      if(auto){ syncUI(); }
+    }
+  } else step(0);
+  updateScene(); updateReadouts();
+  controls.update(); renderer.render(scene,camera);
+}
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

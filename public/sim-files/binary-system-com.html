@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Binary System – Centre of Mass 3D Simulation</title>
+<style>
+  :root{--bg:#0b0e17;--panel:#141a2a;--line:#26304a;--text:#d8e0f5;--mut:#8a96b5;--o:#ff9f43;--c:#4dd0e1;--w:#ffe27a}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.4 system-ui,Segoe UI,Roboto,sans-serif;overflow:hidden}
+  canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+  canvas:active{cursor:grabbing}
+  #panel{position:fixed;left:10px;top:10px;width:290px;max-height:calc(100% - 20px);overflow:auto;background:rgba(20,26,42,.92);border:1px solid var(--line);border-radius:12px;padding:12px 14px;backdrop-filter:blur(6px)}
+  #panel h1{font-size:14px;margin:0 0 2px}
+  #panel .sub{color:var(--mut);font-size:11px;margin-bottom:8px}
+  .row{margin:7px 0}
+  .row label{display:flex;justify-content:space-between;color:var(--mut)}
+  .row label b{color:var(--text);font-weight:600}
+  input[type=range]{width:100%;margin:2px 0 0;accent-color:#7aa2ff}
+  .grp{border-top:1px solid var(--line);margin-top:10px;padding-top:6px;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+  .btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  button{background:#1e2840;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit}
+  button:hover{background:#27345a}
+  .chk{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px}
+  .chk label{color:var(--text);display:flex;align-items:center;gap:4px;cursor:pointer}
+  select{background:#1e2840;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 6px;font:inherit}
+  #readout{position:fixed;right:10px;top:10px;background:rgba(20,26,42,.92);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-variant-numeric:tabular-nums;min-width:230px;white-space:pre;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.55}
+  #help{position:fixed;right:10px;bottom:10px;color:var(--mut);font-size:11px;text-align:right;max-width:340px}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}
+  @media (max-width:700px){#readout{display:none}#panel{width:250px}}
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="panel">
+  <h1>Binary system &amp; centre of mass</h1>
+  <div class="sub">Two bodies under mutual gravity (G = 1). Drag to rotate, scroll to zoom.</div>
+
+  <div class="grp">System</div>
+  <div class="row"><label><span><span class="dot" style="background:var(--o)"></span>Mass m₁</span><b id="v_m1"></b></label><input id="m1" type="range" min="1" max="30" step="0.5" value="6"></div>
+  <div class="row"><label><span><span class="dot" style="background:var(--c)"></span>Mass m₂</span><b id="v_m2"></b></label><input id="m2" type="range" min="1" max="30" step="0.5" value="2"></div>
+  <div class="row"><label><span>Initial separation d</span><b id="v_d"></b></label><input id="d" type="range" min="4" max="30" step="0.5" value="12"></div>
+
+  <div class="grp">Playback &amp; view</div>
+  <div class="row"><label><span>Simulation speed</span><b id="v_sp"></b></label><input id="sp" type="range" min="0.2" max="20" step="0.1" value="4"></div>
+  <div class="row"><label><span>Zoom</span><b id="v_zm"></b></label><input id="zm" type="range" min="0.3" max="3" step="0.01" value="1"></div>
+  <div class="chk">
+    <label><input type="checkbox" id="c_tr" checked> Paths</label>
+    <label><input type="checkbox" id="c_ax" checked> Axes at COM</label>
+    <label><input type="checkbox" id="c_gr" checked> Grid</label>
+    <label><input type="checkbox" id="c_ln" checked> Link line</label>
+    <label><input type="checkbox" id="c_lb" checked> Labels</label>
+  </div>
+  <div class="btns">
+    <button id="b_pause">⏸ Pause</button>
+    <button id="b_reset">↺ Reset</button>
+    <button id="b_clear">Clear trails</button>
+  </div>
+</div>
+
+<div id="readout"></div>
+<div id="help">
+  <span class="dot" style="background:var(--o)"></span>m₁ path &nbsp;
+  <span class="dot" style="background:var(--c)"></span>m₂ path &nbsp;
+  <span class="dot" style="background:var(--w)"></span>centre of mass (fixed at origin)<br>
+  The COM always lies on the line joining the masses; each mass orbits it at a
+  distance inversely proportional to its mass (m₁r₁ = m₂r₂).
+</div>
+
+<script>
+(function(){
+"use strict";
+const G = 1;
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d");
+let W=0,H=0,DPR=1;
+function resize(){
+  DPR = Math.min(window.devicePixelRatio||1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W*DPR; cv.height = H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+window.addEventListener("resize", resize); resize();
+
+/* ---------- controls ---------- */
+const fmt = {
+  m1:v=>(+v).toFixed(1), m2:v=>(+v).toFixed(1), d:v=>(+v).toFixed(1),
+  sp:v=>(+v).toFixed(1)+"×", zm:v=>(+v).toFixed(2)+"×"
+};
+const simParams = ["m1","m2","d"];
+function refreshLabels(){
+  for(const k in fmt){ $("v_"+k).textContent = fmt[k]($(k).value); }
+}
+simParams.forEach(k => $(k).addEventListener("input", ()=>{ refreshLabels(); reset(); }));
+["sp","zm"].forEach(k => $(k).addEventListener("input", refreshLabels));
+let paused = false;
+$("b_pause").onclick = ()=>{ paused=!paused; $("b_pause").textContent = paused ? "▶ Play" : "⏸ Pause"; };
+$("b_reset").onclick = ()=>reset();
+$("b_clear").onclick = ()=>clearTrails();
+
+/* ---------- physics ---------- */
+let m1,m2,M, p1,p2,v1,v2, simT, Tref, trailDt, trailAcc;
+let T; // trails
+const MAXTRAIL = 1500;
+
+function clearTrails(){
+  T = {l1:[],l2:[],lc:[],r1:[],r2:[]};
+  trailAcc = 0;
+  pushTrail();
+}
+function com(){
+  return [0,1,2].map(i => (m1*p1[i]+m2*p2[i])/M);
+}
+function pushTrail(){
+  const c = com();
+  const cap = (a,p)=>{ a.push([p[0],p[1],p[2]]); if(a.length>MAXTRAIL) a.shift(); };
+  cap(T.l1,p1); cap(T.l2,p2); cap(T.lc,c);
+  cap(T.r1,[p1[0]-c[0],p1[1]-c[1],p1[2]-c[2]]);
+  cap(T.r2,[p2[0]-c[0],p2[1]-c[1],p2[2]-c[2]]);
+}
+let omega, r1, r2;
+function setState(t){
+  // exact rigid rotation about the COM (origin) in the X-Z plane
+  const th=omega*t, c=Math.cos(th), s=Math.sin(th);
+  p1=[-r1*c,0,-r1*s]; p2=[ r2*c,0, r2*s];
+  v1=[ r1*omega*s,0,-r1*omega*c]; v2=[-r2*omega*s,0, r2*omega*c];
+}
+function reset(){
+  m1=+$("m1").value; m2=+$("m2").value; M=m1+m2;
+  const d=+$("d").value;
+  r1=m2/M*d;            // distance of m1 from COM (constant)
+  r2=m1/M*d;            // distance of m2 from COM (constant)
+  omega=Math.sqrt(G*M/(d*d*d));
+  Tref=2*Math.PI/omega;
+  trailDt=Tref/360;
+  simT=0;
+  setState(0);
+  clearTrails();
+  snapView=true;
+}
+function step(total){
+  let rem=total, guard=0;
+  while(rem>1e-9 && guard++<20000){
+    const dt=Math.min(rem, trailDt-trailAcc);
+    simT+=dt; trailAcc+=dt; rem-=dt;
+    if(trailAcc>=trailDt-1e-12){ trailAcc=0; setState(simT); pushTrail(); }
+  }
+  setState(simT);
+}
+
+/* ---------- camera ---------- */
+let yaw=0.7, pitch=0.5;
+let viewC=[0,0,0], viewE=10, snapView=true;
+const camDist=3.2;
+
+function proj(p){
+  const x=(p[0]-viewC[0])/viewE, y=(p[1]-viewC[1])/viewE, z=(p[2]-viewC[2])/viewE;
+  const cy=Math.cos(yaw), sy=Math.sin(yaw), cp=Math.cos(pitch), sp=Math.sin(pitch);
+  const x1=cy*x - sy*z, z1=sy*x + cy*z;
+  const y2=cp*y - sp*z1, z2=sp*y + cp*z1;
+  const depth=camDist+z2;
+  const F=Math.min(W,H)*0.45*camDist*(+$("zm").value);
+  const s=F/Math.max(depth,0.05);
+  return [W/2+x1*s, H/2-y2*s, depth, s/viewE];
+}
+
+/* pointer interaction */
+const ptrs=new Map(); let pinch0=0, zoom0=1;
+cv.addEventListener("pointerdown",e=>{ cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptrs.size===2){ const a=[...ptrs.values()]; pinch0=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]); zoom0=+$("zm").value; } });
+cv.addEventListener("pointermove",e=>{
+  if(!ptrs.has(e.pointerId)) return;
+  const old=ptrs.get(e.pointerId); ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptrs.size===1){
+    yaw-=(e.clientX-old[0])*0.006; pitch+=(e.clientY-old[1])*0.006;
+    pitch=Math.max(-1.55,Math.min(1.55,pitch));
+  } else if(ptrs.size===2){
+    const a=[...ptrs.values()]; const dd=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);
+    setZoom(zoom0*dd/Math.max(pinch0,1));
+  }
+});
+const endP=e=>{ ptrs.delete(e.pointerId); };
+cv.addEventListener("pointerup",endP); cv.addEventListener("pointercancel",endP);
+cv.addEventListener("wheel",e=>{ e.preventDefault(); setZoom((+$("zm").value)*Math.exp(-e.deltaY*0.0012)); },{passive:false});
+function setZoom(z){ $("zm").value=Math.max(0.3,Math.min(3,z)); refreshLabels(); }
+
+/* ---------- view fitting ---------- */
+function updateView(arrs, cur){
+  let mn=[1e18,1e18,1e18], mx=[-1e18,-1e18,-1e18];
+  const feed=p=>{ for(let i=0;i<3;i++){ if(p[i]<mn[i])mn[i]=p[i]; if(p[i]>mx[i])mx[i]=p[i]; } };
+  for(const a of arrs){ const st=Math.max(1,Math.floor(a.length/500)); for(let i=0;i<a.length;i+=st) feed(a[i]); }
+  cur.forEach(feed);
+  const c=[0,1,2].map(i=>(mn[i]+mx[i])/2);
+  const half=Math.max(mx[0]-mn[0],mx[1]-mn[1],mx[2]-mn[2])/2;
+  const e=Math.max(half*1.15, 2);
+  const k=snapView?1:0.06;
+  for(let i=0;i<3;i++) viewC[i]+= (c[i]-viewC[i])*k;
+  viewE += (e-viewE)*k;
+  snapView=false;
+}
+
+/* ---------- drawing ---------- */
+function niceStep(x){
+  const p=Math.pow(10,Math.floor(Math.log10(x)));
+  for(const m of [5,2,1]) if(m*p<=x) return m*p;
+  return p;
+}
+function drawGrid(){
+  const step=niceStep(viewE/2.2);
+  const N=Math.ceil(viewE*2.2/step);
+  const cx=Math.round(viewC[0]/step)*step, cz=Math.round(viewC[2]/step)*step;
+  ctx.lineWidth=1;
+  for(let i=-N;i<=N;i++){
+    const a=i===0&&false?0.3:0.13;
+    ctx.strokeStyle="rgba(120,150,220,"+a+")";
+    const x=cx+i*step, z=cz+i*step;
+    let A=proj([x,0,cz-N*step]),B=proj([x,0,cz+N*step]);
+    if(A[2]>0.3&&B[2]>0.3){ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.stroke();}
+    A=proj([cx-N*step,0,z]);B=proj([cx+N*step,0,z]);
+    if(A[2]>0.3&&B[2]>0.3){ctx.beginPath();ctx.moveTo(A[0],A[1]);ctx.lineTo(B[0],B[1]);ctx.stroke();}
+  }
+  ctx.fillStyle="rgba(140,160,210,.7)"; ctx.font="11px system-ui";
+  ctx.fillText("grid: "+step+" units", 12, H-14);
+}
+function drawTrail(arr,color,width){
+  const n=arr.length; if(n<2) return;
+  const pts=arr.map(proj);
+  ctx.lineCap="round"; ctx.lineJoin="round"; ctx.strokeStyle=color;
+  // soft glow underlay + solid bright core, whole path stays fully visible
+  for(const pass of [0,1]){
+    ctx.lineWidth = pass===0 ? width*3 : width;
+    ctx.globalAlpha = pass===0 ? 0.18 : 1;
+    ctx.beginPath(); let started=false;
+    for(let i=0;i<n;i++){ const q=pts[i]; if(q[2]<0.2){started=false;continue;}
+      if(!started){ctx.moveTo(q[0],q[1]);started=true;} else ctx.lineTo(q[0],q[1]); }
+    ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+}
+function drawBody(q,m,col,label){
+  const r=Math.max(4,(0.028+0.013*Math.cbrt(m))*q[3]*viewE*1.0);
+  const g=ctx.createRadialGradient(q[0]-r*0.35,q[1]-r*0.35,r*0.1,q[0],q[1],r);
+  g.addColorStop(0,"#fff"); g.addColorStop(0.25,col); g.addColorStop(1,"rgba(0,0,0,.85)");
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(q[0],q[1],r,0,6.2832); ctx.fill();
+  ctx.shadowColor=col; ctx.shadowBlur=14; ctx.strokeStyle=col; ctx.lineWidth=1; ctx.stroke(); ctx.shadowBlur=0;
+  if($("c_lb").checked){ ctx.fillStyle="#e8eeff"; ctx.font="12px system-ui"; ctx.fillText(label,q[0]+r+6,q[1]-r*0.4); }
+}
+function drawCOM(q){
+  const s=8;
+  ctx.strokeStyle="#ffe27a"; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(q[0]-s,q[1]); ctx.lineTo(q[0]+s,q[1]); ctx.moveTo(q[0],q[1]-s); ctx.lineTo(q[0],q[1]+s); ctx.stroke();
+  ctx.beginPath(); ctx.arc(q[0],q[1],s*0.65,0,6.2832); ctx.stroke();
+  if($("c_lb").checked){ ctx.fillStyle="#ffe27a"; ctx.font="bold 12px system-ui"; ctx.fillText("COM",q[0]+s+4,q[1]+s+10); }
+}
+
+function render(){
+  ctx.clearRect(0,0,W,H);
+  const c=com();
+  // COM is fixed at the origin: draw everything relative to it
+  const P1=[p1[0]-c[0],p1[1]-c[1],p1[2]-c[2]];
+  const P2=[p2[0]-c[0],p2[1]-c[1],p2[2]-c[2]];
+  const PC=[0,0,0];
+  const t1=T.r1, t2=T.r2;
+
+  updateView([t1,t2],[P1,P2,PC]);
+  if($("c_gr").checked) drawGrid();
+
+  if($("c_ax").checked){
+    const L=viewE*0.9;
+    const ax=[[[-L,0,0],[L,0,0],"X"],[[0,-L,0],[0,L,0],"Y"],[[0,0,-L],[0,0,L],"Z"]];
+    ctx.lineWidth=1; ctx.strokeStyle="rgba(255,226,122,.28)"; ctx.setLineDash([2,5]);
+    ctx.font="11px system-ui"; ctx.fillStyle="rgba(255,226,122,.6)";
+    for(const a of ax){
+      const A=proj(a[0]),B=proj(a[1]);
+      ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); ctx.stroke();
+      ctx.fillText(a[2],B[0]+4,B[1]-4);
+    }
+    ctx.setLineDash([]);
+  }
+  if($("c_tr").checked){
+    drawTrail(t1,"#ff9f43",2.6);
+    drawTrail(t2,"#4dd0e1",2.6);
+  }
+  const q1=proj(P1), q2=proj(P2), qc=proj(PC);
+
+  if($("c_ln").checked){
+    ctx.strokeStyle="rgba(255,255,255,.35)"; ctx.lineWidth=1; ctx.setLineDash([5,5]);
+    ctx.beginPath(); ctx.moveTo(q1[0],q1[1]); ctx.lineTo(q2[0],q2[1]); ctx.stroke(); ctx.setLineDash([]);
+  }
+  // draw far-to-near
+  const items=[
+    {d:q1[2],f:()=>drawBody(q1,m1,"#ff9f43","m₁ = "+m1.toFixed(1))},
+    {d:q2[2],f:()=>drawBody(q2,m2,"#4dd0e1","m₂ = "+m2.toFixed(1))},
+    {d:qc[2],f:()=>drawCOM(qc)}
+  ].sort((a,b)=>b.d-a.d);
+  items.forEach(it=>it.f());
+}
+
+/* ---------- readout ---------- */
+let lastRO=0;
+function readout(){
+  const c=com();
+  const dx=p2[0]-p1[0], dy=p2[1]-p1[1], dz=p2[2]-p1[2];
+  const r=Math.hypot(dx,dy,dz);
+  const wx=v2[0]-v1[0], wy=v2[1]-v1[1], wz=v2[2]-v1[2];
+  const w2=wx*wx+wy*wy+wz*wz;
+  const hx=dy*wz-dz*wy, hy=dz*wx-dx*wz, hz=dx*wy-dy*wx, h2=hx*hx+hy*hy+hz*hz;
+  const eps=w2/2-G*M/r;
+  const e=Math.sqrt(Math.max(0,1+2*eps*h2/((G*M)*(G*M))));
+  const vcx=(m1*v1[0]+m2*v2[0])/M, vcy=(m1*v1[1]+m2*v2[1])/M, vcz=(m1*v1[2]+m2*v2[2])/M;
+  let orbit;
+  if(eps<0){ const a=-G*M/(2*eps); orbit="bound  e = "+e.toFixed(3)+"\nperiod T = "+(2*Math.PI*Math.sqrt(a*a*a/(G*M))).toFixed(1)+"\nsemi-major a = "+a.toFixed(2); }
+  else orbit="UNBOUND (flyby)  e = "+e.toFixed(3);
+  const f=n=>(n>=0?" ":"")+n.toFixed(2);
+  $("readout").textContent =
+    "time t           "+simT.toFixed(1)+"\n"+
+    "separation r     "+r.toFixed(2)+"\n"+
+    "r₁ (m₁ to COM)   "+(m2/M*r).toFixed(2)+"\n"+
+    "r₂ (m₂ to COM)   "+(m1/M*r).toFixed(2)+"\n"+
+    "m₁r₁ − m₂r₂      "+(m1*(m2/M*r)-m2*(m1/M*r)).toFixed(3)+"\n"+
+    "COM position  x "+f(c[0])+"\n"+
+    "              y "+f(c[1])+"\n"+
+    "              z "+f(c[2])+"\n"+
+    "COM velocity |V| "+Math.hypot(vcx,vcy,vcz).toFixed(3)+"\n"+
+    orbit;
+}
+
+/* ---------- main loop ---------- */
+let last=performance.now();
+function loop(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(!paused) step(dt*(+$("sp").value));
+  render();
+  if(now-lastRO>100){ readout(); lastRO=now; }
+  requestAnimationFrame(loop);
+}
+refreshLabels();
+reset();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

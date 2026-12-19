@@ -1,0 +1,861 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flux Lab 3D</title>
+<style>
+/* Layout: a large orbitable 3D stage on the left with a live readout under it; a control rail on the right (stacks below on phones). Dark, single look on purpose: coral = flux leaving, blue = flux entering. */
+:root{
+  --bg:#0d121c; --panel:#141b29; --panel2:#1a2335; --line:#263248; --ink:#e7edf7; --muted:#8c99b0;
+  --out:#ff6b4a; --in:#3da5ff; --field:#ffd98a; --area:#7ef0d0; --ok:#58d68d; --warn:#f0b24a; --bad:#ff7a7a;
+  --mono: ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans: system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 var(--sans)}
+body{padding-left:max(0px,env(safe-area-inset-left,0px));padding-right:max(0px,env(safe-area-inset-right,0px))}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--field);outline-offset:2px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:18px;margin:0;font-weight:650;letter-spacing:.01em}
+.sub{color:var(--muted);font-size:12px}
+.hdr-actions{display:flex;gap:8px}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+.btn:hover{border-color:#3a4a68}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 372px;align-items:start}
+.stage{min-width:0}
+#view{position:relative;height:min(66vh,700px);min-height:340px;background:#0b1019;border-bottom:1px solid var(--line)}
+canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+.legend{position:absolute;left:12px;bottom:10px;background:rgba(9,13,21,.78);border:1px solid var(--line);border-radius:6px;padding:6px 10px;display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);pointer-events:none;max-width:calc(100% - 24px)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.hint{position:absolute;right:12px;top:10px;font-size:12px;color:var(--muted);pointer-events:none}
+.readout{display:grid;grid-template-columns:minmax(220px,300px) minmax(0,1fr);gap:16px 24px;padding:16px max(16px,env(safe-area-inset-left,0px));border-bottom:1px solid var(--line);background:var(--panel)}
+.big .k{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.big .v{font:600 34px/1.15 var(--mono);font-variant-numeric:tabular-nums;margin-top:2px;overflow-wrap:anywhere}
+.big .u{font-size:12px;color:var(--muted)}
+dl.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 16px;margin:0}
+dl.grid div{min-width:0}
+dl.grid dt{font-size:12px;color:var(--muted)}
+dl.grid dd{margin:0;font:500 15px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.status{grid-column:1/-1;border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:var(--panel2);font-size:13px}
+.status.ok{border-color:#2f6b4a}.status.ok b{color:var(--ok)}
+.status.warn{border-color:#7a5d27}.status.warn b{color:var(--warn)}
+.status.info b{color:var(--field)}
+.notes{padding:16px max(16px,env(safe-area-inset-left,0px));display:grid;gap:14px}
+.notes h2,.rail h2{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--muted);margin:0 0 8px;font-weight:600}
+.notes ul{margin:0;padding-left:18px;display:grid;gap:8px;max-width:78ch}
+details{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0}
+details>summary{cursor:pointer;padding:10px 12px;font-weight:600}
+details .body{padding:0 14px 12px;color:#c9d3e4;max-width:80ch}
+details .body li{margin:6px 0}
+.mono{font-family:var(--mono)}
+.rail{border-left:1px solid var(--line);background:var(--panel);padding:14px max(16px,env(safe-area-inset-right,0px)) 24px 16px;display:grid;gap:18px;position:sticky;top:0;max-height:100vh;overflow:auto}
+.grp{display:grid;gap:9px}
+.seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(var(--min,88px),1fr));gap:6px}
+.seg button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px;cursor:pointer;min-width:0}
+.seg button[aria-pressed="true"]{background:#24344f;border-color:#5b7db8;color:#fff}
+.row{display:grid;grid-template-columns:118px minmax(0,1fr) 64px;align-items:center;gap:8px}
+.row .lab{font-size:13px;color:#c9d3e4}
+.row output{font:12px var(--mono);text-align:right;color:var(--field);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:#7aa7ff;min-width:0}
+.chk{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer}
+.chk input{accent-color:#7aa7ff;width:16px;height:16px}
+.chk[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.presets{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.presets button{text-align:left;font-size:12.5px;line-height:1.3;padding:7px 9px}
+.small{font-size:12px;color:var(--muted)}
+#tests{margin:8px 0 0;padding:0;list-style:none;display:grid;gap:4px;font-size:12.5px}
+#tests li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:6px}
+#tests .p{color:var(--ok)} #tests .f{color:var(--bad)}
+#tests .d{color:var(--muted);font-family:var(--mono);font-size:11.5px;display:block}
+[hidden]{display:none!important}
+@media (max-width:940px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .rail{position:static;max-height:none;border-left:0;border-top:1px solid var(--line)}
+  .readout{grid-template-columns:minmax(0,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Flux Lab 3D</h1>
+    <div class="sub">Electric flux through a plane, cone, cylinder, hemisphere and sphere &middot; works offline, no libraries</div>
+  </div>
+  <div class="hdr-actions">
+    <button class="btn" id="btnReset" type="button">Reset view</button>
+    <button class="btn" id="btnShot" type="button">Save PNG</button>
+  </div>
+</header>
+
+<div class="app">
+  <main class="stage">
+    <div id="view">
+      <canvas id="cv" tabindex="0" aria-label="3D view of the surface, source and electric field. Drag to orbit, scroll to zoom, arrow keys also rotate."></canvas>
+      <div class="hint">Drag to orbit &middot; scroll or pinch to zoom</div>
+      <div class="legend">
+        <span><i style="background:var(--out)"></i>Flux leaves (E&middot;n&#770; &gt; 0)</span>
+        <span><i style="background:var(--in)"></i>Flux enters (E&middot;n&#770; &lt; 0)</span>
+        <span><i style="background:var(--field)"></i>Electric field lines (arrowheads show the direction of E)</span>
+        <span><i style="background:var(--area)"></i>Area vector A</span>
+      </div>
+    </div>
+
+    <section class="readout" aria-live="polite">
+      <div class="big">
+        <div class="k">Flux counted</div>
+        <div class="v" id="phi">&mdash;</div>
+        <div class="u">&Phi; in N&middot;m&sup2;/C</div>
+      </div>
+      <dl class="grid">
+        <div><dt id="lblBody">Curved surface</dt><dd id="fBody">&mdash;</dd></div>
+        <div><dt id="lblLid">End caps</dt><dd id="fLid">&mdash;</dd></div>
+        <div><dt>Charge inside</dt><dd id="qEnc">&mdash;</dd></div>
+        <div><dt>Q<sub>inside</sub> / &epsilon;&#8320;</dt><dd id="qOverE">&mdash;</dd></div>
+        <div><dt>Area vector A</dt><dd id="aVec">&mdash;</dd></div>
+        <div><dt>Angle between E and A</dt><dd id="angEA">&mdash;</dd></div>
+      </dl>
+      <div class="status" id="status"></div>
+    </section>
+
+    <section class="notes">
+      <div>
+        <h2>What to notice right now</h2>
+        <ul id="notice"></ul>
+      </div>
+      <details>
+        <summary>Physics used in this model</summary>
+        <div class="body">
+          <ul>
+            <li><b>Definition.</b> &Phi; = &int; <b>E</b>&middot;d<b>A</b>. Each small patch contributes E&middot;n&#770; dA = E dA cos&theta;, so only the part of the field crossing the patch counts. For a flat surface in a uniform field this is &Phi; = E A cos&theta;.</li>
+            <li><b>Sign.</b> d<b>A</b> points along the outward normal on a closed surface. Coral patches have flux leaving, blue patches have flux entering. A plane has no &ldquo;outside&rdquo;, so you choose its normal by setting the direction of the area vector A.</li>
+            <li><b>Area vector.</b> <b>A</b> = A n&#770; has a magnitude equal to the area and points along the normal. For a uniform field &Phi; = <b>E</b>&middot;<b>A</b> = E A cos&theta;, where &theta; is the angle between <b>E</b> and <b>A</b>: largest when they are parallel, zero when perpendicular, negative beyond 90&deg;. For a curved open surface <b>A</b> is the vector sum of all d<b>A</b>, equal to the vector area of the flat disc across its rim. A closed surface has <b>A</b> = 0.</li>
+            <li><b>Uniform field.</b> A closed surface always gives &Phi; = 0, because every line that enters also leaves. For an open surface &Phi; = <b>E</b>&middot;<b>A</b>, where <b>A</b> is the vector area, equal to that of the flat disc spanning the rim.</li>
+            <li><b>Gauss&rsquo;s law.</b> For any closed surface &Phi; = Q<sub>inside</sub>/&epsilon;&#8320;. It does not depend on the shape, on where inside the charge sits, or on charges outside. It does not apply to open surfaces.</li>
+            <li><b>Point charge.</b> E = kq/r&sup2; radially. Through any surface &Phi; = (q/&epsilon;&#8320;)(&Omega;/4&pi;), where &Omega; is the solid angle the surface subtends at the charge.</li>
+            <li><b>Finite uniformly charged rod</b> (length L, charge per length &lambda;), at perpendicular distance s and axial position u from its centre, with h = L/2:
+              E<sub>s</sub> = (k&lambda;/s)[ (h+u)/&radic;(s&sup2;+(h+u)&sup2;) + (h&minus;u)/&radic;(s&sup2;+(h&minus;u)&sup2;) ],
+              E<sub>u</sub> = k&lambda;[ 1/&radic;(s&sup2;+(u&minus;h)&sup2;) &minus; 1/&radic;(s&sup2;+(u+h)&sup2;) ].
+              For L &rarr; &infin; this becomes &lambda;/(2&pi;&epsilon;&#8320;s). Through a closed surface &Phi; = &lambda; L<sub>inside</sub>/&epsilon;&#8320;.</li>
+            <li><b>Large sheet</b> (surface charge &sigma;): E = &sigma;/(2&epsilon;&#8320;), uniform, directed away from the sheet on both sides (reverses across it) and independent of distance. Through a closed surface &Phi; = &sigma; A<sub>cut</sub>/&epsilon;&#8320;, where A<sub>cut</sub> is the part of the sheet inside.</li>
+            <li><b>Superposition</b> holds, so the flux of several sources is the sum of their fluxes.</li>
+            <li><b>Method.</b> Each piece of surface is cut into 100&times;100 patches and &Sigma; E(centre)&middot;&Delta;<b>A</b> is summed using the exact vector area of each patch. Expect about 0.1% accuracy, worse when a charge, rod or sheet lies on or crosses the surface, where the field is singular or jumps.</li>
+          </ul>
+        </div>
+      </details>
+      <details id="verif">
+        <summary>Check the physics (built-in self-test)</summary>
+        <div class="body">
+          <p class="small">Runs the same numerical engine against exact results: Gauss&rsquo;s law for every shape and source, E A cos&theta;, solid-angle formulas, rod field versus direct integration, and outward-normal orientation.</p>
+          <button class="btn" id="btnTests" type="button">Run self-test</button>
+          <div class="small" id="testSummary" style="margin-top:8px"></div>
+          <ul id="tests"></ul>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <aside class="rail" id="rail" aria-label="Controls"></aside>
+</div>
+
+<script id="core">
+/* ======================= Physics core (no DOM) ======================= */
+const FluxCore=(function(){
+'use strict';
+const K=8.9875517923e9, EPS0=8.8541878128e-12, D2R=Math.PI/180, TAU=2*Math.PI;
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len=a=>Math.hypot(a[0],a[1],a[2]);
+const unit=a=>{const l=len(a)||1;return [a[0]/l,a[1]/l,a[2]/l];};
+const AX={x:[1,0,0],y:[0,1,0],z:[0,0,1]};
+const PERP={x:[[0,1,0],[0,0,1]],y:[[0,0,1],[1,0,0]],z:[[1,0,0],[0,1,0]]};
+
+/* Rotation M = Rz(yaw)*Rx(tilt), degrees. Local -> world is M, world -> local is its transpose. */
+function rotM(tilt,yaw){
+  const t=tilt*D2R,y=yaw*D2R,ct=Math.cos(t),st=Math.sin(t),cy=Math.cos(y),sy=Math.sin(y);
+  return [[cy,-sy*ct,sy*st],[sy,cy*ct,-cy*st],[0,st,ct]];
+}
+
+/* ---------- Electric field sources (SI; inputs in nC, nC/m, nC/m^2, metres) ---------- */
+function makeField(c){
+  const f={type:c.type};
+  if(c.type==='uniform'){
+    const th=c.theta*D2R,ph=c.phi*D2R;
+    const v=[c.E0*Math.sin(th)*Math.cos(ph),c.E0*Math.sin(th)*Math.sin(ph),c.E0*Math.cos(th)];
+    f.vec=v; f.E=()=>v; f.dist=()=>Infinity; f.enclosed=()=>0;
+  } else if(c.type==='point'){
+    const q=c.q*1e-9,pos=[c.x,c.y,c.z]; f.pos=pos; f.q=q;
+    f.E=p=>{const r=sub(p,pos),d=len(r); if(d<1e-9)return [0,0,0]; const k=K*q/(d*d*d); return [r[0]*k,r[1]*k,r[2]*k];};
+    f.dist=p=>len(sub(p,pos));
+    f.enclosed=sh=>(sh.closable&&sh.inside(pos))?q:0;
+  } else if(c.type==='rod'){
+    const a=AX[c.axis],C=[c.x,c.y,c.z],h=c.L/2,lam=c.lambda*1e-9; f.axis=a;f.center=C;f.h=h;f.lam=lam;
+    f.E=p=>{
+      const rel=sub(p,C),u=dot(rel,a),perp=sub(rel,mul(a,u)); let s=len(perp),sh;
+      if(s<1e-7){s=1e-7;sh=PERP[c.axis][0];}else sh=mul(perp,1/s);
+      const A=Math.hypot(s,h-u),B=Math.hypot(s,h+u);
+      const Es=K*lam/s*((h+u)/B+(h-u)/A);
+      const Eu=K*lam*(1/A-1/B);
+      return [a[0]*Eu+sh[0]*Es,a[1]*Eu+sh[1]*Es,a[2]*Eu+sh[2]*Es];
+    };
+    f.dist=p=>{const rel=sub(p,C),u=dot(rel,a),s=len(sub(rel,mul(a,u)));const uc=Math.max(-h,Math.min(h,u));return Math.hypot(s,u-uc);};
+    f.enclosed=sh=>{
+      if(!sh.closable)return 0; const N=6000; let n=0;
+      for(let i=0;i<N;i++){ if(sh.inside(add(C,mul(a,-h+c.L*(i+.5)/N))))n++; }
+      f.insideLen=c.L*n/N; return lam*f.insideLen;
+    };
+  } else if(c.type==='sheet'){
+    const n=AX[c.axis],d=c.d,sig=c.sigma*1e-9; f.n=n;f.d=d;f.sig=sig;
+    f.E=p=>{const sd=dot(p,n)-d; if(Math.abs(sd)<1e-7)return [0,0,0]; return mul(n,sig/(2*EPS0)*(sd>0?1:-1));};
+    f.dist=p=>Math.abs(dot(p,n)-d);
+    f.enclosed=sh=>{
+      if(!sh.closable)return 0; const B=sh.boundR; if(Math.abs(d)>B){f.cutArea=0;return 0;}
+      const N=360,[e1,e2]=PERP[c.axis],step=2*B/N,o=mul(n,d); let cnt=0;
+      for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+        const u=-B+(i+.5)*step,v=-B+(j+.5)*step;
+        if(sh.inside([o[0]+e1[0]*u+e2[0]*v,o[1]+e1[1]*u+e2[1]*v,o[2]+e1[2]*u+e2[2]*v]))cnt++;
+      }
+      f.cutArea=cnt*step*step; return sig*f.cutArea;
+    };
+  } else throw new Error('unknown field '+c.type);
+  return f;
+}
+
+/* ---------- Surfaces ---------- */
+/* Each piece is a parametric patch S(u,v) in local coordinates, ordered so that dS/du x dS/dv is the OUTWARD normal. */
+function makeShape(c){
+  const R=c.R,H=c.H,type=c.type,M=rotM(c.tilt||0,c.yaw||0);
+  const mv=v=>[M[0][0]*v[0]+M[0][1]*v[1]+M[0][2]*v[2],M[1][0]*v[0]+M[1][1]*v[1]+M[1][2]*v[2],M[2][0]*v[0]+M[2][1]*v[1]+M[2][2]*v[2]];
+  const mt=v=>[M[0][0]*v[0]+M[1][0]*v[1]+M[2][0]*v[2],M[0][1]*v[0]+M[1][1]*v[1]+M[2][1]*v[2],M[0][2]*v[0]+M[1][2]*v[1]+M[2][2]*v[2]];
+  const sh={type,R,H,closable:true,pieces:[],mv,mt};
+  const closed=type==='plane'?false:!!c.closed; sh.closed=closed;
+  const cs=Math.cos,sn=Math.sin;
+  let bodyVec=[0,0,0]; // local vector area of the open body (= minus that of the lid)
+  const bottomDisc=(z)=>({name:'lid',role:'lid',S:(u,v)=>[v*cs(u),v*sn(u),z],u:[0,TAU],v:[0,R],disp:[48,8]});
+  if(type==='plane'){
+    const sg=c.flip?-1:1; sh.closable=false; sh.boundR=Math.hypot(R,H/2); sh.inside=()=>false;
+    sh.pieces.push({name:'body',role:'body',S:(u,v)=>[u,v,0],u:[-R,R],v:[-H/2,H/2],sgn:sg,disp:[24,24]});
+    bodyVec=[0,0,sg*2*R*H]; sh.labels={body:'Flat surface',lid:''}; sh.area=2*R*H;
+  } else if(type==='cylinder'){
+    sh.boundR=Math.hypot(R,H/2); sh.inside=p=>{const q=mt(p);return Math.abs(q[2])<=H/2&&Math.hypot(q[0],q[1])<=R;};
+    sh.pieces.push({name:'body',role:'body',S:(u,v)=>[R*cs(u),R*sn(u),v],u:[0,TAU],v:[-H/2,H/2],disp:[56,14]});
+    sh.pieces.push({name:'lid',role:'lid',S:(u,v)=>[u*cs(v),u*sn(v),H/2],u:[0,R],v:[0,TAU],disp:[8,48]});
+    sh.pieces.push(bottomDisc(-H/2));
+    bodyVec=[0,0,0]; sh.labels={body:'Curved surface',lid:'Both end caps'};
+  } else if(type==='cone'){
+    sh.boundR=Math.hypot(R,H/2); sh.inside=p=>{const q=mt(p);return q[2]>=-H/2&&q[2]<=H/2&&Math.hypot(q[0],q[1])<=R*(H/2-q[2])/H;};
+    sh.pieces.push({name:'body',role:'body',S:(u,v)=>{const r=(1-v)*R;return [r*cs(u),r*sn(u),-H/2+v*H];},u:[0,TAU],v:[0,1],disp:[56,14]});
+    sh.pieces.push(bottomDisc(-H/2));
+    bodyVec=[0,0,Math.PI*R*R]; sh.labels={body:'Slanted surface',lid:'Base disc'};
+  } else if(type==='hemisphere'){
+    sh.boundR=R; sh.inside=p=>{const q=mt(p);return q[2]>=0&&len(q)<=R;};
+    sh.pieces.push({name:'body',role:'body',S:(u,v)=>[R*sn(u)*cs(v),R*sn(u)*sn(v),R*cs(u)],u:[0,Math.PI/2],v:[0,TAU],disp:[14,56]});
+    sh.pieces.push(bottomDisc(0));
+    bodyVec=[0,0,Math.PI*R*R]; sh.labels={body:'Dome',lid:'Base disc'};
+  } else if(type==='sphere'){
+    sh.boundR=R; sh.inside=p=>len(mt(p))<=R;
+    const t0=closed?0:Math.max(1,Math.min(150,c.theta0||50))*D2R;
+    const S=(u,v)=>[R*sn(u)*cs(v),R*sn(u)*sn(v),R*cs(u)];
+    sh.pieces.push({name:'body',role:'body',S,u:[t0,Math.PI],v:[0,TAU],disp:[Math.max(4,Math.round(28*(Math.PI-t0)/Math.PI)),56]});
+    if(!closed) sh.pieces.push({name:'lid',role:'lid',S,u:[0,t0],v:[0,TAU],disp:[Math.max(4,Math.round(28*t0/Math.PI)),56]});
+    bodyVec=[0,0,-Math.PI*R*R*sn(t0)*sn(t0)]; sh.labels={body:closed?'Whole sphere':'Sphere with opening',lid:'Missing cap'};
+  } else throw new Error('unknown shape '+type);
+  sh.areaVec=closed?[0,0,0]:mv(bodyVec); // world vector area of what is counted
+  return sh;
+}
+
+function eachCell(piece,nu,nv,mvf,cb){
+  const [u0,u1]=piece.u,[v0,v1]=piece.v,du=(u1-u0)/nu,dv=(v1-v0)/nv,sg=piece.sgn||1,rows=[];
+  for(let i=0;i<=nu;i++){const r=[];for(let j=0;j<=nv;j++)r.push(mvf(piece.S(u0+du*i,v0+dv*j)));rows.push(r);}
+  for(let i=0;i<nu;i++)for(let j=0;j<nv;j++){
+    const p00=rows[i][j],p10=rows[i+1][j],p01=rows[i][j+1],p11=rows[i+1][j+1];
+    const A=mul(cross(sub(p11,p00),sub(p01,p10)),0.5*sg);   // exact vector area of the patch
+    const c=mvf(piece.S(u0+du*(i+.5),v0+dv*(j+.5)));         // field sampled at the true centre
+    cb(c,A,[p00,p10,p11,p01],i,j);
+  }
+}
+
+function computeFlux(shape,field,res){
+  let body=0,lid=0,gross=0; // gross = flux leaving + flux entering: the natural yardstick for rounding/discretisation error
+  for(const p of shape.pieces){
+    let s=0; eachCell(p,res,res,shape.mv,(c,A)=>{const x=dot(field.E(c),A);s+=x;gross+=Math.abs(x);});
+    if(p.role==='body')body+=s;else lid+=s;
+  }
+  const total=(shape.closable&&shape.closed)?body+lid:body;
+  return {body,lid,total,closedTotal:body+lid,gross};
+}
+
+/* ---------- Self-test: numerical engine vs exact physics ---------- */
+function runSelfTests(o){
+  o=o||{}; const RES=o.res||160,out=[];
+  const ok=(name,pass,detail)=>out.push({name,pass:!!pass,detail:detail||''});
+  const rel=(a,b)=>Math.abs(a-b)/Math.max(Math.abs(b),1e-300);
+  const f3=x=>(Math.abs(x)>=1e-3&&Math.abs(x)<1e5)?(+x.toPrecision(4)).toString():x.toExponential(3);
+  const types=['cylinder','cone','hemisphere','sphere'];
+  const base={R:1.4,H:2.6,closed:true,tilt:0,yaw:0,theta0:50};
+  const mk=(t,e)=>makeShape(Object.assign({},base,{type:t},e||{}));
+  const run=(sh,fc)=>computeFlux(sh,makeField(fc),RES);
+  const q=7,QE=q*1e-9/EPS0;
+  const pt=(x,y,z,qq)=>({type:'point',q:qq===undefined?q:qq,x,y,z});
+
+  // 1. Orientation: normals really point out of every closed surface
+  for(const t of types){
+    const sh=mk(t,{tilt:25,yaw:40}); let bad=0,n=0;
+    for(const p of sh.pieces) eachCell(p,36,36,sh.mv,(c,A)=>{
+      if(len(A)<1e-12)return; const nn=unit(A); n++;
+      if(sh.inside(add(c,mul(nn,1e-5)))||!sh.inside(sub(c,mul(nn,1e-5))))bad++;
+    });
+    ok('Outward normals: '+t,bad===0,n+' patches checked, '+bad+' wrong');
+  }
+  // 2. Uniform field, closed surfaces: net flux exactly zero
+  const uf={type:'uniform',E0:300,theta:57,phi:33};
+  for(const t of types){
+    const r=run(mk(t,{tilt:20,yaw:35}),uf);
+    ok('Uniform E, closed '+t+' gives 0',Math.abs(r.total)<1e-6*300*base.R*base.R,'Φ = '+f3(r.total)+' (parts: '+f3(r.body)+', '+f3(r.lid)+')');
+  }
+  // 3. Uniform field, open surfaces: flux = E . A (vector area)
+  for(const t of types){
+    const sh=mk(t,{closed:false,tilt:20,yaw:35}),fl=makeField(uf),r=computeFlux(sh,fl,RES),an=dot(fl.vec,sh.areaVec);
+    ok('Uniform E, open '+t+': Φ = E·A',Math.abs(r.total-an)<=2e-3*Math.abs(an)+1e-6*300*base.R*base.R,'numeric '+f3(r.total)+', analytic '+f3(an));
+  }
+  { const sh=makeShape({type:'plane',R:1.2,H:1.8,tilt:20,yaw:35}),fl=makeField(uf),r=computeFlux(sh,fl,60);
+    const n=sh.mv([0,0,1]),an=len(fl.vec)*sh.area*dot(unit(fl.vec),n);
+    ok('Plane: Φ = E A cosθ',Math.abs(r.total-an)<1e-9*Math.abs(an)+1e-9,'numeric '+f3(r.total)+', analytic '+f3(an));
+    const rf=computeFlux(makeShape({type:'plane',R:1.2,H:1.8,tilt:20,yaw:35,flip:true}),fl,60);
+    ok('Plane: flipping the normal flips the sign',Math.abs(rf.total+r.total)<1e-9*Math.abs(an),f3(r.total)+' → '+f3(rf.total));
+  }
+  // 4. Point charge: Gauss's law inside, zero outside, any shape, any position
+  for(const t of types){
+    const p1=[0.2,-0.3,0.35],p2=t==='hemisphere'?[-0.3,0.1,0.4]:[-0.3,0.1,-0.4];
+    for(const p of [p1,p2]){
+      const r=run(mk(t),pt(p[0],p[1],p[2]));
+      ok('Charge inside '+t+' at ('+p.join(', ')+') → q/ε₀',rel(r.total,QE)<5e-3,'numeric '+f3(r.total)+', q/ε₀ '+f3(QE));
+    }
+    const ro=run(mk(t),pt(3.5,0.5,0.3));
+    ok('Charge outside '+t+' → 0',Math.abs(ro.total)<2e-3*QE,'Φ = '+f3(ro.total));
+    const sh=mk(t,{tilt:30,yaw:20}),pw=sh.mv([0.2,-0.3,0.35]),rt=computeFlux(sh,makeField(pt(pw[0],pw[1],pw[2])),RES);
+    ok('Charge inside tilted '+t+' → q/ε₀',rel(rt.total,QE)<5e-3,'numeric '+f3(rt.total));
+  }
+  { const rn=run(mk('sphere'),pt(0,0.3,0.2,-q));
+    ok('Negative charge gives negative flux (−q/ε₀)',rel(rn.total,-QE)<5e-3,'numeric '+f3(rn.total)); }
+  // 5. Solid-angle formulas for open surfaces
+  { const r=run(mk('sphere',{closed:false}),pt(0,0,0)),an=QE/2*(1+Math.cos(50*D2R));
+    ok('Open sphere (cap 50° removed), charge at centre: Φ = (q/2ε₀)(1+cosθ₀)',rel(r.total,an)<5e-3,'numeric '+f3(r.total)+', exact '+f3(an));
+    const rh=run(mk('hemisphere',{closed:false}),pt(0,0,0));
+    ok('Hemisphere dome, charge at centre: Φ = q/(2ε₀)',rel(rh.total,QE/2)<5e-3,'numeric '+f3(rh.total)+', exact '+f3(QE/2));
+    const z0=0.2,d=z0+base.H/2,Ob=TAU*(1-d/Math.hypot(d,base.R)),anc=QE*(1-Ob/(2*TAU));
+    const rc=run(mk('cone',{closed:false}),pt(0,0,z0));
+    ok('Open cone, charge on axis: Φ = q/ε₀ − base share',rel(rc.total,anc)<5e-3,'numeric '+f3(rc.total)+', exact '+f3(anc));
+    const dt=base.H/2-z0,db=base.H/2+z0,anl=QE*(1-(1-dt/Math.hypot(dt,base.R))/2-(1-db/Math.hypot(db,base.R))/2);
+    const rl=run(mk('cylinder',{closed:false}),pt(0,0,z0));
+    ok('Open cylinder, charge on axis: Φ = q/ε₀ − cap shares',rel(rl.total,anl)<5e-3,'numeric '+f3(rl.total)+', exact '+f3(anl));
+    ok('Open + lid recovers Gauss (cone, off-axis charge)',rel(run(mk('cone',{closed:false}),pt(0.2,-0.2,0.1)).closedTotal,QE)<5e-3,'');
+  }
+  // 6. Finite rod: closed-form field vs direct integration of point charges
+  { const cfg={type:'rod',lambda:12,L:3,x:0.2,y:-0.3,z:0.1,axis:'x'},fl=makeField(cfg); let worst=0;
+    const pts=[[1,1,1],[-2,0.5,0.7],[0.3,0.1,0.2],[5,5,5],[2.5,-0.3,0.1]],N=40000,lam=12e-9;
+    for(const p of pts){ let E=[0,0,0];
+      for(let i=0;i<N;i++){ const x=0.2-1.5+3*(i+.5)/N,r=[p[0]-x,p[1]+0.3,p[2]-0.1],d=len(r),k=K*lam*(3/N)/(d*d*d); E=[E[0]+r[0]*k,E[1]+r[1]*k,E[2]+r[2]*k]; }
+      worst=Math.max(worst,len(sub(fl.E(p),E))/len(E)); }
+    ok('Finite rod field = integral of Coulomb field (Eₛ and Eᵤ)',worst<1e-6,'worst relative error '+worst.toExponential(2)); }
+  // 7. Rod and Gauss
+  { const lam=12,LE=(L)=>lam*1e-9*L/EPS0;
+    let r=run(mk('sphere'),{type:'rod',lambda:lam,L:1.6,x:0.1,y:0,z:0,axis:'z'});
+    ok('Rod fully inside sphere: Φ = λL/ε₀',rel(r.total,LE(1.6))<1e-2,'numeric '+f3(r.total)+', exact '+f3(LE(1.6)));
+    r=run(mk('sphere'),{type:'rod',lambda:lam,L:6,x:0,y:0,z:0,axis:'z'});
+    ok('Rod through sphere: only the inside length counts',rel(r.total,LE(2.8))<2e-2,'numeric '+f3(r.total)+', exact '+f3(LE(2.8)));
+    r=run(mk('cylinder'),{type:'rod',lambda:lam,L:6,x:0.3,y:0.2,z:0,axis:'z'});
+    ok('Rod through cylinder (off-axis): Φ = λ·(2.6 m)/ε₀',rel(r.total,LE(2.6))<2e-2,'numeric '+f3(r.total)+', exact '+f3(LE(2.6)));
+    r=run(mk('cone'),{type:'rod',lambda:lam,L:1,x:0,y:0,z:-0.5,axis:'z'});
+    ok('Short rod inside cone: Φ = λL/ε₀',rel(r.total,LE(1))<1e-2,'numeric '+f3(r.total));
+    r=run(mk('sphere'),{type:'rod',lambda:lam,L:2,x:3,y:0,z:0,axis:'z'});
+    ok('Rod outside sphere → 0',Math.abs(r.total)<3e-3*LE(2),'Φ = '+f3(r.total));
+    r=run(mk('cylinder',{closed:false}),{type:'rod',lambda:lam,L:6,x:0.3,y:0.2,z:0,axis:'z'});
+    ok('Open cylinder + both caps = λL_in/ε₀',rel(r.closedTotal,LE(2.6))<2e-2,'lateral '+f3(r.body)+' + caps '+f3(r.lid)); }
+  // 8. Large sheet
+  { const sg=15,SE=(A)=>sg*1e-9*A/EPS0,R=base.R;
+    let fl=makeField({type:'sheet',sigma:sg,axis:'z',d:0.5}),sh=mk('sphere'),Q=fl.enclosed(sh);
+    ok('Sheet cut area inside sphere = π(R²−d²)',rel(fl.cutArea,Math.PI*(R*R-0.25))<5e-3,'grid '+f3(fl.cutArea)+' m², exact '+f3(Math.PI*(R*R-0.25)));
+    let r=computeFlux(sh,fl,RES); ok('Sheet through sphere: Φ = σA/ε₀',rel(r.total,SE(Math.PI*(R*R-0.25)))<1.5e-2,'numeric '+f3(r.total)+', exact '+f3(SE(Math.PI*(R*R-0.25))));
+    fl=makeField({type:'sheet',sigma:sg,axis:'x',d:0.4}); sh=mk('cylinder'); r=computeFlux(sh,fl,RES);
+    const A=base.H*2*Math.sqrt(R*R-0.16);
+    ok('Sheet through cylinder: Φ = σ·H·2√(R²−d²)/ε₀',rel(r.total,SE(A))<1.5e-2,'numeric '+f3(r.total)+', exact '+f3(SE(A)));
+    r=computeFlux(mk('sphere'),makeField({type:'sheet',sigma:sg,axis:'z',d:3}),RES);
+    ok('Sheet outside sphere: field is uniform and non-zero but Φ = 0',Math.abs(r.total)<1e-6*SE(1),'Φ = '+f3(r.total));
+    const e=makeField({type:'sheet',sigma:sg,axis:'z',d:0}).E([0,0,5])[2];
+    ok('Sheet field = σ/(2ε₀), independent of distance',rel(e,sg*1e-9/(2*EPS0))<1e-12&&rel(makeField({type:'sheet',sigma:sg,axis:'z',d:0}).E([0,0,0.1])[2],e)<1e-12,f3(e)+' N/C'); }
+  // 9. Shape independence
+  { const t=types.map(t=>run(mk(t),pt(0.1,0.1,0.3)).total),mx=Math.max(...t),mn=Math.min(...t);
+    ok('Same charge inside different shapes: identical flux',(mx-mn)/QE<5e-3,t.map(f3).join('  ')); }
+  return out;
+}
+
+return {K,EPS0,makeShape,makeField,computeFlux,eachCell,runSelfTests,add,sub,mul,dot,cross,len,unit,AX,PERP};
+})();
+if(typeof module!=='undefined')module.exports=FluxCore;
+</script>
+
+<script id="app">
+(function(){
+'use strict';
+const {EPS0,makeShape,makeField,computeFlux,eachCell,runSelfTests,add,sub,mul,dot,cross,len,unit,AX,PERP}=FluxCore;
+const $=s=>document.querySelector(s);
+const SUP={'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+function sci(x,d){d=d||3;if(!isFinite(x))return '—';const a=Math.abs(x);if(a<1e-9)return '0';
+  if(a>=0.01&&a<10000)return String(+x.toPrecision(d));
+  const e=Math.floor(Math.log10(a)),m=x/Math.pow(10,e);return m.toFixed(d-1)+' × 10'+String(e).split('').map(c=>SUP[c]).join('');}
+const deg=r=>r*180/Math.PI;
+
+/* ---------------- state ---------------- */
+const S={
+  shape:'plane',closed:false,R:1.5,H:3,theta0:50,planeA:6,
+  dir:{theta:20,phi:0},            // direction of the area vector A (or the axis, for closed surfaces)
+  src:'uni',
+  uni:{E0:300,theta:50,phi:0},
+  pt:{q:10,x:0,y:0,z:0.5},
+  rod:{lambda:10,L:3,x:0,y:0,z:0,axis:'z'},
+  sheet:{sigma:10,axis:'z',d:0.5},
+  show:{arrows:true,dens:1,normals:false,wire:true,ghost:true,auto:false}
+};
+const cam={yaw:-0.85,pitch:0.42,dist:15.5};
+const CAM0=Object.assign({},cam);
+
+/* ---------------- controls ---------------- */
+const rail=$('#rail'),syncers=[],rowEls={};
+const el=(t,c,txt)=>{const e=document.createElement(t);if(c)e.className=c;if(txt!==undefined)e.textContent=txt;return e;};
+function group(title){const g=el('section','grp');g.appendChild(el('h2',null,title));rail.appendChild(g);return g;}
+function slider(parent,key,label,obj,prop,min,max,step,unit){
+  const row=el('label','row'),inp=el('input'),out=el('output');
+  inp.type='range';inp.min=min;inp.max=max;inp.step=step;
+  const dec=(String(step).split('.')[1]||'').length;
+  const upd=()=>{inp.value=obj[prop];out.textContent=(+obj[prop]).toFixed(dec)+(unit?' '+unit:'');};
+  inp.addEventListener('input',()=>{obj[prop]=parseFloat(inp.value);upd();rebuild();});
+  row.append(el('span','lab',label),inp,out);parent.appendChild(row);upd();syncers.push(upd);rowEls[key]=row;return row;
+}
+function segment(parent,opts,get,set,minw){
+  const box=el('div','seg'),btns=[];
+  if(minw)box.style.setProperty('--min',minw+'px');
+  for(const [v,l] of opts){const b=el('button',null,l);b.type='button';b.addEventListener('click',()=>{set(v);paint();rebuild();});box.appendChild(b);btns.push([v,b]);}
+  const paint=()=>btns.forEach(([v,b])=>b.setAttribute('aria-pressed',String(get()===v)));
+  paint();parent.appendChild(box);syncers.push(paint);return box;
+}
+function check(parent,label,get,set){
+  const l=el('label','chk'),i=el('input');i.type='checkbox';
+  l.append(i,el('span',null,label));i.addEventListener('change',()=>{set(i.checked);rebuild();});
+  parent.appendChild(l);const upd=()=>{i.checked=get();};upd();syncers.push(upd);l.input=i;return l;
+}
+
+const gP=group('Presets');
+const presetBox=el('div','presets');gP.appendChild(presetBox);
+const PRESETS=[
+  ['Plane tilted 30° from the field',()=>({shape:'plane',closed:false,planeA:6,dir:{theta:20,phi:0},src:'uni',uni:{E0:300,theta:50,phi:0}})],
+  ['Charge at the centre of a sphere',()=>({shape:'sphere',closed:true,R:1.5,dir:{theta:0,phi:0},src:'point',pt:{q:10,x:0,y:0,z:0}})],
+  ['Charge outside a cylinder',()=>({shape:'cylinder',closed:true,R:1.2,H:3,dir:{theta:0,phi:0},src:'point',pt:{q:10,x:2.6,y:0,z:0.4}})],
+  ['Open hemisphere, field along its axis',()=>({shape:'hemisphere',closed:false,R:1.5,dir:{theta:0,phi:0},src:'uni',uni:{E0:300,theta:0,phi:0}})],
+  ['Rod passing through a cone',()=>({shape:'cone',closed:true,R:1.6,H:3,dir:{theta:0,phi:0},src:'rod',rod:{lambda:10,L:5,x:0,y:0,z:0,axis:'z'}})],
+  ['Large sheet cutting a sphere',()=>({shape:'sphere',closed:true,R:1.8,dir:{theta:0,phi:0},src:'sheet',sheet:{sigma:10,axis:'z',d:0.8}})]
+];
+for(const [name,fn] of PRESETS){const b=el('button','btn',name);b.type='button';b.addEventListener('click',()=>{const p=fn();for(const k in p){if(typeof p[k]==='object')Object.assign(S[k],p[k]);else S[k]=p[k];}syncers.forEach(f=>f());rebuild();});presetBox.appendChild(b);}
+
+const gS=group('Surface');
+segment(gS,[['plane','Plane'],['cone','Cone'],['cylinder','Cylinder'],['hemisphere','Hemisphere'],['sphere','Sphere']],()=>S.shape,v=>{S.shape=v;});
+const closedChk=check(gS,'Closed surface (adds the end caps / base / missing cap)',()=>S.closed,v=>{S.closed=v;});
+slider(gS,'R','Radius R',S,'R',0.5,3,0.1,'m');
+slider(gS,'H','Height H',S,'H',0.5,4,0.1,'m');
+slider(gS,'theta0','Cap opening θ₀',S,'theta0',10,120,1,'°');
+
+const gA=group('Area vector A');
+const aTitle=el('div','small');gA.appendChild(aTitle);
+const rowA=el('label','row'),inpA=el('input'),outA=el('output');
+inpA.type='range';rowA.append(el('span','lab','Magnitude |A|'),inpA,outA);gA.appendChild(rowA);
+const D2R=Math.PI/180;
+const curA=()=>S.shape==='plane'?S.planeA:S.shape==='sphere'?Math.PI*S.R*S.R*Math.pow(Math.sin(S.theta0*D2R),2):Math.PI*S.R*S.R;
+function updA(){const pl=S.shape==='plane';inpA.min=pl?0.5:0.1;inpA.max=pl?16:28.3;inpA.step=0.1;inpA.value=curA();outA.textContent=curA().toFixed(2)+' m²';}
+inpA.addEventListener('input',()=>{
+  const A=parseFloat(inpA.value);
+  if(S.shape==='plane')S.planeA=A;
+  else{const f=S.shape==='sphere'?Math.pow(Math.sin(S.theta0*D2R),2):1;S.R=Math.max(0.5,Math.min(3,Math.sqrt(A/(Math.PI*f))));}
+  syncers.forEach(fn=>fn());rebuild();
+});
+const aNote=el('div','small');gA.appendChild(aNote);
+slider(gA,'dth','Direction: polar θ',S.dir,'theta',0,180,1,'°');
+slider(gA,'dph','Direction: azimuth φ',S.dir,'phi',0,360,1,'°');
+const alignBox=el('div','presets');gA.appendChild(alignBox);
+for(const [lab,fn] of [
+  ['A ∥ E (θ = 0°)',()=>({theta:S.uni.theta,phi:S.uni.phi})],
+  ['A ⟂ E (θ = 90°)',()=>({theta:S.uni.theta<=90?S.uni.theta+90:S.uni.theta-90,phi:S.uni.phi})],
+  ['A antiparallel to E',()=>({theta:180-S.uni.theta,phi:(S.uni.phi+180)%360})]]){
+  const b=el('button','btn',lab);b.type='button';
+  b.addEventListener('click',()=>{Object.assign(S.dir,fn());syncers.forEach(f=>f());rebuild();});alignBox.appendChild(b);
+}
+alignBox.lastChild.style.gridColumn='1 / -1';
+
+const gF=group('Source of the field');
+segment(gF,[['uni','Uniform field'],['pt','Point charge'],['rod','Charged rod'],['sheet','Large sheet']],()=>S.src==='uni'?'uni':S.src==='point'?'pt':S.src,v=>{S.src=v==='pt'?'point':v;},150);
+const gUni=el('div','grp'),gPt=el('div','grp'),gRod=el('div','grp'),gSheet=el('div','grp');
+gF.append(gUni,gPt,gRod,gSheet);
+slider(gUni,'E0','E magnitude',S.uni,'E0',0,500,5,'N/C');
+slider(gUni,'uth','E direction: polar θ',S.uni,'theta',0,180,1,'°');
+slider(gUni,'uph','E direction: azimuth φ',S.uni,'phi',0,360,1,'°');
+slider(gPt,'q','Charge q',S.pt,'q',-50,50,1,'nC');
+slider(gPt,'px','Position x',S.pt,'x',-4,4,0.1,'m');slider(gPt,'py','Position y',S.pt,'y',-4,4,0.1,'m');slider(gPt,'pz','Position z',S.pt,'z',-4,4,0.1,'m');
+slider(gRod,'lam','Charge density λ',S.rod,'lambda',-30,30,1,'nC/m');
+slider(gRod,'rL','Length L',S.rod,'L',0.5,8,0.1,'m');
+slider(gRod,'rx','Centre x',S.rod,'x',-4,4,0.1,'m');slider(gRod,'ry','Centre y',S.rod,'y',-4,4,0.1,'m');slider(gRod,'rz','Centre z',S.rod,'z',-4,4,0.1,'m');
+gRod.appendChild(el('div','small','Rod direction'));
+segment(gRod,[['x','along x'],['y','along y'],['z','along z']],()=>S.rod.axis,v=>{S.rod.axis=v;},70);
+slider(gSheet,'sg','Charge density σ',S.sheet,'sigma',-30,30,1,'nC/m²');
+slider(gSheet,'sd','Offset d along normal',S.sheet,'d',-4,4,0.1,'m');
+gSheet.appendChild(el('div','small','Sheet normal'));
+segment(gSheet,[['x','x'],['y','y'],['z','z']],()=>S.sheet.axis,v=>{S.sheet.axis=v;},70);
+
+const gD=group('Display');
+check(gD,'Field lines (arrows show the direction of E)',()=>S.show.arrows,v=>{S.show.arrows=v;});
+slider(gD,'dens','Field line density',S.show,'dens',0.5,2,0.1,'×');
+check(gD,'Area vectors dA on the surface',()=>S.show.normals,v=>{S.show.normals=v;});
+check(gD,'Mesh lines',()=>S.show.wire,v=>{S.show.wire=v;});
+check(gD,'Ghost outline of the missing lid (open surfaces)',()=>S.show.ghost,v=>{S.show.ghost=v;});
+check(gD,'Auto-rotate',()=>S.show.auto,v=>{S.show.auto=v;spin();});
+
+function syncVisibility(){
+  const t=S.shape,pl=t==='plane';
+  rowEls.R.hidden=pl;
+  rowEls.H.hidden=!(t==='cylinder'||t==='cone');
+  rowEls.theta0.hidden=!(t==='sphere'&&!S.closed);
+  closedChk.setAttribute('aria-disabled',String(pl));closedChk.input.disabled=pl;
+  const aOk=pl||(!S.closed&&(t==='cone'||t==='hemisphere'||t==='sphere'));
+  rowA.hidden=!aOk;aNote.hidden=aOk;
+  aNote.textContent=S.closed?'A closed surface has no net area vector: its outward patches add up to zero. The angles below turn the whole surface (its axis).':'An open cylinder (curved side only) has zero net area vector, because opposite sides cancel. The angles below turn the whole surface (its axis).';
+  aTitle.textContent=aOk?'A points out of the face that counts as positive. Magnitude is the area; the angles are measured from +z and +x.':'Axis direction';
+  alignBox.hidden=!(aOk&&S.src==='uni');
+  updA();
+  gUni.hidden=S.src!=='uni';gPt.hidden=S.src!=='point';gRod.hidden=S.src!=='rod';gSheet.hidden=S.src!=='sheet';
+}
+
+/* ---------------- physics + scene ---------------- */
+let shape,field,fl,Qenc=0,scene={};
+const OUT=[255,107,74],IN=[61,165,255],NEU=[132,144,166];
+function fieldCfg(){
+  if(S.src==='uni')return Object.assign({type:'uniform'},S.uni);
+  if(S.src==='point')return Object.assign({type:'point'},S.pt);
+  if(S.src==='rod')return Object.assign({type:'rod'},S.rod);
+  return Object.assign({type:'sheet'},S.sheet);
+}
+function rebuild(){
+  syncVisibility();
+  const pl=S.shape==='plane',flipAxis=S.shape==='sphere'&&!S.closed;   // open sphere: A points away from the missing cap
+  const tilt=flipAxis?180-S.dir.theta:S.dir.theta,yaw=(flipAxis?S.dir.phi+270:S.dir.phi+90)%360;
+  const R=pl?Math.sqrt(1.5*S.planeA)/2:S.R,H=pl?Math.sqrt(S.planeA/1.5):S.H;   // plane: 3:2 sheet of area |A|
+  shape=makeShape({type:S.shape,R,H,closed:S.closed,tilt,yaw,theta0:S.theta0,flip:false});
+  field=makeField(fieldCfg());
+  // finer patches where the field jumps (sheet) or is singular (point, rod)
+  fl=computeFlux(shape,field,S.src==='sheet'?200:S.src==='uni'?80:140);
+  Qenc=field.enclosed(shape);
+  updateReadout();buildScene();requestDraw();
+}
+
+function updateReadout(){
+  const closed=shape.closable&&shape.closed;
+  // values far below the size of the parts are rounding of the sum, so show them as 0
+  const scale0=Math.max(fl.gross,Math.abs(Qenc/EPS0),1e-30),snap=x=>Math.abs(x)<5e-4*scale0?0:x;
+  $('#phi').textContent=sci(snap(fl.total));
+  $('#lblBody').textContent=shape.labels.body;
+  const hasLid=shape.pieces.some(p=>p.role==='lid');
+  $('#lblLid').textContent=hasLid?(shape.labels.lid+(closed?'':' (not counted)')):'—';
+  $('#fBody').textContent=sci(snap(fl.body));
+  $('#fLid').textContent=hasLid?sci(snap(fl.lid)):'—';
+  $('#qEnc').textContent=shape.closable?(Math.abs(Qenc)<1e-18?'0':sci(Qenc*1e9)+' nC'):'n/a (no inside)';
+  $('#qOverE').textContent=shape.closable?sci(Qenc/EPS0):'n/a';
+  const Av=shape.areaVec,Am=len(Av),cl=x=>Math.max(-1,Math.min(1,x));
+  $('#aVec').textContent=Am>1e-9?sci(Am)+' m² at θ='+Math.round(deg(Math.acos(cl(Av[2]/Am))))+'°, φ='+Math.round(((deg(Math.atan2(Av[1],Av[0]))%360)+360)%360)+'°':'0 (no net area vector)';
+  if(S.src==='uni'&&Am>1e-9&&len(field.vec)>1e-9){const c=dot(unit(field.vec),unit(Av));$('#angEA').textContent=deg(Math.acos(cl(c))).toFixed(1)+'° (cos = '+c.toFixed(3)+')';}
+  else $('#angEA').textContent=S.src==='uni'?'n/a':'E varies over the surface';
+  const st=$('#status'),target=Qenc/EPS0,scale=scale0;
+  let cls,html;
+  if(!shape.closable){
+    cls='info';html='<b>Plane.</b> It has no inside, so Gauss&rsquo;s law does not apply. &Phi; = &int;E&middot;n&#770;dA with n&#770; along the area vector A (mint arrow)'+(S.src==='uni'?'; for a uniform field this is E&middot;A&middot;cos&theta;.':'.');
+    if(S.src==='uni'){const a=dot(field.vec,shape.areaVec);const d=Math.abs(fl.total-a);html+=' Check: E&middot;A = '+sci(a)+(d<=1e-6*Math.abs(a)+1e-9?' <b style="color:var(--ok)">✓</b>':' (differs)');}
+  } else if(shape.closed){
+    const diff=fl.total-target,pct=100*Math.abs(diff)/scale;
+    if(pct<=2){cls='ok';html='<b>Gauss&rsquo;s law ✓</b> &Phi; = Q<sub>inside</sub>/&epsilon;&#8320; (agree to '+(pct<0.005?'<0.01':pct.toFixed(2))+'%). Closed surface: it does not matter which shape it is.';}
+    else{cls='warn';html='<b>Differs by '+pct.toFixed(1)+'%.</b> The source lies on or very near the surface, or the rod/sheet passes through it, so the field is singular or jumps there and the numerical sum is less accurate. Move the source a little.';}
+  } else {
+    const diff=fl.closedTotal-target,pct=100*Math.abs(diff)/scale;
+    cls='info';html='<b>Open surface.</b> Gauss&rsquo;s law cannot be applied to it directly. Closing it with the lid adds '+sci(fl.lid)+', so total = '+sci(fl.closedTotal)+' vs Q<sub>inside</sub>/&epsilon;&#8320; = '+sci(target)+(pct<=2?' <b style="color:var(--ok)">✓</b>':' (source on or near the surface: numeric error)')+'.';
+  }
+  st.className='status '+cls;st.innerHTML=html;
+  const L=[];
+  const closedFlag=shape.closable&&shape.closed;
+  if(S.src==='uni'){
+    if(closedFlag)L.push('Uniform field and a closed surface: every line that enters also leaves, so the net flux is zero for any shape, size, tilt or field direction. The coral and blue patches cancel exactly.');
+    else{const A=len(shape.areaVec),E=len(field.vec);const cosv=(A>0&&E>0)?dot(unit(field.vec),unit(shape.areaVec)):0;
+      L.push('Flux through an open surface = E·A, where A is the vector area (|A| = '+sci(A)+' m²). It equals the flux through the flat disc that spans the rim. Here the angle between E and A is '+deg(Math.acos(Math.max(-1,Math.min(1,cosv)))).toFixed(1)+'°, so Φ = E A cosθ = '+sci(E*A*cosv)+' N·m²/C.');
+      if(S.shape==='plane')L.push('Turn the field direction (θ, φ) or tilt the plane: flux is largest when E is perpendicular to the plane and zero when E lies in the plane.');
+      if(shape.closable)L.push('Close the surface and the extra lid carries exactly the opposite flux ('+sci(fl.lid)+'), giving zero in total.');}
+  } else if(S.src==='point'){
+    const q=field.q,inside=shape.closable&&shape.inside(field.pos);
+    if(closedFlag){L.push(inside?'Charge inside: Φ = q/ε₀ = '+sci(q/EPS0)+' whatever the shape. Move the charge around inside: the patches change, the total does not.':'Charge outside: the same number of lines enter (blue) as leave (coral), so Φ = 0 even though the field is strong.');}
+    else if(Math.abs(q)>0){const om=4*Math.PI*fl.body/(q/EPS0);L.push('Open surface: Φ = (q/ε₀)(Ω/4π). The surface subtends a solid angle Ω = '+sci(om)+' sr at the charge ('+(100*om/(4*Math.PI)).toFixed(1)+'% of the full sphere).');}
+    if(S.shape==='plane'&&Math.abs(q)>0){const om=4*Math.PI*fl.body/(q/EPS0);L.push('Flux through a plane from a point charge = (q/ε₀)(Ω/4π), here Ω = '+sci(om)+' sr. It changes sign when the charge crosses to the other side.');}
+  } else if(S.src==='rod'){
+    if(closedFlag)L.push('Rod: Φ = λ·L<sub>inside</sub>/ε₀. Length of rod inside this surface = '+sci(field.insideLen||0)+' m of '+S.rod.L+' m. Parts outside bend the field but add no net flux.');
+    else L.push('Open surface: no Gauss shortcut, so the flux is summed patch by patch. Near the rod E falls like 1/s; at the ends it spreads like a point charge.');
+    L.push('The finite-rod formula keeps both components: radial Eₛ and axial Eᵤ (the field leans outward at the ends).');
+  } else {
+    const E=Math.abs(field.sig)/(2*EPS0);
+    L.push('Sheet field: E = σ/(2ε₀) = '+sci(E)+' N/C on each side, independent of distance, pointing away (positive σ) and reversing across the sheet.');
+    if(closedFlag)L.push(Math.abs(field.cutArea||0)>0?'Closed surface: Φ = σ·A<sub>cut</sub>/ε₀ with A<sub>cut</sub> = '+sci(field.cutArea)+' m² (the part of the sheet inside). Slide the offset d to change A<sub>cut</sub>.':'The sheet misses the closed surface: the field is uniform and non-zero, yet the net flux is zero.');
+  }
+  if(shape.closable&&!shape.closed&&S.shape==='sphere')L.push('The opening angle θ₀ sets how much of the sphere is missing. A closed sphere has no such freedom.');
+  $('#notice').innerHTML=L.map(t=>'<li>'+t+'</li>').join('');
+}
+
+
+/* Field lines: traced by following E (or -E for negative sources) outward from seeds placed on the source.
+   Arrowheads always point along the true direction of E. Uniform field: parallel lines. Point charge: radial lines
+   (number grows with |q|). Rod: lines leave the rod and flare at its ends. Sheet: lines perpendicular to it. */
+function fieldLines(sc){
+  const LIM=4.4,STEP=0.22,MAXS=60,d=S.show.dens,YEL='255,217,138',lines=[];
+  const trace=(seed,sgn)=>{
+    let p=seed.slice();const pts=[p.slice()];
+    for(let k=0;k<MAXS;k++){
+      const E1=field.E(p),m1=len(E1);if(m1<1e-12)break;
+      const mid=add(p,mul(E1,sgn*STEP*0.5/m1)),E2=field.E(mid),m2=len(E2);if(m2<1e-12)break;
+      p=add(p,mul(E2,sgn*STEP/m2));
+      if(Math.abs(p[0])>LIM||Math.abs(p[1])>LIM||Math.abs(p[2])>LIM)break;
+      pts.push(p.slice());
+    }
+    return pts;
+  };
+  const push=(pts,rev,w,flat)=>{if(pts.length>1)lines.push({pts,rev,w,flat});};
+  const basis=n=>{const h=Math.abs(n[0])<0.9?[1,0,0]:[0,1,0],e1=unit(cross(n,h));return [e1,cross(n,e1)];};
+  if(S.src==='uni'){
+    const E0=len(field.vec);
+    if(E0>1e-9){
+      const n=unit(field.vec),[e1,e2]=basis(n),k=Math.round(3+2*d),span=3.2,w=1.3+2.2*Math.min(1,E0/500);
+      for(let i=0;i<k;i++)for(let j=0;j<k;j++){
+        const seed=add(mul(e1,-span+2*span*i/(k-1)),mul(e2,-span+2*span*j/(k-1)));
+        push(trace(seed,1),false,w,true);push(trace(seed,-1),true,w,true);
+      }
+    }
+  } else if(S.src==='point'){
+    const q=field.q,sg=q>=0?1:-1,N=Math.round(d*(10+0.7*Math.abs(S.pt.q)));
+    if(Math.abs(q)>0)for(let i=0;i<N;i++){          // Fibonacci sphere: evenly spread directions
+      const z=1-2*(i+0.5)/N,r=Math.sqrt(1-z*z),ph=i*2.399963,dir=[r*Math.cos(ph),r*Math.sin(ph),z];
+      push(trace(add(field.pos,mul(dir,0.25)),sg),sg<0,1.6,false);
+    }
+  } else if(S.src==='rod'){
+    const a=field.axis,C=field.center,h=field.h,[e1,e2]=PERP[S.rod.axis],sg=field.lam>=0?1:-1;
+    const nu=Math.round(3+3*d),na=Math.round(4+4*d);
+    if(Math.abs(field.lam)>0){
+      for(let i=0;i<nu;i++){const u=-0.93*h+1.86*h*(i+0.5)/nu;
+        for(let k=0;k<na;k++){const t=6.2832*k/na,dp=add(mul(e1,Math.cos(t)),mul(e2,Math.sin(t)));
+          push(trace(add(add(C,mul(a,u)),mul(dp,0.22)),sg),sg<0,1.6,false);}}
+      for(const e of [-1,1])push(trace(add(C,mul(a,e*(h+0.2))),sg),sg<0,1.6,false);
+    }
+  } else {
+    const n=field.n,[e1,e2]=PERP[S.sheet.axis],sg=field.sig>=0?1:-1,k=Math.round(3+2*d),o=mul(n,field.d);
+    if(Math.abs(field.sig)>0)for(let i=0;i<k;i++)for(let j=0;j<k;j++)for(const side of [-1,1]){
+      const base=add(o,add(mul(e1,-3.6+7.2*i/(k-1)),mul(e2,-3.6+7.2*j/(k-1))));
+      push(trace(add(base,mul(n,side*0.06)),sg),sg<0,1.6,false);
+    }
+  }
+  const SP=S.src==='uni'?2.2:1.8;
+  for(const L of lines){
+    let s=0,next=SP*0.55;
+    for(let i=1;i<L.pts.length;i++){
+      const a=L.pts[i-1],b=L.pts[i],seg=len(sub(b,a));
+      sc.arrows.push({a,b,col:YEL,al:L.flat?0.6:0.3+0.6*Math.exp(-s/6),w:L.w});
+      while(s+seg>=next){const t=(next-s)/seg;sc.heads.push({p:add(a,mul(sub(b,a),t)),d:mul(unit(sub(b,a)),L.rev?-1:1)});next+=SP;}
+      s+=seg;
+    }
+  }
+}
+
+function buildScene(){
+  const sc={quads:[],arrows:[],tiles:[],segs:[],heads:[],hud:null};
+  const tmp=[];
+  for(const p of shape.pieces){
+    const lid=p.role==='lid',solid=!lid||(shape.closable&&shape.closed);
+    if(!solid&&!S.show.ghost)continue;
+    const nu=solid?p.disp[0]:Math.max(6,p.disp[0]>>1),nv=solid?p.disp[1]:Math.max(6,p.disp[1]>>1);
+    eachCell(p,nu,nv,shape.mv,(c,A,corn,i,j)=>{
+      const n=unit(A),f=solid?dot(field.E(c),n):0;
+      tmp.push({pts:corn,n,f,solid,c,i,j});
+    });
+  }
+  const abs=tmp.filter(q=>q.solid).map(q=>Math.abs(q.f)).sort((a,b)=>a-b);
+  let ref=abs.length?abs[Math.floor(abs.length*0.95)]:1;if(!(ref>1e-30))ref=1;
+  for(const q of tmp){
+    if(q.solid){const k=Math.pow(Math.min(1,Math.abs(q.f)/ref),0.65),b=q.f>=0?OUT:IN;
+      q.rgb=[NEU[0]+(b[0]-NEU[0])*k,NEU[1]+(b[1]-NEU[1])*k,NEU[2]+(b[2]-NEU[2])*k];q.k=k;}
+    sc.quads.push(q);
+    if(S.show.normals&&q.solid&&q.i%4===2&&q.j%6===3)sc.arrows.push({a:q.c,b:add(q.c,mul(q.n,0.42)),col:'255,255,255',al:0.6,w:1});
+  }
+  if(S.show.arrows)fieldLines(sc);
+  // bold labelled vectors: area vector A and (uniform field) E
+  const Am=len(shape.areaVec),hasE=S.src==='uni'&&len(field.vec)>1e-9;
+  if(Am>1e-9)sc.arrows.push({a:[0,0,0],b:mul(unit(shape.areaVec),Math.min(4.2,1.3+0.18*Am)),col:'126,240,208',al:1,w:3.4,head:true,label:'A'});
+  if(hasE)sc.arrows.push({a:[0,0,0],b:mul(unit(field.vec),1.3+2.2*Math.min(1,len(field.vec)/500)),col:'255,217,138',al:1,w:3.4,head:true,label:'E'});
+  sc.hud=(Am>1e-9||hasE)?{E:hasE?field.vec:null,A:Am>1e-9?shape.areaVec:null}:null;
+  // sources
+  if(S.src==='point')sc.charge={p:field.pos,sign:field.q>=0?1:-1};
+  if(S.src==='rod'){
+    const a=field.axis,C=field.center,h=field.h,N=26;
+    for(let i=0;i<N;i++){sc.segs.push({a:add(C,mul(a,-h+2*h*i/N)),b:add(C,mul(a,-h+2*h*(i+1)/N)),pos:field.lam>=0});}
+  }
+  if(S.src==='sheet'){
+    const n=field.n,[e1,e2]=PERP[S.sheet.axis],o=mul(n,field.d),Hf=5,N=10,st=2*Hf/N;
+    for(let i=0;i<N;i++)for(let j=0;j<N;j++){
+      const P=(u,v)=>add(o,add(mul(e1,u),mul(e2,v))),u0=-Hf+i*st,v0=-Hf+j*st;
+      sc.tiles.push({pts:[P(u0,v0),P(u0+st,v0),P(u0+st,v0+st),P(u0,v0+st)],pos:field.sig>=0});
+    }
+  }
+  scene=sc;
+}
+
+/* ---------------- renderer (software 3D on a 2D canvas, painter's algorithm) ---------------- */
+const cv=$('#cv'),ctx=cv.getContext('2d'),view=$('#view');
+let W=800,Hh=500,dpr=1,pending=false;
+function resize(){const r=view.getBoundingClientRect();dpr=Math.min(window.devicePixelRatio||1,2);W=Math.max(10,r.width);Hh=Math.max(10,r.height);cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr);draw();}
+function requestDraw(){if(pending)return;pending=true;requestAnimationFrame(()=>{pending=false;draw();});}
+function draw(){
+  if(!scene.quads)return;
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  const bg=ctx.createRadialGradient(W/2,Hh*0.45,20,W/2,Hh*0.5,Math.max(W,Hh)*0.75);
+  bg.addColorStop(0,'#131c2e');bg.addColorStop(1,'#090d15');ctx.fillStyle=bg;ctx.fillRect(0,0,W,Hh);
+  const cp_=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw);
+  const dir=[cp_*cy,cp_*sy,sp],f=[-dir[0],-dir[1],-dir[2]];let r=[f[1],-f[0],0];const rl=Math.hypot(r[0],r[1])||1;r=[r[0]/rl,r[1]/rl,0];
+  const u=cross(r,f),cpos=mul(dir,cam.dist),FOC=Math.min(W,Hh)*1.25;
+  const P=p=>{const vx=p[0]-cpos[0],vy=p[1]-cpos[1],vz=p[2]-cpos[2];const z=vx*f[0]+vy*f[1]+vz*f[2];
+    const x=vx*r[0]+vy*r[1]+vz*r[2],y=vx*u[0]+vy*u[1]+vz*u[2],s=FOC/z;return [W/2+x*s,Hh/2-y*s,z,s];};
+  const items=[];
+  // axes
+  const axc={x:'#e07a7a',y:'#7ad19a',z:'#7aa7ff'};
+  for(const k of ['x','y','z']){
+    const a=mul(AX[k],-4.6),b=mul(AX[k],4.6),pa=P(a),pb=P(b);
+    if(pa[2]>0.2&&pb[2]>0.2)items.push({d:(pa[2]+pb[2])/2+0.001,f:()=>{ctx.strokeStyle=axc[k];ctx.globalAlpha=0.35;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(pa[0],pa[1]);ctx.lineTo(pb[0],pb[1]);ctx.stroke();ctx.globalAlpha=1;}});
+    const pl=P(mul(AX[k],5.0));if(pl[2]>0.2)items.push({d:pl[2],f:()=>{ctx.fillStyle=axc[k];ctx.font='600 13px '+getComputedStyle(document.body).fontFamily;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(k,pl[0],pl[1]);}});
+  }
+  // surface quads
+  for(const q of scene.quads){
+    const p0=P(q.pts[0]),p1=P(q.pts[1]),p2=P(q.pts[2]),p3=P(q.pts[3]);
+    if(p0[2]<0.2||p1[2]<0.2||p2[2]<0.2||p3[2]<0.2)continue;
+    items.push({d:(p0[2]+p1[2]+p2[2]+p3[2])/4,f:()=>{
+      ctx.beginPath();ctx.moveTo(p0[0],p0[1]);ctx.lineTo(p1[0],p1[1]);ctx.lineTo(p2[0],p2[1]);ctx.lineTo(p3[0],p3[1]);ctx.closePath();
+      if(!q.solid){ctx.strokeStyle='rgba(255,255,255,0.16)';ctx.setLineDash([3,3]);ctx.lineWidth=0.7;ctx.stroke();ctx.setLineDash([]);return;}
+      const facing=dot(q.n,dir),front=facing>0,shade=0.62+0.38*Math.abs(facing);
+      const al=(front?0.66:0.36)*(0.62+0.38*q.k);
+      const col='rgba('+(q.rgb[0]*shade|0)+','+(q.rgb[1]*shade|0)+','+(q.rgb[2]*shade|0)+',';
+      ctx.fillStyle=col+al.toFixed(3)+')';ctx.fill();
+      ctx.strokeStyle=S.show.wire?'rgba(255,255,255,0.10)':col+(al*0.9).toFixed(3)+')';ctx.lineWidth=0.6;ctx.stroke();
+    }});
+  }
+  // sheet tiles
+  for(const t of scene.tiles){
+    const pp=t.pts.map(P);if(pp.some(p=>p[2]<0.2))continue;
+    items.push({d:(pp[0][2]+pp[1][2]+pp[2][2]+pp[3][2])/4,f:()=>{
+      ctx.beginPath();ctx.moveTo(pp[0][0],pp[0][1]);for(let i=1;i<4;i++)ctx.lineTo(pp[i][0],pp[i][1]);ctx.closePath();
+      ctx.fillStyle=t.pos?'rgba(255,107,74,0.07)':'rgba(61,165,255,0.07)';ctx.fill();
+      ctx.strokeStyle=t.pos?'rgba(255,140,110,0.22)':'rgba(110,190,255,0.22)';ctx.lineWidth=0.6;ctx.stroke();}});
+  }
+  // rod
+  for(const s of scene.segs){
+    const pa=P(s.a),pb=P(s.b);if(pa[2]<0.2||pb[2]<0.2)continue;
+    items.push({d:(pa[2]+pb[2])/2,f:()=>{
+      ctx.lineCap='round';ctx.strokeStyle=s.pos?'#ff6b4a':'#3da5ff';ctx.lineWidth=Math.max(3,0.17*(pa[3]+pb[3])/2);
+      ctx.beginPath();ctx.moveTo(pa[0],pa[1]);ctx.lineTo(pb[0],pb[1]);ctx.stroke();
+      ctx.strokeStyle='rgba(255,255,255,0.55)';ctx.lineWidth=Math.max(1,0.05*(pa[3]+pb[3])/2);ctx.beginPath();ctx.moveTo(pa[0],pa[1]);ctx.lineTo(pb[0],pb[1]);ctx.stroke();ctx.lineCap='butt';}});
+  }
+  // point charge
+  if(scene.charge){const pc=P(scene.charge.p);if(pc[2]>0.2){const rad=Math.max(7,0.2*pc[3]),pos=scene.charge.sign>0;
+    items.push({d:pc[2],f:()=>{const g=ctx.createRadialGradient(pc[0],pc[1],1,pc[0],pc[1],rad*2.2);
+      g.addColorStop(0,pos?'rgba(255,107,74,0.55)':'rgba(61,165,255,0.55)');g.addColorStop(1,'rgba(0,0,0,0)');ctx.fillStyle=g;ctx.beginPath();ctx.arc(pc[0],pc[1],rad*2.2,0,6.2832);ctx.fill();
+      ctx.fillStyle=pos?'#ff6b4a':'#3da5ff';ctx.beginPath();ctx.arc(pc[0],pc[1],rad,0,6.2832);ctx.fill();
+      ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(pc[0]-rad*0.5,pc[1]);ctx.lineTo(pc[0]+rad*0.5,pc[1]);if(pos){ctx.moveTo(pc[0],pc[1]-rad*0.5);ctx.lineTo(pc[0],pc[1]+rad*0.5);}ctx.stroke();}});}}
+  // arrows
+  for(const a of scene.arrows){
+    const pa=P(a.a),pb=P(a.b);if(pa[2]<0.2||pb[2]<0.2)continue;
+    items.push({d:(pa[2]+pb[2])/2-(a.w>2?0.5:0),f:()=>{
+      ctx.strokeStyle='rgba('+a.col+','+a.al.toFixed(2)+')';ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=a.w;
+      ctx.beginPath();ctx.moveTo(pa[0],pa[1]);ctx.lineTo(pb[0],pb[1]);ctx.stroke();
+      const dx=pb[0]-pa[0],dy=pb[1]-pa[1],L=Math.hypot(dx,dy);
+      if(a.head&&L>6){const ux=dx/L,uy=dy/L,hl=Math.min(9,L*0.5)*(a.w>2?1.2:1),hw=hl*0.45;
+        ctx.beginPath();ctx.moveTo(pb[0],pb[1]);ctx.lineTo(pb[0]-ux*hl-uy*hw,pb[1]-uy*hl+ux*hw);ctx.lineTo(pb[0]-ux*hl+uy*hw,pb[1]-uy*hl-ux*hw);ctx.closePath();ctx.fill();}
+      if(a.label){ctx.font='600 15px '+getComputedStyle(document.body).fontFamily;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText(a.label,pb[0]+8,pb[1]-6);}
+    }});
+  }
+  for(const hd of scene.heads){
+    const pa=P(hd.p),pb=P(add(hd.p,mul(hd.d,0.25)));if(pa[2]<0.2||pb[2]<0.2)continue;
+    items.push({d:pa[2]-0.05,f:()=>{
+      const dx=pb[0]-pa[0],dy=pb[1]-pa[1],L=Math.hypot(dx,dy);if(L<0.4)return;
+      const ux=dx/L,uy=dy/L,sz=Math.max(6,Math.min(13,0.2*pa[3]));
+      ctx.fillStyle='rgba(255,224,150,0.97)';ctx.beginPath();
+      ctx.moveTo(pa[0]+ux*sz*0.7,pa[1]+uy*sz*0.7);
+      ctx.lineTo(pa[0]-ux*sz*0.5-uy*sz*0.42,pa[1]-uy*sz*0.5+ux*sz*0.42);
+      ctx.lineTo(pa[0]-ux*sz*0.5+uy*sz*0.42,pa[1]-uy*sz*0.5-ux*sz*0.42);ctx.closePath();ctx.fill();}});
+  }
+  items.sort((p,q)=>q.d-p.d);
+  ctx.lineJoin='round';
+  for(const it of items)it.f();
+  // orientation HUD: where E and A point, in the current camera view
+  const hud=scene.hud;
+  if(hud){
+    const F=getComputedStyle(document.body).fontFamily,cx=60,cy=64,Rg=38,rows=(hud.E?1:0)+(hud.A?1:0);
+    ctx.fillStyle='rgba(9,13,21,0.78)';ctx.strokeStyle='rgba(255,255,255,0.14)';ctx.lineWidth=1;
+    ctx.fillRect(8,8,152,100+rows*18);ctx.strokeRect(8.5,8.5,152,100+rows*18);
+    const pj=v=>{const n=unit(v);return [cx+dot(n,r)*Rg,cy-dot(n,u)*Rg];};
+    ctx.font='11px '+F;ctx.textAlign='center';ctx.textBaseline='middle';
+    for(const k of ['x','y','z']){const q=pj(AX[k]);ctx.strokeStyle='rgba(180,190,210,0.35)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(q[0],q[1]);ctx.stroke();
+      ctx.fillStyle='rgba(180,190,210,0.75)';ctx.fillText(k,cx+(q[0]-cx)*1.18,cy+(q[1]-cy)*1.18);}
+    const hv=(v,col,lab)=>{const q=pj(v),dx=q[0]-cx,dy=q[1]-cy,L=Math.hypot(dx,dy);
+      ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(q[0],q[1]);ctx.stroke();
+      if(L>4){const ux=dx/L,uy=dy/L;ctx.beginPath();ctx.moveTo(q[0]+ux*3,q[1]+uy*3);ctx.lineTo(q[0]-ux*8-uy*5,q[1]-uy*8+ux*5);ctx.lineTo(q[0]-ux*8+uy*5,q[1]-uy*8-ux*5);ctx.closePath();ctx.fill();}
+      ctx.font='700 13px '+F;ctx.fillText(lab,q[0]+(L>4?dx/L*11:11),q[1]+(L>4?dy/L*11:-11));};
+    if(hud.E)hv(hud.E,'#ffd98a','E');
+    if(hud.A)hv(hud.A,'#7ef0d0','A');
+    ctx.font='12px '+F;ctx.textAlign='left';let ty=cy+Rg+22;
+    if(hud.E){ctx.fillStyle='#ffd98a';ctx.fillText('E = '+sci(len(hud.E))+' N/C',16,ty);ty+=18;}
+    if(hud.A){ctx.fillStyle='#7ef0d0';ctx.fillText('A = '+sci(len(hud.A))+' m²',16,ty);}
+  }
+}
+
+/* ---------------- interaction ---------------- */
+const ptrs=new Map();let pinch=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});cv.style.cursor='grabbing';if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y);}});
+cv.addEventListener('pointermove',e=>{
+  const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(ptrs.size===1){cam.yaw-=dx*0.008;cam.pitch=Math.max(-1.45,Math.min(1.45,cam.pitch+dy*0.008));}
+  else if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch>0)cam.dist=Math.max(5,Math.min(30,cam.dist*pinch/d));pinch=d;}
+  requestDraw();});
+const endp=e=>{ptrs.delete(e.pointerId);pinch=0;if(!ptrs.size)cv.style.cursor='grab';};
+cv.addEventListener('pointerup',endp);cv.addEventListener('pointercancel',endp);
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(5,Math.min(30,cam.dist*Math.exp(e.deltaY*0.0012)));requestDraw();},{passive:false});
+cv.addEventListener('keydown',e=>{const s=0.08;if(e.key==='ArrowLeft')cam.yaw+=s;else if(e.key==='ArrowRight')cam.yaw-=s;else if(e.key==='ArrowUp')cam.pitch=Math.min(1.45,cam.pitch+s);else if(e.key==='ArrowDown')cam.pitch=Math.max(-1.45,cam.pitch-s);else if(e.key==='+'||e.key==='=')cam.dist=Math.max(5,cam.dist*0.9);else if(e.key==='-')cam.dist=Math.min(30,cam.dist/0.9);else return;e.preventDefault();requestDraw();});
+let spinning=false;
+function spin(){if(S.show.auto&&!spinning){spinning=true;(function loop(){if(!S.show.auto){spinning=false;return;}cam.yaw+=0.006;draw();requestAnimationFrame(loop);})();}}
+$('#btnReset').addEventListener('click',()=>{Object.assign(cam,CAM0);draw();});
+$('#btnShot').addEventListener('click',()=>{draw();cv.toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='flux-lab.png';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);});});
+if(window.ResizeObserver)new ResizeObserver(resize).observe(view);else window.addEventListener('resize',resize);
+
+/* ---------------- self-test panel ---------------- */
+$('#btnTests').addEventListener('click',()=>{
+  const sum=$('#testSummary'),ul=$('#tests');sum.textContent='Running…';ul.innerHTML='';
+  setTimeout(()=>{const t0=performance.now(),res=runSelfTests({res:120}),np=res.filter(r=>r.pass).length;
+    sum.innerHTML=(np===res.length?'<b style="color:var(--ok)">All '+res.length+' checks passed</b>':'<b style="color:var(--bad)">'+(res.length-np)+' of '+res.length+' failed</b>')+' ('+((performance.now()-t0)/1000).toFixed(1)+' s)';
+    for(const r of res){const li=document.createElement('li');const m=el('span',r.pass?'p':'f',r.pass?'✓':'✗');const d=el('span');d.append(document.createTextNode(r.name));if(r.detail){const x=el('span','d',r.detail);d.appendChild(x);}li.append(m,d);ul.appendChild(li);}
+  },30);
+});
+
+rebuild();resize();
+window.__flux={S,cam,rebuild,draw,get fl(){return fl;},get Q(){return Qenc;},get shape(){return shape;},get field(){return field;}};
+})();
+</script>
+</body>
+</html>
