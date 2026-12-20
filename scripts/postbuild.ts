@@ -83,7 +83,7 @@ writeFileSync(
   join(dist, "sitemap.xml"),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc></url>`).join("\n")}\n</urlset>\n`,
 );
-writeFileSync(join(dist, "robots.txt"), `User-agent: *\nAllow: /\n\nSitemap: ${SITE}/sitemap.xml\n`);
+writeFileSync(join(dist, "robots.txt"), `User-agent: *\nAllow: /\nDisallow: /sim-files/\n\nSitemap: ${SITE}/sitemap.xml\n`);
 
 console.log(`postbuild: ${pages.length + 1} pages, ${urls.length} URLs in sitemap, site = ${SITE}`);
 if (SITE.includes("example.com")) console.warn("⚠  VITE_SITE_URL is not set: canonical URLs and the sitemap use a placeholder domain.");

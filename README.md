@@ -43,6 +43,28 @@ cp .env.example .env     # then edit VITE_SITE_URL
 
 After deploying, submit `https://your-domain/sitemap.xml` in Google Search Console.
 
+## Protecting the simulation files
+
+The simulations are plain HTML files, so a browser has to receive them to run them. That means they can never be made *impossible* to copy. What this project does is shut the easy routes:
+
+| Route | Result |
+|---|---|
+| Typing `/sim-files/<name>.html` in the address bar, a bookmark, or a new tab, then Ctrl+S | Redirected to the simulation's page instead of the raw file |
+| `wget` / `curl` with no browser headers, or `fetch()` from the browser console | `403 Forbidden` |
+| Another website embedding your simulation in an iframe | Blocked (`frame-ancestors 'self'`) |
+| Right-click → "Save frame as / View frame source", Ctrl+S, Ctrl+U inside a simulation | Blocked (deterrent only) |
+| Search engines indexing the raw files | Blocked (`robots.txt` and `X-Robots-Tag`) |
+| The viewer's old "Open in new tab" button | Removed |
+
+**What it does not stop:** someone using the browser's developer tools (Network tab), or a script that imitates a browser's request headers, can still get a copy. If a simulation must never be copied, it would have to run on a server instead of in the browser. For everything else, rely on copyright and the Terms page.
+
+How it works: `src/lib/simGuard.ts` serves a file only when the browser is loading it as an iframe inside your own site. It is wired in as a Cloudflare Pages Function (`functions/sim-files/[[path]].ts`) and as Vercel middleware (`middleware.ts`). Each host runs only its own; delete the one you do not use. No configuration is needed: it uses your site's own address.
+
+- Run `npm run test:guard` to check the rules.
+- Cloudflare Pages Functions have a free daily request allowance. Each simulation view counts as one or two requests.
+- To switch the protection off, delete `functions/` and `middleware.ts`.
+- Very old browsers that send no `Sec-Fetch-*` headers (Safari before 16.4) are allowed through only if the request comes from one of your own pages.
+
 ## Forms
 
 No backend is included. Until you set `VITE_FORM_ENDPOINT`, both forms validate and then show a clearly labelled **demonstration** notice. Nothing is sent, and no success message is shown. Point `VITE_FORM_ENDPOINT` at any service that accepts a JSON POST (Formspree, Web3Forms, a Cloudflare Worker, a Supabase function) and the forms will report success only when it replies 2xx.

@@ -1,0 +1,5 @@
+# Cloudflare Pages: static headers. The gate itself is functions/sim-files/[[path]].ts.
+/sim-files/*
+  Content-Security-Policy: frame-ancestors 'self'
+  X-Frame-Options: SAMEORIGIN
+  X-Robots-Tag: noindex, nofollow
