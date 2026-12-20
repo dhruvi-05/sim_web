@@ -37,7 +37,7 @@ Set your domain first (used for canonical links, Open Graph and `sitemap.xml`):
 cp .env.example .env     # then edit VITE_SITE_URL
 ```
 
-**Cloudflare Pages**: connect the repo, build command `npm run build`, output directory `dist`, and add `VITE_SITE_URL` under Environment variables. `public/_redirects` already handles client-side routing. Then add your custom domain under Custom domains.
+**Cloudflare Pages** (the gate described below does not run there, see that section): connect the repo, build command `npm run build`, output directory `dist`, and add `VITE_SITE_URL` under Environment variables. `public/_redirects` already handles client-side routing. Then add your custom domain under Custom domains.
 
 **Vercel**: import the repo (Vite preset is detected), add `VITE_SITE_URL`, deploy. `vercel.json` handles routing. Add the custom domain under Settings → Domains.
 
@@ -58,12 +58,12 @@ The simulations are plain HTML files, so a browser has to receive them to run th
 
 **What it does not stop:** someone using the browser's developer tools (Network tab), or a script that imitates a browser's request headers, can still get a copy. If a simulation must never be copied, it would have to run on a server instead of in the browser. For everything else, rely on copyright and the Terms page.
 
-How it works: `src/lib/simGuard.ts` serves a file only when the browser is loading it as an iframe inside your own site. It is wired in as a Cloudflare Pages Function (`functions/sim-files/[[path]].ts`) and as Vercel middleware (`middleware.ts`). Each host runs only its own; delete the one you do not use. No configuration is needed: it uses your site's own address.
+How it works: `middleware.ts` (Vercel Routing Middleware, Node.js runtime) serves a file only when the browser is loading it as an iframe inside your own site. It is a single self-contained file and needs no configuration: it uses your site's own address. The static security headers for `/sim-files/*` are in `vercel.json`.
 
 - Run `npm run test:guard` to check the rules.
-- Cloudflare Pages Functions have a free daily request allowance. Each simulation view counts as one or two requests.
-- To switch the protection off, delete `functions/` and `middleware.ts`.
+- To switch the protection off, delete `middleware.ts`.
 - Very old browsers that send no `Sec-Fetch-*` headers (Safari before 16.4) are allowed through only if the request comes from one of your own pages.
+- Hosting on Cloudflare Pages instead? Vercel middleware does not run there. An equivalent Pages Function using the same rules is in the git history (commit `26ddbae`, `functions/sim-files/[[path]].ts`).
 
 ## Forms
 

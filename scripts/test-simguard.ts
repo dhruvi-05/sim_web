@@ -1,5 +1,5 @@
 // Unit test for the gate: npm run test:guard
-import { decide, pageFor, type Verdict } from "../src/lib/simGuard";
+import { decide, pageFor, type Verdict } from "../middleware";
 const O = "https://example.com";
 const req = (h: Record<string, string>, method = "GET") => new Request(`${O}/sim-files/death-sphere.html`, { method, headers: h });
 const cases: [string, Request, Verdict][] = [
