@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ExternalLink, Loader2, Maximize2, Minimize2, RotateCw } from "lucide-react";
+import { AlertTriangle, Loader2, Maximize2, Minimize2, RotateCw } from "lucide-react";
 
 interface Props {
   title: string;
@@ -85,7 +85,6 @@ export function SimulationViewer({ title, src, height = 880 }: Props) {
         <p className="truncate text-sm font-medium">{title}</p>
         <div className="flex shrink-0 items-center gap-1">
           <button onClick={() => setNonce((n) => n + 1)} className="rounded-full p-2 hover:bg-white/10" aria-label="Reload simulation" title="Reload"><RotateCw className="h-4 w-4" /></button>
-          <a href={src} target="_blank" rel="noopener" className="rounded-full p-2 hover:bg-white/10" aria-label="Open simulation in a new tab" title="Open in new tab"><ExternalLink className="h-4 w-4" /></a>
           <button onClick={toggleFull} className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-sm font-medium hover:bg-white/20" aria-label={isFull ? "Exit full screen" : "Enter full screen"}>
             {isFull ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
             <span className="hidden sm:inline">{isFull ? "Exit full screen" : "Full screen"}</span>
