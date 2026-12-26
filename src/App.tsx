@@ -8,8 +8,8 @@ import { CategoriesIndex, CategoryPage } from "./pages/Categories";
 
 const Simulations = lazy(() => import("./pages/Simulations"));
 const SimulationDetail = lazy(() => import("./pages/SimulationDetail"));
-const C = (n: "About" | "WhyUs" | "FAQ" | "Disclaimer" | "Contact" | "Privacy" | "Terms") => lazy(() => import("./pages/Content").then((m) => ({ default: m[n] })));
-const About = C("About"), WhyUs = C("WhyUs"), FAQ = C("FAQ"), Disclaimer = C("Disclaimer"), Contact = C("Contact"), Privacy = C("Privacy"), Terms = C("Terms");
+const C = (n: "About" | "WhyUs" | "FAQ" | "Disclaimer" | "Contact us" | "Privacy" | "Terms") => lazy(() => import("./pages/Content").then((m) => ({ default: m[n] })));
+const About = C("About"), WhyUs = C("WhyUs"), FAQ = C("FAQ"), Disclaimer = C("Disclaimer"), Contact = C("Contact us"), Privacy = C("Privacy"), Terms = C("Terms");
 const Feedback = lazy(() => import("./pages/Forms").then((m) => ({ default: m.Feedback })));
 const RequestSimulation = lazy(() => import("./pages/Forms").then((m) => ({ default: m.RequestSimulation })));
 const ComplexConceptsPage = lazy(() => import("./pages/Tracks").then((m) => ({ default: m.ComplexConceptsPage })));
