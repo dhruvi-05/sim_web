@@ -5,9 +5,9 @@ import { Logo } from "./Logo";
 
 const LINKS = [
   { to: "/", label: "Home", end: true },
+  { to: "/about", label: "About Us" },
   { to: "/3d-labs", label: "3D Labs" },
   { to: "/complex-concepts", label: "Complex Concepts" },
-  { to: "/about", label: "About Us" },
   { to: "/request-simulation", label: "Request Simulation" },
   { to: "/feedback", label: "Feedback" },
   { to: "/faq", label: "FAQs" },
