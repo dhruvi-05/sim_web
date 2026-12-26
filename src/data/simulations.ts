@@ -100,7 +100,7 @@ export const SIMULATIONS: Simulation[] = [
   },
   {
     id: "sim027", title: "Galvanometer: Figure of Merit by Half-Deflection", slug: "galvanometer-half-deflection", category: "current-electricity", status: "live",
-    file: "/sim-files/galvanometer-half-deflection.html", thumbnail: "/assets/thumbnails/galvanometer-half-deflection.jpg", recordsReadings: true,
+    file: "/sim-files/galvanometer-half-deflection.html", thumbnail: "/assets/thumbnails/galvanometer-half-deflection.jpg", recordsReadings: true, featured: true,
     description: "Find the resistance and figure of merit of a galvanometer by the half-deflection method, using a 3D bench with keys, a resistance box and a shunt.",
     levels: ["Undergraduate"],
     keywords: ["galvanometer", "half deflection", "figure of merit", "shunt", "resistance box", "current sensitivity", "practical", "lab"],
