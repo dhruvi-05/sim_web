@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bubbles and Plates Lab 3D</title>
+<style>
+:root{--bg:#0d1320;--panel:#141c2d;--line:#25304a;--tx:#e6ecf7;--mut:#93a0b8;--acc:#4cc2ff;--acc2:#ffb454;--good:#5be3a1;--bad:#ff7a7a}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#app{display:grid;grid-template-columns:1fr 370px;grid-template-rows:auto 1fr;height:100%}
+header{grid-column:1/3;display:flex;align-items:center;gap:14px;padding:9px 14px;border-bottom:1px solid var(--line);background:#0f1626;flex-wrap:wrap}
+h1{font-size:16px;margin:0;font-weight:650}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button,.btn,.btnrow button{background:#1b2640;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font:inherit;font-size:13px;cursor:pointer}
+nav button:hover,.btn:hover,.btnrow button:hover{border-color:var(--acc)}
+nav button.on{background:var(--acc);color:#04202e;border-color:var(--acc);font-weight:650}
+.hdr-r{margin-left:auto;display:flex;gap:12px;align-items:center;color:var(--mut);font-size:13px}
+.hdr-r label{display:flex;gap:5px;align-items:center;cursor:pointer}
+#stage{position:relative;min-height:0;min-width:0}
+canvas#c{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+canvas#c:active{cursor:grabbing}
+#hint{position:absolute;left:12px;bottom:8px;color:var(--mut);font-size:12px;pointer-events:none;text-shadow:0 1px 3px #000}
+aside{overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:14px 14px 30px}
+aside h2{font-size:15px;margin:0 0 6px}
+.sm{font-size:12.5px;color:var(--mut);margin:4px 0 10px}
+.ctl{margin:9px 0}
+.ctl .row{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.ctl .row b{color:var(--acc);font-weight:600;white-space:nowrap}
+input[type=range]{width:100%;accent-color:var(--acc)}
+select{width:100%;background:#1b2640;color:var(--tx);border:1px solid var(--line);border-radius:7px;padding:6px;font:inherit;font-size:13px}
+.chk{display:flex;gap:7px;align-items:center;margin:8px 0;font-size:13px;cursor:pointer}
+.btnrow{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.card{background:#101828;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:12px 0;font-size:13px}
+.card h3{margin:0 0 6px;font-size:13px;color:var(--acc2);font-weight:650}
+table{border-collapse:collapse;width:100%;font-size:12px}
+th,td{padding:3px 4px;text-align:right;border-bottom:1px solid #1d2840}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:550}
+.ok{color:var(--good)}.warn{color:var(--acc2)}.bad{color:var(--bad)}.mut{color:var(--mut)}
+.bar{height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc),#7b8cff);min-width:2px}
+.f{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;color:#cfe3ff}
+details summary{cursor:pointer;color:var(--acc2);font-weight:600}
+canvas#plot{width:100%;height:210px;display:block;background:#0d1424;border-radius:8px;border:1px solid var(--line)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
+@media(max-width:860px){
+ html,body{overflow:auto}
+ #app{grid-template-columns:1fr;grid-template-rows:auto 58vh auto;height:auto}
+ header{grid-column:1}
+ aside{border-left:0;border-top:1px solid var(--line);overflow:visible}
+}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+ <h1>Bubbles, Drops &amp; Plates · 3D</h1>
+ <nav id="nav">
+  <button data-tab="press">1 · Excess pressure</button>
+  <button data-tab="two">2 · Two bubbles on a tube</button>
+  <button data-tab="dbl">3 · Double bubble</button>
+  <button data-tab="plates">4 · Parallel plates</button>
+ </nav>
+ <div class="hdr-r">
+  <label><input type="checkbox" id="auto" checked> auto-rotate</label>
+  <button class="btn" id="rv">Reset view</button>
+ </div>
+</header>
+<div id="stage"><canvas id="c"></canvas><div id="hint">Drag: rotate · Wheel / pinch: zoom · Double-click: reset view</div></div>
+<aside id="panel"></aside>
+</div>
+
+<script>
+(()=>{
+'use strict';
+/* ============================ basics ============================ */
+const $=s=>document.querySelector(s), G=id=>document.getElementById(id);
+const TAU=Math.PI*2, DEG=Math.PI/180, GR=9.81;
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+const cv=$('#c'), ctx=cv.getContext('2d');
+let W=800,H=600,DPR=1;
+function resize(){
+  const r=cv.getBoundingClientRect(); DPR=Math.min(2,window.devicePixelRatio||1);
+  W=Math.max(100,r.width); H=Math.max(100,r.height);
+  const w=Math.round(W*DPR),h=Math.round(H*DPR);
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}
+}
+
+/* ============================ data ============================ */
+// T in mN/m at ~20 C, rho kg/m3, mu Pa s  (typical textbook values)
+const LIQ={
+ water:  {n:'Water',            T:72.8, rho:998,   mu:1.0e-3, col:[70,150,235], metal:false},
+ mercury:{n:'Mercury',          T:485,  rho:13534, mu:1.55e-3,col:[200,206,218],metal:true},
+ ethanol:{n:'Ethanol',          T:22.3, rho:789,   mu:1.2e-3, col:[150,225,170],metal:false},
+ benzene:{n:'Benzene',          T:28.9, rho:876,   mu:0.65e-3,col:[240,205,90], metal:false},
+ soap:   {n:'Soapy water',      T:25.0, rho:1005,  mu:1.1e-3, col:[205,140,235],metal:false},
+ custom: {n:'Custom liquid',    T:100,  rho:1000,  mu:1.0e-3, col:[120,230,200],metal:false}
+};
+const SOL={glass:'Clean glass',wax:'Paraffin-waxed glass',ptfe:'Teflon (PTFE)'};
+// approximate contact angles (degrees) liquid on solid
+const THETA={
+ water:{glass:0,wax:107,ptfe:110},
+ mercury:{glass:140,wax:148,ptfe:150},
+ ethanol:{glass:0,wax:20,ptfe:40},
+ benzene:{glass:0,wax:5,ptfe:20},
+ soap:{glass:0,wax:40,ptfe:45},
+ custom:{glass:0,wax:0,ptfe:0}
+};
+const SOLCOL={glass:[150,190,225],wax:[235,222,170],ptfe:[238,238,245]};
+
+/* ============================ tiny 3D engine ============================ */
+const cam={yaw:0.55,pitch:0.30,zoom:1,t:[0,0,0],s0:1,D:300,c:null,dir:[0,0,1],auto:true};
+let Q=[],TXT=[];
+function setCam(v){
+  cam.t=v.t; const c=cam.c={cy:Math.cos(cam.yaw),sy:Math.sin(cam.yaw),cp:Math.cos(cam.pitch),sp:Math.sin(cam.pitch)};
+  cam.dir=[-c.sy*c.cp,c.sp,c.cy*c.cp];
+  cam.s0=Math.min(W/v.sw,H/v.sh)*cam.zoom; cam.D=Math.max(v.sw,v.sh)*2.6;
+}
+function pr(p){
+  const c=cam.c; const x=p[0]-cam.t[0],y=p[1]-cam.t[1],z=p[2]-cam.t[2];
+  const x1=c.cy*x+c.sy*z, z1=-c.sy*x+c.cy*z;
+  const y2=c.cp*y-c.sp*z1, z2=c.sp*y+c.cp*z1;
+  let d=cam.D-z2; if(d<1)d=1;
+  const s=cam.s0*cam.D/d;
+  return {x:W/2+x1*s,y:H/2-y2*s,d,s};
+}
+const rgb=(c,a)=>`rgba(${c[0]|0},${c[1]|0},${c[2]|0},${a})`;
+function nrm(v){const l=Math.hypot(v[0],v[1],v[2])||1;return[v[0]/l,v[1]/l,v[2]/l];}
+const LD=nrm([0.5,0.9,0.6]);
+function shade(base,n,a,gloss){
+  const cd=cam.dir; if(n[0]*cd[0]+n[1]*cd[1]+n[2]*cd[2]<0)n=[-n[0],-n[1],-n[2]];
+  const df=Math.max(0,n[0]*LD[0]+n[1]*LD[1]+n[2]*LD[2]);
+  const h=nrm([LD[0]+cd[0],LD[1]+cd[1],LD[2]+cd[2]]);
+  const sp=Math.pow(Math.max(0,n[0]*h[0]+n[1]*h[1]+n[2]*h[2]),gloss||30)*0.6*255;
+  const k=0.5+0.6*df;
+  return rgb([Math.min(255,base[0]*k+sp),Math.min(255,base[1]*k+sp),Math.min(255,base[2]*k+sp)],a);
+}
+function poly(pts,fill,stroke,lw){
+  const q=[];let ds=0;
+  for(const p of pts){const s=pr(p);q.push(s.x,s.y);ds+=s.d;}
+  Q.push({k:0,d:ds/pts.length,q,fill,stroke,lw});
+}
+function seg(a,b,col,lw,bias,dash){
+  const s1=pr(a),s2=pr(b);
+  Q.push({k:1,d:(s1.d+s2.d)/2+(bias||0),x1:s1.x,y1:s1.y,x2:s2.x,y2:s2.y,col,lw:lw||1,dash});
+}
+function arrow(a,b,col,lw,bias){
+  const s1=pr(a),s2=pr(b);
+  Q.push({k:3,d:(s1.d+s2.d)/2+(bias||-8),x1:s1.x,y1:s1.y,x2:s2.x,y2:s2.y,col,lw:lw||2});
+}
+const SPR={};
+function sprite(col){
+  const k=col.join(','); if(SPR[k])return SPR[k];
+  const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
+  const gr=g.createRadialGradient(24,22,3,32,32,30);
+  gr.addColorStop(0,`rgb(${Math.min(255,col[0]+110)},${Math.min(255,col[1]+110)},${Math.min(255,col[2]+110)})`);
+  gr.addColorStop(.45,`rgb(${col[0]},${col[1]},${col[2]})`);
+  gr.addColorStop(1,`rgb(${col[0]*.3|0},${col[1]*.3|0},${col[2]*.3|0})`);
+  g.fillStyle=gr;g.beginPath();g.arc(32,32,30,0,TAU);g.fill();
+  return SPR[k]=c;
+}
+function ball(p,r,col,alpha){const s=pr(p);Q.push({k:2,d:s.d,x:s.x,y:s.y,r:r*s.s,col,a:alpha==null?1:alpha});}
+function text(p,s,col,o){
+  const q=pr(p);o=o||{};
+  TXT.push({x:q.x+(o.dx||0),y:q.y+(o.dy||0),s,col:col||o.col||'#fff',size:o.size||12,align:o.align||'center',bold:o.bold,bg:o.bg!==false});
+}
+function ringLine(cx,y,cz,r,n,col,lw,bias){
+  for(let i=0;i<n;i++){const a0=TAU*i/n,a1=TAU*(i+1)/n;
+    seg([cx+r*Math.cos(a0),y,cz+r*Math.sin(a0)],[cx+r*Math.cos(a1),y,cz+r*Math.sin(a1)],col,lw,bias||0);}
+}
+function cylSide(cx,cz,r,y0,y1,n,base,alpha,gloss,stroke){
+  for(let i=0;i<n;i++){
+    const a0=TAU*i/n,a1=TAU*(i+1)/n,am=(a0+a1)/2;
+    const c0=Math.cos(a0),s0=Math.sin(a0),c1=Math.cos(a1),s1=Math.sin(a1);
+    poly([[cx+r*c0,y0,cz+r*s0],[cx+r*c1,y0,cz+r*s1],[cx+r*c1,y1,cz+r*s1],[cx+r*c0,y1,cz+r*s0]],
+      shade(base,[Math.cos(am),0,Math.sin(am)],alpha,gloss),stroke,.6);
+  }
+}
+function revSurf(cx,cz,rmax,yf,nR,nA,base,alpha,gloss){
+  const e=rmax*1e-3+1e-5;
+  for(let i=0;i<nR;i++){
+    const r0=rmax*i/nR,r1=rmax*(i+1)/nR,rm=(r0+r1)/2;
+    const sl=(yf(Math.min(rmax,rm+e))-yf(Math.max(0,rm-e)))/(Math.min(rmax,rm+e)-Math.max(0,rm-e));
+    for(let j=0;j<nA;j++){
+      const a0=TAU*j/nA,a1=TAU*(j+1)/nA,am=(a0+a1)/2;
+      const P=(r,a)=>[cx+r*Math.cos(a),yf(r),cz+r*Math.sin(a)];
+      const col=shade(base,nrm([-sl*Math.cos(am),1,-sl*Math.sin(am)]),alpha,gloss);
+      poly([P(r0,a0),P(r1,a0),P(r1,a1),P(r0,a1)],col,alpha>.85?col:null,.8);
+    }
+  }
+}
+function render(){
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#16213a');g.addColorStop(1,'#0a0f1a');
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  Q.sort((a,b)=>b.d-a.d);
+  ctx.lineCap='round';ctx.lineJoin='round';
+  for(const it of Q){
+    if(it.k===0){
+      const q=it.q;ctx.beginPath();ctx.moveTo(q[0],q[1]);
+      for(let i=2;i<q.length;i+=2)ctx.lineTo(q[i],q[i+1]);
+      ctx.closePath();ctx.fillStyle=it.fill;ctx.fill();
+      if(it.stroke){ctx.strokeStyle=it.stroke;ctx.lineWidth=it.lw||1;ctx.stroke();}
+    }else if(it.k===1){
+      ctx.beginPath();ctx.moveTo(it.x1,it.y1);ctx.lineTo(it.x2,it.y2);
+      ctx.strokeStyle=it.col;ctx.lineWidth=it.lw;
+      ctx.setLineDash(it.dash||[]);ctx.stroke();ctx.setLineDash([]);
+    }else if(it.k===2){
+      ctx.globalAlpha=it.a;ctx.drawImage(sprite(it.col),it.x-it.r,it.y-it.r,it.r*2,it.r*2);ctx.globalAlpha=1;
+    }else{
+      const dx=it.x2-it.x1,dy=it.y2-it.y1,L=Math.hypot(dx,dy);if(L<1)continue;
+      const ux=dx/L,uy=dy/L,hl=Math.min(11,L*.5);
+      ctx.strokeStyle=it.col;ctx.fillStyle=it.col;ctx.lineWidth=it.lw;
+      ctx.beginPath();ctx.moveTo(it.x1,it.y1);ctx.lineTo(it.x2-ux*hl*.6,it.y2-uy*hl*.6);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(it.x2,it.y2);
+      ctx.lineTo(it.x2-ux*hl-uy*hl*.45,it.y2-uy*hl+ux*hl*.45);
+      ctx.lineTo(it.x2-ux*hl+uy*hl*.45,it.y2-uy*hl-ux*hl*.45);ctx.closePath();ctx.fill();
+    }
+  }
+  for(const t of TXT){
+    ctx.font=`${t.bold?'700':'500'} ${t.size}px system-ui,sans-serif`;
+    ctx.textAlign=t.align;ctx.textBaseline='middle';
+    if(t.bg){
+      const w=ctx.measureText(t.s).width+8,x0=t.align==='center'?t.x-w/2:(t.align==='left'?t.x-4:t.x-w+4);
+      ctx.fillStyle='rgba(8,12,22,.72)';ctx.beginPath();
+      if(ctx.roundRect)ctx.roundRect(x0,t.y-t.size*.7,w,t.size*1.4,5);else ctx.rect(x0,t.y-t.size*.7,w,t.size*1.4);
+      ctx.fill();
+    }
+    ctx.fillStyle=t.col;ctx.fillText(t.s,t.x,t.y);
+  }
+}
+
+/* ============================ UI helpers ============================ */
+const panel=G('panel');
+const sl=(id,label,min,max,step,val)=>`<div class="ctl"><div class="row"><span>${label}</span><b id="${id}_v"></b></div><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}"></div>`;
+function bindSl(id,fn,fmt){const e=G(id),o=G(id+'_v');fmt=fmt||(v=>v);
+  const f=()=>{const v=parseFloat(e.value);o.textContent=fmt(v);fn(v);};
+  e.addEventListener('input',f);o.textContent=fmt(parseFloat(e.value));}
+const sel=(id,label,opts,val)=>`<div class="ctl"><div class="row"><span>${label}</span></div><select id="${id}">${Object.keys(opts).map(k=>`<option value="${k}"${k===val?' selected':''}>${opts[k]}</option>`).join('')}</select></div>`;
+function bindSel(id,fn){G(id).addEventListener('change',e=>fn(G(id).value));}
+const chk=(id,label,val)=>`<label class="chk"><input type="checkbox" id="${id}"${val?' checked':''}> ${label}</label>`;
+function bindChk(id,fn){G(id).addEventListener('change',()=>fn(G(id).checked));}
+const liqOpts=(withCustom)=>{const o={};for(const k in LIQ){if(k==='custom'&&!withCustom)continue;o[k]=LIQ[k].n;}return o;};
+
+/* ============================ shared helpers ============================ */
+let TT=0;
+function hsl(h,s,l){h=((h%1)+1)%1;const a=s*Math.min(l,1-l),f=n=>{const k=(n+h*12)%12;return (l-a*Math.max(-1,Math.min(k-3,9-k,1)))*255;};return[f(0),f(8),f(4)];}
+function filmFill(n,p,a0,strong){
+  const cd=cam.dir;let d=n[0]*cd[0]+n[1]*cd[1]+n[2]*cd[2];if(d<0){d=-d;n=[-n[0],-n[1],-n[2]];}
+  const f=1-d,hh=nrm([LD[0]+cd[0],LD[1]+cd[1],LD[2]+cd[2]]);
+  const sp=Math.pow(Math.max(0,n[0]*hh[0]+n[1]*hh[1]+n[2]*hh[2]),60);
+  const c=hsl(p[1]*0.02+p[0]*0.008+TT*0.03+f*0.8,0.85,0.62);
+  const a=Math.min(.92,a0+0.45*f*f*(strong||1)+sp*0.8);
+  return rgb([Math.min(255,c[0]+sp*220),Math.min(255,c[1]+sp*220),Math.min(255,c[2]+sp*220)],a);
+}
+// surface of revolution about the x axis. point = c + (sg*R cos(psi), R sin(psi) cos(phi), R sin(psi) sin(phi))
+function band(c,R,ps0,ps1,sg,fillFn,nP,nA,ph0,ph1){
+  ph0=ph0==null?0:ph0;ph1=ph1==null?TAU:ph1;
+  const P=(ps,ph)=>[c[0]+sg*R*Math.cos(ps),c[1]+R*Math.sin(ps)*Math.cos(ph),c[2]+R*Math.sin(ps)*Math.sin(ph)];
+  for(let i=0;i<nP;i++){
+    const p0=ps0+(ps1-ps0)*i/nP,p1=ps0+(ps1-ps0)*(i+1)/nP,pm=(p0+p1)/2;
+    for(let j=0;j<nA;j++){
+      const a0=ph0+(ph1-ph0)*j/nA,a1=ph0+(ph1-ph0)*(j+1)/nA,am=(a0+a1)/2;
+      const n=[sg*Math.cos(pm),Math.sin(pm)*Math.cos(am),Math.sin(pm)*Math.sin(am)];
+      poly([P(p0,a0),P(p1,a0),P(p1,a1),P(p0,a1)],fillFn(n,P(pm,am)),null,0);
+    }
+  }
+}
+function cylX(x0,x1,cy,cz,r,n,base,alpha,gloss){
+  for(let i=0;i<n;i++){
+    const a0=TAU*i/n,a1=TAU*(i+1)/n,am=(a0+a1)/2;
+    poly([[x0,cy+r*Math.cos(a0),cz+r*Math.sin(a0)],[x1,cy+r*Math.cos(a0),cz+r*Math.sin(a0)],[x1,cy+r*Math.cos(a1),cz+r*Math.sin(a1)],[x0,cy+r*Math.cos(a1),cz+r*Math.sin(a1)]],
+      shade(base,[0,Math.cos(am),Math.sin(am)],alpha,gloss),null,0);
+  }
+}
+function ringYZ(x,r,n,col,lw,bias){for(let i=0;i<n;i++){const a0=TAU*i/n,a1=TAU*(i+1)/n;seg([x,r*Math.cos(a0),r*Math.sin(a0)],[x,r*Math.cos(a1),r*Math.sin(a1)],col,lw,bias||0);}}
+function discYZ(x,r0,r1,nA,fill){for(let j=0;j<nA;j++){const a0=TAU*j/nA,a1=TAU*(j+1)/nA;poly([[x,r0*Math.cos(a0),r0*Math.sin(a0)],[x,r1*Math.cos(a0),r1*Math.sin(a0)],[x,r1*Math.cos(a1),r1*Math.sin(a1)],[x,r0*Math.cos(a1),r0*Math.sin(a1)]],fill,null,0);}}
+function niceStep(x){const p=Math.pow(10,Math.floor(Math.log10(x||1))),m=x/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p;}
+function drawChart(id,o){
+  const c=G(id);if(!c||!c.getContext)return;
+  const w=c.clientWidth||300,h=c.clientHeight||200,d=Math.min(2,window.devicePixelRatio||1);
+  if(c.width!==Math.round(w*d)){c.width=Math.round(w*d);c.height=Math.round(h*d);}
+  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
+  const L=42,R=8,T=8,B=26,x0=o.xmin||0,x1=o.xmax,y0=o.ymin==null?0:o.ymin,y1=o.ymax;
+  const X=x=>L+(w-L-R)*(x-x0)/(x1-x0),Y=y=>T+(h-T-B)*(1-(y-y0)/(y1-y0));
+  g.strokeStyle='#25304a';g.lineWidth=1;g.fillStyle='#93a0b8';g.font='10px system-ui';
+  g.textAlign='right';g.textBaseline='middle';
+  const sy=niceStep((y1-y0)/5);
+  for(let y=Math.ceil(y0/sy)*sy;y<=y1+1e-9;y+=sy){g.beginPath();g.moveTo(L,Y(y));g.lineTo(w-R,Y(y));g.stroke();g.fillText(+y.toPrecision(3),L-4,Y(y));}
+  g.textAlign='center';g.textBaseline='top';
+  const sx=niceStep((x1-x0)/5);
+  for(let x=Math.ceil(x0/sx)*sx;x<=x1+1e-9;x+=sx)g.fillText(+x.toPrecision(3),X(x),h-B+4);
+  g.fillText(o.xl||'',(L+w-R)/2,h-12);
+  g.save();g.translate(10,(T+h-B)/2);g.rotate(-Math.PI/2);g.fillText(o.yl||'',0,0);g.restore();
+  for(const s of (o.series||[])){g.strokeStyle=s.col;g.lineWidth=1.8;g.beginPath();s.pts.forEach((q,i)=>{const px=X(q[0]),py=Y(clamp(q[1],y0,y1));i?g.lineTo(px,py):g.moveTo(px,py);});g.stroke();}
+  for(const s of (o.dots||[])){g.fillStyle=s.col;for(const q of s.pts){g.beginPath();g.arc(X(q[0]),Y(clamp(q[1],y0,y1)),3,0,TAU);g.fill();}}
+  for(const m of (o.marks||[])){g.fillStyle=m.col;g.strokeStyle='#fff';g.lineWidth=1;const x=X(m.x),y=Y(clamp(m.y,y0,y1));g.beginPath();g.moveTo(x,y-6);g.lineTo(x+6,y);g.lineTo(x,y+6);g.lineTo(x-6,y);g.closePath();g.fill();g.stroke();}
+}
+const P0=101325;
+
+/* ============================ TAB 1 : excess pressure ============================ */
+const E={type:'bubble',R:20,T:25,anim:false,ph:0,t:0};
+const nS=()=>E.type==='bubble'?2:1;
+const dPe=()=>nS()*2*E.T/E.R;            // Pa  (T in mN/m, R in mm)
+function uiPress(){
+  panel.innerHTML=`
+  <h2>Excess pressure: drop &amp; soap bubble</h2>
+  <p class="sm">A curved liquid surface behaves like a stretched skin, so the pressure on its concave (inner) side must exceed the pressure outside. Cut the sphere in half and balance the forces on one half.</p>
+  ${sel('e_type','Object',{drop:'Liquid drop (1 surface)',bubble:'Soap bubble (2 surfaces)',air:'Air bubble inside a liquid (1 surface)'},E.type)}
+  ${sel('e_pre','Surface tension preset',{water:'Water – 72.8 mN/m',soap:'Soap solution – 25 mN/m',mercury:'Mercury – 485 mN/m',ethanol:'Ethanol – 22.3 mN/m',custom:'Custom (use slider)'},'soap')}
+  ${sl('e_T','Surface tension T',5,500,0.5,E.T)}
+  ${sl('e_R','Radius R',1,50,0.5,E.R)}
+  ${chk('e_an','Animate: inflate / deflate',E.anim)}
+  <div class="card" id="ro1"></div>
+  <div class="card"><h3>ΔP versus 1/R</h3><canvas id="plot"></canvas>
+   <p class="sm">Both lines pass through the origin: the smaller the radius, the larger the pressure excess. A soap bubble (two surfaces) needs twice the excess pressure of a drop of the same size.</p></div>
+  <div class="card"><h3>Derivation (half-sphere)</h3>
+   <div class="f">Pressure force: ΔP · πR²<br>Tension force: n · T · 2πR<br>⇒ ΔP = 2nT / (2·R/2) … = 2T/R (n=1), 4T/R (n=2)</div>
+   <p class="sm">Energy check: raising the radius by dR does work ΔP·4πR²dR, which must equal T·dA with dA = n·8πR dR. Same result.</p></div>`;
+  bindSel('e_type',v=>{E.type=v;roE();});
+  bindSel('e_pre',v=>{const m={water:72.8,soap:25,mercury:485,ethanol:22.3};if(m[v]){E.T=m[v];G('e_T').value=E.T;G('e_T_v').textContent=E.T.toFixed(1)+' mN/m';}roE();});
+  bindSl('e_T',v=>{E.T=v;G('e_pre').value='custom';roE();},v=>v.toFixed(1)+' mN/m');
+  bindSl('e_R',v=>{E.R=v;E.anim=false;G('e_an').checked=false;roE();},v=>v.toFixed(1)+' mm');
+  bindChk('e_an',v=>{E.anim=v;});
+  roE();
+}
+function roE(){
+  const e=G('ro1');if(!e)return;
+  const dp=dPe(),n=nS(),R=E.R,dR=R*1e-4;
+  const A=r=>n*4*Math.PI*r*r,V=r=>4/3*Math.PI*r*r*r;
+  const dpE=E.T*(A(R+dR)-A(R))/(V(R+dR)-V(R));
+  const nm={drop:'Liquid drop',bubble:'Soap bubble',air:'Air bubble in liquid'}[E.type];
+  e.innerHTML=`<h3>${nm}: R = ${R.toFixed(1)} mm, T = ${E.T.toFixed(1)} mN/m</h3>
+   <table><tr><td>ΔP = ${n===2?'4T/R':'2T/R'}</td><td><b style="color:#4cc2ff">${dp.toFixed(3)} Pa</b></td></tr>
+   <tr><td>Inside pressure (P₀ = 101 325 Pa)</td><td>${(P0+dp).toFixed(2)} Pa</td></tr>
+   <tr><td>Energy method  T·dA/dV</td><td>${dpE.toFixed(3)} Pa</td></tr>
+   <tr><td>Pressure force ΔP·πR²</td><td>${(dp*Math.PI*R*R*1e-6*1e3).toFixed(3)} mN</td></tr>
+   <tr><td>Tension force ${n}·T·2πR</td><td>${(n*E.T*2*Math.PI*R*1e-3).toFixed(3)} mN</td></tr></table>
+   <p class="sm" style="margin-bottom:0">Same R and T: drop ${(2*E.T/R).toFixed(2)} Pa · soap bubble ${(4*E.T/R).toFixed(2)} Pa · air bubble in liquid ${(2*E.T/R).toFixed(2)} Pa.</p>`;
+  const s=k=>{const pts=[];for(let i=0;i<=20;i++){const x=1.0*i/20;pts.push([x,k*E.T*x]);}return pts;};
+  drawChart('plot',{xmax:1,ymax:Math.max(4*E.T*1.02,5),xl:'1 / R  (mm⁻¹)',yl:'ΔP (Pa)',
+    series:[{col:'#4cc2ff',pts:s(2)},{col:'#ffb454',pts:s(4)}],
+    marks:[{x:1/R,y:dp,col:E.type==='bubble'?'#ffb454':'#4cc2ff'}]});
+}
+function update1(dt){
+  if(!E.anim)return;
+  E.ph+=dt*0.7;E.R=26+22*Math.sin(E.ph);
+  const s=G('e_R');if(s){s.value=E.R;G('e_R_v').textContent=E.R.toFixed(1)+' mm';}
+  E.t+=dt;if(E.t>0.06){E.t=0;roE();}
+}
+function build1(t){
+  TT=t;
+  const Rv=5+0.12*E.R,dp=dPe(),lenP=2+5*Math.min(1,Math.log10(1+dp)/Math.log10(1+1500)),n=nS();
+  const c0=[0,0,0],hp=Math.PI/2;
+  // ghost of the removed half
+  for(let m=0;m<8;m++){const ph=TAU*m/8;let prev=null;for(let i=0;i<=12;i++){const ps=hp*i/12,p=[Rv*Math.cos(ps),Rv*Math.sin(ps)*Math.cos(ph),Rv*Math.sin(ps)*Math.sin(ph)];if(prev)seg(prev,p,'rgba(200,220,255,.28)',1,0,[3,3]);prev=p;}}
+  if(E.type==='air'){
+    const h=Rv*1.8,cs=[-1,1];
+    for(const a of cs)for(const b of cs){seg([-h,a*h,b*h],[h,a*h,b*h],'rgba(90,150,235,.45)',1.2);seg([a*h,-h,b*h],[a*h,h,b*h],'rgba(90,150,235,.45)',1.2);seg([a*h,b*h,-h],[a*h,b*h,h],'rgba(90,150,235,.45)',1.2);}
+    text([h*.8,h,h],'LIQUID',null,{size:11,col:'#6fa8f0',bg:false});
+  }
+  if(E.type==='drop')band(c0,Rv,hp,Math.PI,1,(nn,p)=>shade([90,165,240],nn,.55,50),12,36);
+  else if(E.type==='bubble'){
+    band(c0,Rv,hp,Math.PI,1,(nn,p)=>filmFill(nn,p,.10,1),14,40);
+    band(c0,Rv-0.5,hp,Math.PI,1,(nn,p)=>filmFill(nn,p,.08,.8),14,40);
+    discYZ(0,Rv-0.5,Rv,40,'rgba(255,170,230,.85)');
+  }else band(c0,Rv,hp,Math.PI,1,(nn,p)=>shade([205,222,245],nn,.30,80),12,36);
+  discYZ(0,0,Rv-(E.type==='bubble'?.5:0),36,E.type==='drop'?'rgba(120,185,255,.42)':E.type==='bubble'?'rgba(235,240,255,.10)':'rgba(235,242,255,.16)');
+  ringYZ(0,Rv,48,'rgba(255,255,255,.8)',1.4,-1);
+  // pressure arrows (on the cut face, pushing the half to the left)
+  const pr_=[[0,0]];for(let i=0;i<6;i++){const a=TAU*i/6;pr_.push([.45*Rv*Math.cos(a),.45*Rv*Math.sin(a)]);}
+  for(let i=0;i<12;i++){const a=TAU*(i+.5)/12;pr_.push([.8*Rv*Math.cos(a),.8*Rv*Math.sin(a)]);}
+  for(const q of pr_)arrow([0,q[0],q[1]],[-lenP,q[0],q[1]],'#5ac8ff',2.2,-15);
+  // tension arrows on the rim, pulling to the right
+  const lenT=lenP*(n===2?0.62:1);
+  for(let i=0;i<12;i++){const a=TAU*i/12;
+    arrow([0,Rv*Math.cos(a),Rv*Math.sin(a)],[lenT,Rv*Math.cos(a),Rv*Math.sin(a)],'#ffb454',2.6,-16);
+    if(n===2)arrow([0,(Rv-.5)*Math.cos(a),(Rv-.5)*Math.sin(a)],[lenT,(Rv-.5)*Math.cos(a),(Rv-.5)*Math.sin(a)],'#ff8a6a',2.2,-16);}
+  text([-lenP-.5,0,0],'ΔP·πR²',null,{col:'#5ac8ff',bold:true,size:12,align:'right'});
+  text([lenT+.5,Rv*.5,0],n===2?'2 × T·2πR':'T·2πR',null,{col:'#ffb454',bold:true,size:12,align:'left'});
+  text([-Rv*.5,Rv+1.4,0],`ΔP = ${dp.toFixed(2)} Pa`,null,{col:'#fff',bold:true,size:14});
+  text([-Rv*.5,-Rv-1.4,0],E.type==='bubble'?'inside > outside, two surfaces':E.type==='drop'?'inside > outside, one surface':'gas inside > liquid outside',null,{col:'#aab6cc',size:11});
+}
+
+/* ============================ TAB 2 : two bubbles on a tube ============================ */
+const B2={Ra:12,Rb:24,T:25,open:false,Va:0,Vb:0,done:false,speed:1,tt:0};
+const RT=4,L2=20,KQ=400,VH=2/3*Math.PI*RT*RT*RT;
+function capH(R){return RT*RT/(R+Math.sqrt(Math.max(0,R*R-RT*RT)));}
+function capV(R){const h=capH(R);return Math.PI*h*h*(3*R-h)/3;}
+function Vsph(R){return 4/3*Math.PI*R*R*R-capV(R);}
+function V2R(V){
+  if(V>=VH){let lo=RT,hi=600;for(let i=0;i<70;i++){const m=(lo+hi)/2;if(Vsph(m)<V)lo=m;else hi=m;}return{R:(lo+hi)/2,cap:false};}
+  let lo=RT,hi=1e7;for(let i=0;i<90;i++){const m=(lo+hi)/2;if(capV(m)>V)lo=m;else hi=m;}return{R:(lo+hi)/2,cap:true};
+}
+function reset2(){B2.Va=Vsph(B2.Ra);B2.Vb=Vsph(B2.Rb);B2.open=false;B2.done=false;const b=G('b_open');if(b)b.textContent='Open valve';}
+function uiTwo(){
+  panel.innerHTML=`
+  <h2>Two soap bubbles on a tube</h2>
+  <p class="sm">Two bubbles blown on the ends of one tube, separated by a valve. Pressure inside a bubble is P₀ + 4T/R, so the <b>smaller</b> bubble has the <b>higher</b> pressure. Open the valve and air flows from small to large — the small bubble shrinks and the big one grows.</p>
+  ${sl('b_a','Bubble A radius (left)',6,40,0.5,B2.Ra)}
+  ${sl('b_b','Bubble B radius (right)',6,40,0.5,B2.Rb)}
+  ${sl('b_T','Surface tension T',10,100,1,B2.T)}
+  ${sl('b_s','Simulation speed',0.2,3,0.1,B2.speed)}
+  <div class="btnrow"><button id="b_open" class="btn">Open valve</button><button id="b_reset" class="btn">Reset</button></div>
+  <div class="card" id="ro2"></div>
+  <div class="card"><h3>What happens</h3><p class="sm" style="margin:0">Air moves until the pressures are equal. The smaller bubble shrinks until it is a hemisphere on the tube mouth (its smallest possible radius is the tube radius, 4 mm). After that it becomes a <i>flatter cap</i>, so its pressure falls again, and it settles as a cap whose radius equals the large bubble's radius. Two bubbles of exactly equal size sit in <i>unstable</i> equilibrium: any small difference grows.</p></div>`;
+  bindSl('b_a',v=>{B2.Ra=v;reset2();},v=>v.toFixed(1)+' mm');
+  bindSl('b_b',v=>{B2.Rb=v;reset2();},v=>v.toFixed(1)+' mm');
+  bindSl('b_T',v=>{B2.T=v;},v=>v+' mN/m');
+  bindSl('b_s',v=>{B2.speed=v;},v=>v.toFixed(1)+'×');
+  G('b_open').addEventListener('click',()=>{B2.open=!B2.open;if(B2.open)B2.done=false;G('b_open').textContent=B2.open?'Close valve':'Open valve';});
+  G('b_reset').addEventListener('click',reset2);
+  reset2();
+}
+function update2(dt){
+  if(B2.open&&!B2.done){
+    const n=10,ds=dt*B2.speed/n;
+    for(let i=0;i<n;i++){
+      const sa=V2R(B2.Va),sb=V2R(B2.Vb),dp=4*B2.T/sa.R-4*B2.T/sb.R;
+      if(Math.abs(dp)<2e-3){B2.done=true;break;}
+      const Q=KQ*dp*ds;B2.Va=Math.max(1e-3,B2.Va-Q);B2.Vb=Math.max(1e-3,B2.Vb+Q);
+    }
+  }
+  B2.tt+=dt;if(B2.tt>0.1){B2.tt=0;ro2();}
+}
+function ro2(){
+  const e=G('ro2');if(!e)return;
+  const sa=V2R(B2.Va),sb=V2R(B2.Vb),pa=4*B2.T/sa.R,pb=4*B2.T/sb.R;
+  const st=B2.done?'<span class="ok">equilibrium reached</span>':B2.open?(Math.abs(pa-pb)<2e-3?'equal':'air flows '+(pa>pb?'A → B':'B → A')):'valve closed';
+  e.innerHTML=`<h3>${st}</h3><table><tr><th></th><th>A (left)</th><th>B (right)</th></tr>
+   <tr><td>shape</td><td>${sa.cap?'cap':'sphere'}</td><td>${sb.cap?'cap':'sphere'}</td></tr>
+   <tr><td>radius R</td><td>${sa.R.toFixed(1)} mm</td><td>${sb.R.toFixed(1)} mm</td></tr>
+   <tr><td>excess P = 4T/R</td><td>${pa.toFixed(2)} Pa</td><td>${pb.toFixed(2)} Pa</td></tr>
+   <tr><td>volume</td><td>${(B2.Va/1000).toFixed(2)} cm³</td><td>${(B2.Vb/1000).toFixed(2)} cm³</td></tr></table>
+   <p class="sm" style="margin-bottom:0">ΔP = ${Math.abs(pa-pb).toFixed(3)} Pa · total air volume ${((B2.Va+B2.Vb)/1000).toFixed(2)} cm³ (conserved)</p>`;
+}
+function build2(t){
+  TT=t;
+  const sa=V2R(B2.Va),sb=V2R(B2.Vb),pa=4*B2.T/sa.R,pb=4*B2.T/sb.R;
+  cylX(-L2-3,L2+3,0,0,RT,24,[210,230,255],.20,50);
+  ringYZ(-L2-3,RT,24,'rgba(235,245,255,.7)',1.1);ringYZ(L2+3,RT,24,'rgba(235,245,255,.7)',1.1);
+  cylX(-1.6,1.6,0,0,RT+1.8,24,B2.open?[90,220,140]:[235,100,100],.95,40);
+  text([0,RT+5,0],B2.open?'valve OPEN':'valve CLOSED',null,{size:11,bold:true,col:B2.open?'#5be3a1':'#ff7a7a'});
+  const drawB=(side,s,label,p)=>{
+    const R=s.R,fill=(n,q)=>filmFill(n,q,.10,1);
+    let cx;
+    if(!s.cap){cx=side*(L2+3-3+Math.sqrt(Math.max(0,R*R-RT*RT)));band([cx,0,0],R,0,Math.PI-Math.asin(Math.min(1,RT/R)),side,fill,18,44);}
+    else{cx=side*(L2-Math.sqrt(Math.max(0,R*R-RT*RT)));band([cx,0,0],R,0,Math.asin(Math.min(1,RT/R)),side,fill,10,36);}
+    const top=s.cap?RT:R;
+    text([s.cap?side*(L2+capH(R)*.5):cx,top+4.5,0],`${label}: R=${R.toFixed(1)} mm · ΔP=${p.toFixed(2)} Pa`,null,{size:11.5,bold:true,col:'#e6ecf7'});
+  };
+  drawB(-1,sa,'A',pa);drawB(1,sb,'B',pb);
+  if(B2.open&&!B2.done&&Math.abs(pa-pb)>2e-3){
+    const dir=pa>pb?1:-1;
+    arrow([-dir*9,-RT-5.5,0],[dir*9,-RT-5.5,0],'#5ac8ff',3,-20);
+    text([0,-RT-9.5,0],'air flow',null,{size:11,col:'#5ac8ff'});
+  }
+}
+
+function view2(){
+  const ext=v=>{const s=V2R(v);return s.cap?L2+capH(s.R):L2+Math.sqrt(Math.max(0,s.R*s.R-RT*RT))+s.R;};
+  const e=Math.max(ext(B2.Va),ext(B2.Vb),L2+8),r=Math.max(V2R(B2.Va).cap?RT:V2R(B2.Va).R,V2R(B2.Vb).cap?RT:V2R(B2.Vb).R,RT+6);
+  return{t:[0,0,0],sw:e*2*1.12+8,sh:(r+12)*2*1.15};
+}
+/* ============================ TAB 3 : double bubble ============================ */
+const D3={R1:20,R2:30,T:25,cut:false};
+function geo3(){
+  const Rb=Math.max(D3.R1,D3.R2),Rs=Math.min(D3.R1,D3.R2);
+  const d=Math.sqrt(Rb*Rb+Rs*Rs-Rb*Rs),x0=(d*d+Rb*Rb-Rs*Rs)/(2*d),a=Math.sqrt(Math.max(0,Rb*Rb-x0*x0));
+  const flat=(Rb-Rs)<1e-3*Rb,r=flat?Infinity:Rb*Rs/(Rb-Rs),xc=flat?null:x0+Math.sqrt(Math.max(0,r*r-a*a));
+  return{Rb,Rs,d,x0,a,flat,r,xc,psi1:Math.acos(clamp(x0/Rb,-1,1)),psi2:Math.acos(clamp((x0-d)/Rs,-1,1)),psi3:flat?0:Math.asin(clamp(a/r,-1,1))};
+}
+function angles3(g){
+  const t1=[-g.a/g.Rb,g.x0/g.Rb],t2=[g.a/g.Rs,-(g.x0-g.d)/g.Rs];
+  const t3=g.flat?[0,-1]:[-g.a/g.r,-Math.sqrt(Math.max(0,g.r*g.r-g.a*g.a))/g.r];
+  const ang=(u,v)=>Math.acos(clamp(u[0]*v[0]+u[1]*v[1],-1,1))/DEG;
+  return{ang:[ang(t1,t2),ang(t2,t3),ang(t3,t1)],t1,t2,t3};
+}
+function uiDouble(){
+  panel.innerHTML=`
+  <h2>Two bubbles joined: common interface</h2>
+  <p class="sm">When two soap bubbles touch they share a thin film. The smaller bubble has the higher pressure, so the shared film <b>bulges into the larger bubble</b>. Its radius of curvature is r = R₁R₂ / (R₁ − R₂). If the bubbles are equal, the film is flat.</p>
+  ${sl('d_1','Bubble 1 radius R₁',8,40,0.5,D3.R1)}
+  ${sl('d_2','Bubble 2 radius R₂',8,40,0.5,D3.R2)}
+  ${sl('d_T','Surface tension T',10,100,1,D3.T)}
+  ${chk('d_c','Cut-away (show cross-section)',D3.cut)}
+  <div class="btnrow"><button data-p="20,30">R₁=20, R₂=30</button><button data-p="25,25">Equal bubbles</button><button data-p="10,40">Very different</button></div>
+  <div class="card" id="ro3"></div>
+  <div class="card"><h3>Why r = R₁R₂/(R₁−R₂)</h3>
+   <div class="f">P₁ − P₀ = 4T/R₁ &nbsp; (large bubble)<br>P₂ − P₀ = 4T/R₂ &nbsp; (small bubble)<br>P₂ − P₁ = 4T/r<br>⇒ 1/r = 1/R₂ − 1/R₁</div>
+   <p class="sm">Plateau's rule: three films meet along a line at exactly 120° (equal tensions balance). The angles shown above are measured from the drawn geometry, not assumed.</p></div>`;
+  bindSl('d_1',v=>{D3.R1=v;ro3();},v=>v.toFixed(1)+' mm');
+  bindSl('d_2',v=>{D3.R2=v;ro3();},v=>v.toFixed(1)+' mm');
+  bindSl('d_T',v=>{D3.T=v;ro3();},v=>v+' mN/m');
+  bindChk('d_c',v=>{D3.cut=v;});
+  panel.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{const [a,c]=b.dataset.p.split(',').map(Number);D3.R1=a;D3.R2=c;
+    G('d_1').value=a;G('d_2').value=c;G('d_1_v').textContent=a.toFixed(1)+' mm';G('d_2_v').textContent=c.toFixed(1)+' mm';ro3();}));
+  ro3();
+}
+function ro3(){
+  const e=G('ro3');if(!e)return;
+  const g=geo3(),an=angles3(g),pb=4*D3.T/g.Rb,ps=4*D3.T/g.Rs;
+  const rg=g.flat?'∞ (flat)':g.r.toFixed(1)+' mm';
+  e.innerHTML=`<h3>Larger R = ${g.Rb.toFixed(1)} mm · smaller R = ${g.Rs.toFixed(1)} mm</h3>
+   <table><tr><td>P in larger bubble − P₀ = 4T/R</td><td>${pb.toFixed(2)} Pa</td></tr>
+   <tr><td>P in smaller bubble − P₀</td><td>${ps.toFixed(2)} Pa</td></tr>
+   <tr><td>Difference = 4T/r</td><td><b style="color:#ffd65a">${(ps-pb).toFixed(2)} Pa</b></td></tr>
+   <tr><td>Interface radius r</td><td><b style="color:#ffd65a">${rg}</b></td></tr>
+   <tr><td>1/r check: 1/R₂ − 1/R₁</td><td>${(1/g.Rs-1/g.Rb).toFixed(5)} mm⁻¹</td></tr>
+   <tr><td>Junction angles (measured)</td><td>${an.ang.map(x=>x.toFixed(1)+'°').join(' · ')}</td></tr>
+   <tr><td>Distance between centres</td><td>${g.d.toFixed(1)} mm</td></tr></table>`;
+}
+function view3(){const g=geo3(),xmin=-g.Rb,xmax=g.d+g.Rs;return{t:[(xmin+xmax)/2,0,0],sw:(xmax-xmin)*1.2+10,sh:g.Rb*2*1.4+8};}
+function build3(t){
+  TT=t;const g=geo3(),ph=D3.cut?[Math.PI,TAU]:[0,TAU];
+  const fa=(n,p)=>filmFill(n,p,.10,1),fi=(n,p)=>shade([255,205,90],n,.42,50);
+  band([0,0,0],g.Rb,g.psi1,Math.PI,1,fa,18,48,ph[0],ph[1]);
+  band([g.d,0,0],g.Rs,0,g.psi2,1,fa,18,48,ph[0],ph[1]);
+  if(g.flat){for(let j=0;j<24;j++){const a0=ph[0]+(ph[1]-ph[0])*j/24,a1=ph[0]+(ph[1]-ph[0])*(j+1)/24;poly([[g.x0,0,0],[g.x0,g.a*Math.cos(a0),g.a*Math.sin(a0)],[g.x0,g.a*Math.cos(a1),g.a*Math.sin(a1)]],'rgba(255,205,90,.42)',null,0);}}
+  else band([g.xc,0,0],g.r,0,g.psi3,-1,fi,10,36,ph[0],ph[1]);
+  // profile in the plane z=0
+  const arc=(f,s0,s1,n,col,lw)=>{let prev=null;for(let i=0;i<=n;i++){const q=f(s0+(s1-s0)*i/n);if(prev)seg(prev,q,col,lw,-14);prev=q;}};
+  const bigA=s=>[g.Rb*Math.cos(s),g.Rb*Math.sin(s),0],smA=s=>[g.d+g.Rs*Math.cos(s),g.Rs*Math.sin(s),0];
+  arc(bigA,g.psi1,TAU-g.psi1,60,'rgba(240,248,255,.9)',1.8);
+  arc(smA,-g.psi2,g.psi2,60,'rgba(240,248,255,.9)',1.8);
+  if(g.flat)seg([g.x0,-g.a,0],[g.x0,g.a,0],'#ffd65a',3,-16);
+  else arc(s=>[g.xc-g.r*Math.cos(s),g.r*Math.sin(s),0],-g.psi3,g.psi3,40,'#ffd65a',3);
+  if(D3.cut){ // faint coloured section areas
+    const A=[],B=[];
+    for(let i=0;i<=40;i++){A.push(bigA(g.psi1+(TAU-2*g.psi1)*i/40));}
+    for(let i=0;i<=24;i++){const s=-g.psi3+2*g.psi3*i/24;A.push(g.flat?[g.x0,-g.a+2*g.a*i/24,0]:[g.xc-g.r*Math.cos(s),g.r*Math.sin(s),0]);}
+    poly(A,'rgba(90,170,255,.16)',null,0);
+    for(let i=0;i<=40;i++){B.push(smA(-g.psi2+2*g.psi2*i/40));}
+    for(let i=0;i<=24;i++){const s=g.psi3-2*g.psi3*i/24;B.push(g.flat?[g.x0,g.a-2*g.a*i/24,0]:[g.xc-g.r*Math.cos(s),g.r*Math.sin(s),0]);}
+    poly(B,'rgba(255,140,200,.20)',null,0);
+  }
+  // junction tangents
+  const an=angles3(g),J=[g.x0,g.a,0],L=g.Rs*0.45;
+  const add=(v)=>[J[0]+v[0]*L,J[1]+v[1]*L,0];
+  arrow(J,add(an.t1),'#6eeb96',2.4,-22);arrow(J,add(an.t2),'#6eeb96',2.4,-22);arrow(J,add(an.t3),'#6eeb96',2.4,-22);
+  text([g.x0,g.a+g.Rs*0.28,0],`120°  (${an.ang.map(x=>x.toFixed(0)).join('/')})`,null,{size:11,bold:true,col:'#6eeb96'});
+  // labels
+  const pb=4*D3.T/g.Rb,ps=4*D3.T/g.Rs;
+  text([(-g.Rb+g.x0)/2,0,0],`P₀ + ${pb.toFixed(2)} Pa`,null,{size:11.5,bold:true,col:'#bfe0ff'});
+  text([(g.x0+g.d+g.Rs)/2+ (g.flat?0:1),0,0],`P₀ + ${ps.toFixed(2)} Pa`,null,{size:11.5,bold:true,col:'#ffc4e6'});
+  text([g.x0,-g.Rb-3,0],g.flat?'equal bubbles → flat film':`common interface: r = ${g.r.toFixed(1)} mm, bulging into the larger bubble`,null,{size:11.5,bold:true,col:'#ffd65a'});
+}
+
+/* ============================ TAB 4 : parallel plates ============================ */
+const LEVEL=36,TB0=6,BH=50,BR4=48,H0=1e-3,PH=120,PW=60;
+const PL={liq:'water',sol:'glass',over:false,thOver:30,cT:100,cRho:1000,d:0.5,vis:5,mode:'par',alpha:0.6,speed:0.5,lift:45,dipping:false,dipDelay:.3,h:0,v:0,wp:0,plot:[],eq:[],tblT:0};
+const G0=0.15;
+function pprops(){
+  const L=LIQ[PL.liq];let T=L.T,rho=L.rho;if(PL.liq==='custom'){T=PL.cT;rho=PL.cRho;}
+  const th=(PL.over||PL.liq==='custom')?PL.thOver:THETA[PL.liq][PL.sol];
+  return{name:L.n,col:L.col,metal:L.metal,T:T/1000,Tm:T,rho,mu:L.mu,th,cos:Math.cos(th*DEG)};
+}
+const hPl=(p,dmm)=>2*p.T*p.cos/(p.rho*GR*dmm*1e-3)*1000;
+function stepPl(s,p,dmm,dt,lim){
+  const d=dmm*1e-3,c=12*(p.mu/p.rho)/(d*d),L=Math.abs(s.h)+H0;
+  const a=2*p.T*p.cos/(p.rho*d*L)-GR*s.h/L;
+  s.v=(s.v+a*dt)/(1+c*dt);s.h+=s.v*dt;
+  if(lim){if(s.h>0.085){s.h=0.085;s.v=Math.min(0,s.v);}if(s.h<-0.026){s.h=-0.026;s.v=Math.max(0,s.v);}}
+}
+function eqPl(p,dmm){const s={h:0,v:0};let calm=0;for(let i=0;i<120000;i++){stepPl(s,p,dmm,5e-4,false);if(Math.abs(s.v)<2e-6){if(++calm>300)break;}else calm=0;}return s.h*1000;}
+const gapAt=xm=>PL.mode==='wedge'?G0+Math.tan(PL.alpha*DEG)*xm:PL.d;
+const colH=(p,xm)=>PL.mode==='wedge'?Math.min(85,Math.max(-25.9,PL.wp*hPl(p,gapAt(xm)))):PL.h*1000;
+const PDS=[0.15,0.2,0.3,0.4,0.5,0.7,1,1.5,2,3];
+function recompute4(){const p=pprops();PL.eq=PDS.map(d=>[d,eqPl(p,d)]);PL.h=0;PL.v=0;PL.wp=0;}
+function dip4(){recompute4();PL.lift=45;PL.dipping=true;PL.dipDelay=.3;}
+function settle4(){const p=pprops();PL.lift=0;PL.dipping=false;PL.wp=1;const s={h:0,v:0};let calm=0;for(let i=0;i<120000;i++){stepPl(s,p,PL.d,5e-4,true);if(Math.abs(s.v)<2e-6){if(++calm>300)break;}else calm=0;}PL.h=s.h;PL.v=0;}
+function uiPlates(){
+  panel.innerHTML=`
+  <h2>Rise between two parallel plates</h2>
+  <p class="sm">Two glass plates a small gap <i>d</i> apart are dipped in a liquid. Along each contact line (length ℓ, one per plate) surface tension pulls up with T cos θ, so the column rises until its weight balances: <b>h = 2T cos θ / (ρ g d)</b>. Inclined plates (a wedge) lift the liquid along a hyperbola.</p>
+  ${sel('p_l','Liquid',liqOpts(true),PL.liq)}
+  ${sel('p_s','Plate material',SOL,PL.sol)}
+  ${chk('p_o','Override contact angle',PL.over)}
+  <div id="p_ow" style="display:${PL.over?'block':'none'}">${sl('p_th','Contact angle θ',0,180,1,PL.thOver)}</div>
+  <div id="p_cw" style="display:${PL.liq==='custom'?'block':'none'}">${sl('p_ct','Custom T',5,600,1,PL.cT)}${sl('p_cr','Custom density ρ',300,14000,10,PL.cRho)}<div class="sm">Custom liquid uses the contact-angle slider.</div></div>
+  ${sel('p_m','Arrangement',{par:'Parallel plates',wedge:'Inclined plates (wedge)'},PL.mode)}
+  ${sl('p_d','Plate gap d',0.1,3,0.05,PL.d)}
+  <div id="p_aw" style="display:${PL.mode==='wedge'?'block':'none'}">${sl('p_a','Wedge angle α',0.1,2,0.05,PL.alpha)}</div>
+  ${sl('p_v','Gap exaggeration (display only)',1,10,0.5,PL.vis)}
+  ${sl('p_sp','Simulation speed',0.05,1,0.01,PL.speed)}
+  <div class="btnrow"><button id="p_dip" class="btn">▼ Dip plates</button><button id="p_eq" class="btn">⏩ Jump to equilibrium</button></div>
+  <div class="card"><h3>Verification</h3><div class="f" style="margin-bottom:6px" id="p_f"></div><div id="p_tbl"></div></div>
+  <div class="card"><h3>h versus 1/d  (parallel plates)</h3><canvas id="plot"></canvas>
+   <p class="sm">Line: formula. Dots: equilibrium from the dynamic simulation for ten gaps. Diamond: current gap.</p></div>
+  <div class="card"><details><summary>Notes</summary><p class="sm">Tube of radius r: h = 2T cosθ/(ρ g r). Plates with gap d: h = 2T cosθ/(ρ g d). So a tube whose <i>radius</i> equals the gap rises equally high, while a tube whose <i>diameter</i> equals the gap rises twice as high. Wedge: gap(x) = g₀ + x tan α, so h(x)·gap(x) = constant (a hyperbola). Mercury (θ &gt; 90°) is <b>depressed</b> between the plates. Columns above the plate top are clipped.</p></details></div>`;
+  bindSel('p_l',v=>{PL.liq=v;G('p_cw').style.display=v==='custom'?'block':'none';dip4();});
+  bindSel('p_s',v=>{PL.sol=v;dip4();});
+  bindChk('p_o',v=>{PL.over=v;G('p_ow').style.display=v?'block':'none';dip4();});
+  bindSl('p_th',v=>{PL.thOver=v;dip4();},v=>v+'°');
+  bindSl('p_ct',v=>{PL.cT=v;dip4();},v=>v+' mN/m');
+  bindSl('p_cr',v=>{PL.cRho=v;dip4();},v=>v+' kg/m³');
+  bindSel('p_m',v=>{PL.mode=v;G('p_aw').style.display=v==='wedge'?'block':'none';dip4();});
+  bindSl('p_d',v=>{PL.d=v;PL.h=0;PL.v=0;PL.wp=0;},v=>v.toFixed(2)+' mm');
+  bindSl('p_a',v=>{PL.alpha=v;},v=>v.toFixed(2)+'°');
+  bindSl('p_v',v=>{PL.vis=v;},v=>'×'+v.toFixed(1));
+  bindSl('p_sp',v=>{PL.speed=v;},v=>v.toFixed(2)+'×');
+  G('p_dip').addEventListener('click',dip4);G('p_eq').addEventListener('click',settle4);
+  PL.tblT=0;
+}
+function update4(dt){
+  if(PL.dipping){if(PL.dipDelay>0)PL.dipDelay-=dt;else{PL.lift=Math.max(0,PL.lift-22*dt);if(PL.lift<=0)PL.dipping=false;}}
+  const p=pprops(),touching=TB0+PL.lift<=LEVEL;
+  if(touching){
+    if(PL.mode==='wedge')PL.wp=Math.min(1,PL.wp+dt*PL.speed*1.6);
+    else{const dts=dt*PL.speed,n=Math.max(1,Math.ceil(dts/5e-4)),dd=dts/n;for(let i=0;i<n;i++)stepPl(PL,p,PL.d,dd,true);}
+  }
+  PL.tblT+=dt;if(PL.tblT>0.2){PL.tblT=0;ro4();}
+}
+function ro4(){
+  const e=G('p_tbl');if(!e)return;const p=pprops();
+  const f=G('p_f');if(f)f.textContent=PL.mode==='wedge'?'h(x) · gap(x) = 2T cosθ / (ρ g)':'h = 2T cosθ / (ρ g d)';
+  let h=`<div style="margin:2px 0 6px;color:#4cc2ff"><b>${p.name}</b> · T=${p.Tm} mN/m · ρ=${p.rho} · θ=${p.th}°</div>`;
+  if(PL.mode==='wedge'){
+    const K=2*p.T*p.cos/(p.rho*GR)*1e6; // mm^2
+    h+=`<table><tr><th>x (mm)</th><th>gap (mm)</th><th>h (mm)</th><th>h·gap (mm²)</th></tr>`;
+    for(const xm of [5,10,20,30,45,60]){const gp=gapAt(xm),hh=PL.wp*hPl(p,gp),clip=hh>=85;h+=`<tr class="${clip?'bad':''}"><td>${xm}</td><td>${gp.toFixed(2)}</td><td>${clip?'clipped':hh.toFixed(1)}</td><td>${clip?'—':(hh*gp).toFixed(1)}</td></tr>`;}
+    h+=`</table><p class="sm">Formula constant 2T cosθ/(ρg) = ${K.toFixed(1)} mm². At full rise every row of h·gap equals it.</p>`;
+  }else{
+    const hs=PL.h*1000,hj=hPl(p,PL.d),moving=Math.abs(PL.v)>3e-4,clip=hs>=84.9||hs<=-25.9;
+    const err=Math.abs(hj)>0.05?(hs-hj)/Math.abs(hj)*100:0;
+    const Tc=Math.abs(p.cos)>0.05?PL.d*1e-3*(hs/1000)*p.rho*GR/(2*p.cos)*1000:NaN;
+    const cls=clip?'bad':moving?'mut':Math.abs(err)<1?'ok':'warn';
+    h+=`<table><tr><th>d mm</th><th>h sim</th><th>h formula</th><th>err</th><th>T calc</th></tr>
+     <tr class="${cls}"><td>${PL.d.toFixed(2)}</td><td>${hs.toFixed(1)}</td><td>${hj.toFixed(1)}</td><td>${clip?'plate limit':moving?'…':err.toFixed(1)+'%'}</td><td>${isNaN(Tc)||clip||moving?'—':Tc.toFixed(1)}</td></tr></table>
+     <p class="sm">h in mm above the outside level (negative = depression). “T calc” = d·h·ρ·g/(2cosθ).</p>`;
+    h+=`<table><tr><th>d mm</th><th>h equilibrium</th><th>h formula</th><th>err</th></tr>`;
+    for(const q of PL.eq){const hj2=hPl(p,q[0]),er=Math.abs(hj2)>0.05?(q[1]-hj2)/Math.abs(hj2)*100:0;h+=`<tr><td>${q[0]}</td><td>${q[1].toFixed(2)}</td><td>${hj2.toFixed(2)}</td><td>${er.toFixed(2)}%</td></tr>`;}
+    h+='</table>';
+  }
+  e.innerHTML=h;
+  const K1=hPl(p,1),pts=[];for(let i=0;i<=20;i++){const x=6.7*i/20;pts.push([x,K1*x]);}
+  const ys=PL.eq.map(q=>q[1]).concat([K1*6.7]),ymax=Math.min(300,Math.max(10,...ys)*1.08),ymin=Math.min(0,...ys)*1.08;
+  drawChart('plot',{xmax:6.7,ymin:ymin,ymax:ymax,xl:'1 / d  (mm⁻¹)',yl:'h (mm)',series:[{col:'#4cc2ff',pts}],dots:[{col:'#4cc2ff',pts:PL.eq.map(q=>[1/q[0],q[1]])}],
+    marks:PL.mode==='wedge'?[]:[{x:1/PL.d,y:PL.h*1000,col:'#ffb454'}]});
+}
+function view4(){return{t:[0,58,0],sw:135,sh:172};}
+function build4(t){
+  TT=t;const p=pprops(),metal=p.metal,lc=p.col,mlc=lc.map(v=>Math.min(255,v+35));
+  // beaker + liquid
+  cylSide(0,0,BR4,0,BH,40,[190,210,235],.07,30,'rgba(230,240,255,.12)');
+  ringLine(0,BH,0,BR4,48,'rgba(225,238,255,.6)',1.3);ringLine(0,0,0,BR4,48,'rgba(225,238,255,.4)',1);
+  revSurf(0,0,BR4,()=>0,2,36,[150,170,200],.16,10);
+  cylSide(0,0,BR4-.25,0,LEVEL,40,lc,metal?.9:.30,metal?60:25,null);
+  revSurf(0,0,BR4-.25,()=>LEVEL,3,40,mlc,metal?.95:.5,metal?60:40);
+  ringLine(0,LEVEL,0,BR4-.25,48,'rgba(255,255,255,.5)',1);
+  text([0,-8,0],`${p.name}   T = ${p.Tm} mN/m   ρ = ${p.rho} kg/m³   θ = ${p.th}°`,'#4cc2ff',{size:12,bold:true});
+  const rx=-BR4-5;
+  seg([rx,LEVEL-30,0],[rx,LEVEL+80,0],'rgba(230,240,255,.65)',1.4);
+  for(let q=-30;q<=80;q+=10){seg([rx,LEVEL+q,0],[rx+(q%20===0?2.8:1.6),LEVEL+q,0],'rgba(230,240,255,.75)',1);
+    if(q%20===0)text([rx-.8,LEVEL+q,0],q>0?'+'+q:''+q,'#aab6cc',{size:10,align:'right',bg:false});}
+  text([rx,LEVEL+86,0],'mm',null,{size:10,col:'#aab6cc',bg:false});
+  // plates
+  const wedge=PL.mode==='wedge',nX=wedge?36:1,yb=TB0+PL.lift,touching=yb<=LEVEL,sg=p.cos>=0?1:-1;
+  const nodes=[];
+  for(let i=0;i<=nX;i++){
+    const xm=PW*i/nX,x=-PW/2+xm,gap=gapAt(xm),gv=gap*PL.vis,hh=colH(p,xm);
+    const Rm=(gv/2)/Math.max(Math.abs(p.cos),.03),yc=Math.max(LEVEL+hh,yb+.8);
+    const dep=Rm-Math.sqrt(Math.max(0,Rm*Rm-(gv/2)*(gv/2)));
+    nodes.push({x,gv,yc,Rm,yE:Math.max(yc+sg*dep,yb+.5),hh});
+  }
+  const prof=(nd,z)=>nd.yc+sg*(nd.Rm-Math.sqrt(Math.max(0,nd.Rm*nd.Rm-z*z)));
+  const glass=(zs)=>{
+    for(let i=0;i<nX;i++){const a=nodes[i],b=nodes[i+1];
+      poly([[a.x,yb,zs*(a.gv/2+.35)],[b.x,yb,zs*(b.gv/2+.35)],[b.x,yb+PH,zs*(b.gv/2+.35)],[a.x,yb+PH,zs*(a.gv/2+.35)]],'rgba(205,228,255,.10)',null,0);}
+    const a=nodes[0],b=nodes[nX],ez=n=>zs*(n.gv/2+.35);
+    seg([a.x,yb,ez(a)],[b.x,yb,ez(b)],'rgba(235,245,255,.6)',1.2);seg([a.x,yb+PH,ez(a)],[b.x,yb+PH,ez(b)],'rgba(235,245,255,.8)',1.2);
+    seg([a.x,yb,ez(a)],[a.x,yb+PH,ez(a)],'rgba(235,245,255,.6)',1.2);seg([b.x,yb,ez(b)],[b.x,yb+PH,ez(b)],'rgba(235,245,255,.6)',1.2);
+  };
+  glass(-1);glass(1);
+  text([-PW/2,yb+PH+4,0],'plates',null,{size:11,bold:true,col:'#e6ecf7'});
+  if(touching){
+    const la=metal?.92:.55;
+    for(const zs of [-1,1]){
+      for(let i=0;i<nX;i++){const a=nodes[i],b=nodes[i+1];
+        poly([[a.x,yb,zs*a.gv/2],[b.x,yb,zs*b.gv/2],[b.x,b.yE,zs*b.gv/2],[a.x,a.yE,zs*a.gv/2]],shade(lc,[0,0,zs],la,metal?60:30),null,0);}
+    }
+    const nZ=6;
+    for(let i=0;i<nX;i++){const a=nodes[i],b=nodes[i+1];
+      for(let k=0;k<nZ;k++){
+        const fz0=-.5+k/nZ,fz1=-.5+(k+1)/nZ,pa0=fz0*a.gv,pa1=fz1*a.gv,pb0=fz0*b.gv,pb1=fz1*b.gv;
+        const zm=(fz0+fz1)/2*a.gv,slope=sg*zm/Math.sqrt(Math.max(1e-6,a.Rm*a.Rm-zm*zm));
+        poly([[a.x,prof(a,pa0),pa0],[b.x,prof(b,pb0),pb0],[b.x,prof(b,pb1),pb1],[a.x,prof(a,pa1),pa1]],shade(mlc,nrm([0,1,-slope]),metal?.98:.8,metal?70:60),null,0);}}
+    for(const nd of [nodes[0],nodes[nX]]){
+      const pts=[];for(let k=0;k<=8;k++){const z=(-.5+k/8)*nd.gv;pts.push([nd.x,prof(nd,z),z]);}
+      pts.push([nd.x,yb,nd.gv/2],[nd.x,yb,-nd.gv/2]);poly(pts,shade(lc,[1,0,0],metal?.9:.6,30),null,0);}
+    for(let i=0;i<nX;i++){seg([nodes[i].x,nodes[i].yE,nodes[i].gv/2],[nodes[i+1].x,nodes[i+1].yE,nodes[i+1].gv/2],'rgba(255,230,120,.95)',2,-12);}
+    const nd=nodes[nX];
+    text([PW/2+2,nd.yc,0],`${(nd.hh>=0?'+':'')+nd.hh.toFixed(1)} mm`,null,{size:11,align:'left',col:nd.hh>=0?'#bfe9ff':'#ffd0a0',dx:6});
+    if(wedge)text([-PW/2-2,nodes[0].yc,0],`${(nodes[0].hh>=0?'+':'')+nodes[0].hh.toFixed(1)} mm`,null,{size:11,align:'right',col:'#bfe9ff',dx:-6});
+    if(!wedge&&Math.abs(PL.h)>2e-4){
+      const E_=[PW/2,nd.yE,nd.gv/2],c=p.cos,LA=14;
+      arrow(E_,[E_[0],E_[1]+(c>=0?1:-1)*LA*Math.max(.25,Math.abs(c)),E_[2]],'#ffd65a',2.6,-20);
+      text([E_[0]+3,E_[1]+(c>=0?1:-1)*LA*.6,E_[2]],'T cosθ ×2 lines',null,{size:10.5,col:'#ffd65a',align:'left'});
+      const heq=hPl(p,PL.d),frac=clamp(Math.abs(heq)>1e-6?PL.h*1000/heq:0,0,1.3),Lw=LA*Math.abs(c)*frac,ym=LEVEL+PL.h*500;
+      if(Lw>.4){const sgn=c>=0?-1:1;arrow([PW/2,ym,0],[PW/2,ym+sgn*Lw,0],'#ff8a6a',2.6,-20);text([PW/2+3,ym+sgn*(Lw+2),0],'weight',null,{size:10.5,col:'#ff8a6a',align:'left'});}
+    }
+  }
+}
+
+/* ============================ tabs / loop ============================ */
+const TABS={
+  press:{ui:uiPress,view:()=>{const Rv=5+0.12*E.R;return{t:[0,0,0],sw:Rv*5.6,sh:Rv*3.9};},build:build1,update:update1},
+  two:{ui:uiTwo,view:view2,build:build2,update:update2},
+  dbl:{ui:uiDouble,view:view3,build:build3,update:()=>{}},
+  plates:{ui:uiPlates,view:view4,build:build4,update:update4}
+};
+let tab='press';
+function setTab(n){
+  tab=n;document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===n));
+  TABS[n].ui();
+  if(n==='plates')dip4();
+  resetView();
+}
+
+function resetView(){cam.yaw=0.55;cam.pitch=0.30;cam.zoom=1;}
+document.querySelectorAll('#nav button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
+G('rv').addEventListener('click',resetView);
+G('auto').addEventListener('change',()=>{cam.auto=G('auto').checked;});
+let swayDir=1;
+
+// interaction
+let dragging=false;const ptrs=new Map();let pinch=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture&&cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});dragging=true;if(ptrs.size===2){const a=[...ptrs.values()];pinch=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);}});
+cv.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId))return;
+  const o=ptrs.get(e.pointerId),dx=e.clientX-o.x,dy=e.clientY-o.y;o.x=e.clientX;o.y=e.clientY;
+  if(ptrs.size===1){cam.yaw+=dx*0.008;cam.pitch=clamp(cam.pitch+dy*0.006,-0.25,1.45);}
+  else if(ptrs.size===2){const a=[...ptrs.values()],d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);if(pinch>0)cam.zoom=clamp(cam.zoom*d/pinch,0.4,5);pinch=d;}
+});
+const up=e=>{ptrs.delete(e.pointerId);if(!ptrs.size)dragging=false;pinch=0;};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.zoom=clamp(cam.zoom*Math.exp(-e.deltaY*0.0012),0.4,5);},{passive:false});
+cv.addEventListener('dblclick',resetView);
+
+let last=0;
+function frame(now){
+  const dt=last?Math.min(0.05,(now-last)/1000):0.016;last=now;
+  resize();
+  if(cam.auto&&!dragging){
+    if(tab==='press')cam.yaw+=dt*0.12;
+    else{cam.yaw+=dt*0.10*swayDir;if(cam.yaw>1.0)swayDir=-1;if(cam.yaw<0.1)swayDir=1;}
+  }
+  const T=TABS[tab];
+  T.update(dt);
+  Q.length=0;TXT.length=0;
+  setCam(T.view());
+  T.build(now/1000);
+  render();
+  requestAnimationFrame(frame);
+}
+window.__lab={setTab,frame,geo3,angles3,V2R,Vsph,B2,update2,stepPl,pprops,hPl,eqPl,E,dPe,D3,PL};
+resize();
+setTab('press');
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

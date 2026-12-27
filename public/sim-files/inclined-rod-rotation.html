@@ -1,0 +1,746 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inclined Rod Rotation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+body{margin:0}
+
+/* Layout: 3D stage + live L(t) plot on the left, controls and readouts in a right column; stacks on phones. */
+:root {
+  --bg: #e9edf1;
+  --panel: #ffffff;
+  --ink: #16202b;
+  --muted: #5a6776;
+  --line: #d3dae2;
+  --stage: #f6f8fa;
+  --grid: #b4bfcb;
+  --accent: #1f6fe0;
+  --c-w: #d4570f;
+  --c-L: #1f6fe0;
+  --c-Lz: #7a46d6;
+  --c-Lh: #c42b78;
+  --c-tau: #2d8a3f;
+  --c-y: #b07f00;
+  --rodA: #2a3a4d;
+  --rodB: #8da3ba;
+  --f-display: 'Familjen Grotesk', system-ui, sans-serif;
+  --f-body: 'IBM Plex Sans', system-ui, sans-serif;
+  --f-mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0a0e13; --panel: #11171e; --ink: #e5ebf2; --muted: #8b98a7; --line: #243040;
+    --stage: #0d131a; --grid: #2a3746; --accent: #5aa2ff;
+    --c-w: #ff8a45; --c-L: #5aa2ff; --c-Lz: #ab8dff; --c-Lh: #ff6fb0; --c-tau: #5fd47a; --c-y: #f0c24a;
+    --rodA: #e1e9f3; --rodB: #587089;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0a0e13; --panel: #11171e; --ink: #e5ebf2; --muted: #8b98a7; --line: #243040;
+  --stage: #0d131a; --grid: #2a3746; --accent: #5aa2ff;
+  --c-w: #ff8a45; --c-L: #5aa2ff; --c-Lz: #ab8dff; --c-Lh: #ff6fb0; --c-tau: #5fd47a; --c-y: #f0c24a;
+  --rodA: #e1e9f3; --rodB: #587089;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.5 var(--f-body);
+  padding-block: 20px 36px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.app {
+  max-width: 1240px; margin: 0 auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) 372px; gap: 16px; align-items: start;
+}
+.col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 20px; }
+h1 { font: 600 26px/1.15 var(--f-display); margin: 0; letter-spacing: -0.01em; text-wrap: balance; }
+.sub { margin: 0; color: var(--muted); max-width: 70ch; }
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.card h2 {
+  font: 500 11px/1 var(--f-body); text-transform: uppercase; letter-spacing: 0.1em;
+  color: var(--muted); margin: 0; padding: 14px 16px 0;
+}
+
+/* stage */
+.stage-card { overflow: hidden; }
+#stage { position: relative; height: clamp(380px, 62vh, 620px); background: var(--stage); }
+#stage canvas { display: block; touch-action: none; cursor: grab; outline: none; }
+#stage canvas:active { cursor: grabbing; }
+#labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.lbl {
+  position: absolute; left: 0; top: 0; font: 500 14px/1 var(--f-mono); white-space: nowrap;
+  text-shadow: 0 0 5px var(--stage), 0 0 5px var(--stage), 0 0 2px var(--stage);
+  will-change: transform;
+}
+.lbl sub { font-size: 10px; line-height: 0; }
+.hint {
+  position: absolute; left: 12px; bottom: 10px; font-size: 12px; color: var(--muted);
+  pointer-events: none; text-shadow: 0 0 4px var(--stage);
+}
+.stage-fail { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); }
+.bar-row {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px;
+  border-top: 1px solid var(--line);
+}
+.bar-row .spacer { flex: 1 1 0; }
+.chip {
+  font: 500 13px/1 var(--f-body); color: var(--ink); background: transparent;
+  border: 1px solid var(--line); border-radius: 999px; padding: 7px 12px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 7px; min-height: 32px;
+}
+.chip:hover { border-color: var(--muted); }
+.chip:focus-visible, .btn:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip i { width: 9px; height: 9px; border-radius: 50%; background: var(--sw, var(--muted)); display: inline-block; opacity: 0.35; }
+.chip[aria-pressed="true"] { border-color: var(--sw, var(--accent)); background: color-mix(in srgb, var(--sw, var(--accent)) 12%, transparent); }
+.chip[aria-pressed="true"] i { opacity: 1; }
+.btn {
+  font: 500 13px/1 var(--f-body); color: var(--panel); background: var(--ink); border: 1px solid var(--ink);
+  border-radius: 6px; padding: 8px 14px; cursor: pointer; min-height: 32px;
+}
+.btn.ghost { background: transparent; color: var(--ink); border-color: var(--line); }
+.btn.ghost:hover { border-color: var(--muted); }
+
+/* plot */
+.plot-card canvas { display: block; width: 100%; height: 170px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 0 16px 14px; font: 12px/1 var(--f-mono); color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend b { width: 14px; height: 0; border-top: 2px solid var(--sw); display: inline-block; }
+.legend b.dash { border-top-style: dashed; }
+
+/* controls */
+.group { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field .row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.field label { font-weight: 500; }
+.field .val { font: 500 13px/1 var(--f-mono); font-variant-numeric: tabular-nums; color: var(--ink); }
+.field .unit { color: var(--muted); font-weight: 400; }
+input[type="range"] { width: 100%; margin: 0; accent-color: var(--accent); height: 22px; }
+select {
+  font: 14px var(--f-body); color: var(--ink); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 6px; padding: 8px 10px; width: 100%;
+}
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.presets .chip { padding: 6px 10px; font-family: var(--f-mono); font-size: 12px; }
+
+/* readouts */
+table.ro { width: 100%; border-collapse: collapse; margin: 6px 0 0; }
+.ro th { text-align: left; font-weight: 400; padding: 5px 16px; color: var(--ink); }
+.ro td { text-align: right; padding: 5px 16px; font: 500 13px/1.2 var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ro td.u { text-align: left; color: var(--muted); font-weight: 400; padding-left: 0; width: 64px; }
+.ro tr.sec th {
+  font: 500 11px/1 var(--f-body); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted);
+  padding-top: 14px; border-top: 1px solid var(--line);
+}
+.ro tr.first th { border-top: 0; padding-top: 6px; }
+.ro .sw { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; background: var(--sw); vertical-align: 0; }
+.mini { position: relative; height: 5px; background: color-mix(in srgb, var(--muted) 18%, transparent); border-radius: 3px; width: 100%; min-width: 70px; }
+.mini::after { content: ""; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: var(--muted); opacity: 0.6; }
+.mini i { position: absolute; top: 0; bottom: 0; background: var(--sw); border-radius: 3px; }
+.ro td.barcell { width: 26%; padding-right: 4px; }
+
+.note { padding: 0 16px 16px; color: var(--muted); font-size: 13px; }
+.note code, .eq { font-family: var(--f-mono); font-size: 12.5px; color: var(--ink); }
+.eq { display: block; padding: 10px 12px; margin: 8px 0; background: color-mix(in srgb, var(--muted) 10%, transparent); border-radius: 6px; line-height: 1.7; }
+
+@media (max-width: 920px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  #stage { height: clamp(340px, 56vh, 520px); }
+}
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>Inclined Rod Rotation</h1>
+    <p class="sub">A uniform thin rod spins about the vertical z axis while held at a fixed angle α to it. Change the angle, spin rate, mass, length and pivot to see how ω and the angular momentum L move apart.</p>
+  </header>
+
+  <div class="col">
+    <section class="card stage-card" aria-label="3D view of the rotating rod">
+      <div id="stage">
+        <div id="labels"></div>
+        <div class="hint">Drag to orbit · scroll or pinch to zoom · grid squares are 1 m</div>
+      </div>
+      <div class="bar-row" role="group" aria-label="Show or hide vectors">
+        <button class="chip" data-key="omega" aria-pressed="true" style="--sw:var(--c-w)"><i></i>ω</button>
+        <button class="chip" data-key="L" aria-pressed="true" style="--sw:var(--c-L)"><i></i>L</button>
+        <button class="chip" data-key="comp" aria-pressed="true" style="--sw:var(--c-Lz)"><i></i>L components</button>
+        <button class="chip" data-key="tau" aria-pressed="false" style="--sw:var(--c-tau)"><i></i>Torque τ</button>
+        <button class="chip" data-key="rings" aria-pressed="true" style="--sw:var(--accent)"><i></i>Paths</button>
+        <span class="spacer"></span>
+        <button class="btn" id="playBtn" type="button">Pause</button>
+        <button class="btn ghost" id="restartBtn" type="button">Restart</button>
+        <button class="btn ghost" id="viewBtn" type="button">Reset view</button>
+      </div>
+    </section>
+
+    <section class="card plot-card" aria-label="Angular momentum components over time">
+      <h2>Angular momentum components vs time</h2>
+      <canvas id="plot"></canvas>
+      <div class="legend">
+        <span style="--sw:var(--c-Lh)"><b></b>L<sub>x</sub></span>
+        <span style="--sw:var(--c-y)"><b></b>L<sub>y</sub></span>
+        <span style="--sw:var(--c-Lz)"><b></b>L<sub>z</sub></span>
+        <span style="--sw:var(--c-L)"><b class="dash"></b>|L|</span>
+      </div>
+    </section>
+
+    <section class="card" aria-label="Physics notes">
+      <h2>How it works</h2>
+      <div class="note">
+        <span class="eq">L = I⊥ (ω − (ω·ê) ê)<br>L<sub>z</sub> = I⊥ ω sin²α<br>|L<sub>x,y</sub>| = I⊥ ω sinα cosα<br>τ = ω × L</span>
+        A thin rod has almost no moment of inertia about its own axis, so only the part of ω perpendicular to the rod contributes to L. Unless α = 90°, L points away from ω and sweeps a cone around the z axis once per turn. The bearing has to supply the torque τ that keeps turning L. Arrow lengths are scaled for display.
+      </div>
+    </section>
+  </div>
+
+  <aside class="col" aria-label="Controls and readouts">
+    <section class="card">
+      <h2>Rod and motion</h2>
+      <div class="group">
+        <div class="field">
+          <div class="row"><label for="alpha">Angle from z axis, α</label><span class="val"><span id="alphaV">40</span>°</span></div>
+          <input id="alpha" type="range" min="0" max="180" step="1" value="40">
+          <div class="presets" id="presets">
+            <button class="chip" type="button" data-a="15">15°</button>
+            <button class="chip" type="button" data-a="30">30°</button>
+            <button class="chip" type="button" data-a="45">45°</button>
+            <button class="chip" type="button" data-a="60">60°</button>
+            <button class="chip" type="button" data-a="90">90°</button>
+          </div>
+        </div>
+        <div class="field">
+          <div class="row"><label for="omega">Angular velocity, ω</label><span class="val"><span id="omegaV">4.0</span> <span class="unit">rad/s</span></span></div>
+          <input id="omega" type="range" min="-12" max="12" step="0.1" value="4">
+        </div>
+        <div class="field">
+          <div class="row"><label for="mass">Mass, M</label><span class="val"><span id="massV">2.0</span> <span class="unit">kg</span></span></div>
+          <input id="mass" type="range" min="0.5" max="10" step="0.5" value="2">
+        </div>
+        <div class="field">
+          <div class="row"><label for="len">Length, ℓ</label><span class="val"><span id="lenV">3.0</span> <span class="unit">m</span></span></div>
+          <input id="len" type="range" min="0.5" max="4" step="0.1" value="3">
+        </div>
+        <div class="field">
+          <label for="pivot">Pivot point</label>
+          <select id="pivot">
+            <option value="end">One end (I⊥ = Mℓ²/3)</option>
+            <option value="center">Centre (I⊥ = Mℓ²/12)</option>
+          </select>
+        </div>
+        <div class="field">
+          <div class="row"><label for="speed">Playback speed</label><span class="val"><span id="speedV">1.0</span>×</span></div>
+          <input id="speed" type="range" min="0.1" max="2" step="0.1" value="1">
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Live values</h2>
+      <table class="ro">
+        <tr class="sec first"><th colspan="3">Angular velocity</th></tr>
+        <tr><th><span class="sw" style="--sw:var(--c-w)"></span>ω<sub>z</sub> = ω</th><td id="r_wz">0</td><td class="u">rad/s</td></tr>
+        <tr><th>ω along rod, ω cosα</th><td id="r_wpar">0</td><td class="u">rad/s</td></tr>
+        <tr><th>ω ⊥ rod, ω sinα</th><td id="r_wperp">0</td><td class="u">rad/s</td></tr>
+        <tr class="sec"><th colspan="3">Angular momentum about the pivot</th></tr>
+        <tr><th><span class="sw" style="--sw:var(--c-Lh)"></span>L<sub>x</sub></th><td class="barcell"><div class="mini" style="--sw:var(--c-Lh)"><i id="b_x"></i></div></td><td id="r_Lx" style="text-align:right">0</td></tr>
+        <tr><th><span class="sw" style="--sw:var(--c-y)"></span>L<sub>y</sub></th><td class="barcell"><div class="mini" style="--sw:var(--c-y)"><i id="b_y"></i></div></td><td id="r_Ly" style="text-align:right">0</td></tr>
+        <tr><th><span class="sw" style="--sw:var(--c-Lz)"></span>L<sub>z</sub></th><td class="barcell"><div class="mini" style="--sw:var(--c-Lz)"><i id="b_z"></i></div></td><td id="r_Lz" style="text-align:right">0</td></tr>
+        <tr><th>Horizontal part, L⊥</th><td id="r_Lh">0</td><td class="u">kg·m²/s</td></tr>
+        <tr><th><span class="sw" style="--sw:var(--c-L)"></span>|L|</th><td id="r_L">0</td><td class="u">kg·m²/s</td></tr>
+        <tr><th>Angle between L and ω</th><td id="r_ang">0</td><td class="u">°</td></tr>
+        <tr class="sec"><th colspan="3">Dynamics</th></tr>
+        <tr><th>Moment of inertia, I⊥</th><td id="r_I">0</td><td class="u">kg·m²</td></tr>
+        <tr><th><span class="sw" style="--sw:var(--c-tau)"></span>Torque on rod, |τ|</th><td id="r_tau">0</td><td class="u">N·m</td></tr>
+        <tr><th>Kinetic energy</th><td id="r_ke">0</td><td class="u">J</td></tr>
+        <tr><th>Period, 2π/|ω|</th><td id="r_T">0</td><td class="u">s</td></tr>
+      </table>
+      <div style="height:10px"></div>
+    </section>
+  </aside>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var clamp = function (v, a, b) { return Math.max(a, Math.min(b, v)); };
+  function fmt(v, d) {
+    if (d === undefined) d = 2;
+    if (Math.abs(v) < Math.pow(10, -d) / 2) v = 0;
+    return v.toFixed(d);
+  }
+
+  /* ---------- state ---------- */
+  var P = { alpha: 40 * Math.PI / 180, omega: 4, mass: 2, len: 3, pivot: 'end', speed: 1, playing: true };
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduceMotion) P.playing = false;
+  var show = { omega: true, L: true, comp: true, tau: false, rings: true };
+  var phi = 0, simT = 0, hist = [];
+  var T = {};
+
+  function readTheme() {
+    var s = getComputedStyle(document.documentElement);
+    var map = { w: '--c-w', L: '--c-L', Lz: '--c-Lz', Lh: '--c-Lh', tau: '--c-tau', y: '--c-y', rodA: '--rodA', rodB: '--rodB',
+                ink: '--ink', muted: '--muted', grid: '--grid', stage: '--stage', accent: '--accent', line: '--line' };
+    Object.keys(map).forEach(function (k) { T[k] = s.getPropertyValue(map[k]).trim() || '#888888'; });
+  }
+  readTheme();
+
+  /* ---------- physics ---------- */
+  function physics() {
+    var I = P.pivot === 'end' ? P.mass * P.len * P.len / 3 : P.mass * P.len * P.len / 12;
+    var sa = Math.sin(P.alpha), ca = Math.cos(P.alpha), w = P.omega;
+    var cp = Math.cos(phi), sp = Math.sin(phi);
+    var Lx = -I * w * sa * ca * cp, Ly = -I * w * sa * ca * sp, Lz = I * w * sa * sa;
+    var Lh = Math.hypot(Lx, Ly), Lm = Math.hypot(Lh, Lz);
+    var tx = -w * Ly, ty = w * Lx;
+    return { I: I, sa: sa, ca: ca, cp: cp, sp: sp, Lx: Lx, Ly: Ly, Lz: Lz, Lh: Lh, Lm: Lm, tx: tx, ty: ty,
+             tau: Math.hypot(tx, ty), KE: 0.5 * I * w * w * sa * sa };
+  }
+
+  /* ---------- three.js scene ---------- */
+  var stage = $('stage'), W = 600, H = 480;
+  var renderer, scene, camera, cv;
+  try {
+    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  } catch (err) {
+    var f = document.createElement('div');
+    f.className = 'stage-fail';
+    f.textContent = 'This browser cannot start WebGL, so the 3D view is unavailable. The readouts and plot still work.';
+    stage.appendChild(f);
+  }
+  var Y = new THREE.Vector3(0, 1, 0);
+  var ORIGIN = new THREE.Vector3();
+  var arrows = [], lineObjs = [];
+  var rodMatA, rodMatB, pivotMat, axisMat, gridObj, rodGroup, pivotMesh;
+  var omegaArrow, Larrow, Lzarrow, Lharrow, tauArrow;
+  var ringRod1, ringRod2, ringL, arcLine;
+  var cam = { theta: 0.8, phi: 1.2, r: 15 }, camTarget = new THREE.Vector3(0, 0, 0.8);
+  var DEF_CAM = { theta: 0.8, phi: 1.2, r: 15 };
+
+  function makeArrow(key, shaftR, opacity) {
+    var mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, metalness: 0, transparent: opacity < 1, opacity: opacity, depthWrite: opacity >= 1 });
+    var shaft = new THREE.Mesh(new THREE.CylinderGeometry(shaftR, shaftR, 1, 14), mat);
+    var head = new THREE.Mesh(new THREE.ConeGeometry(shaftR * 3.2, 1, 18), mat);
+    var g = new THREE.Group(); g.add(shaft); g.add(head); g.visible = false; scene.add(g);
+    arrows.push({ key: key, mat: mat });
+    var dir = new THREE.Vector3();
+    return {
+      g: g,
+      set: function (o, v) {
+        var len = v.length();
+        if (len < 0.05) { g.visible = false; return; }
+        g.visible = true;
+        var hl = Math.min(0.3 + shaftR * 4, len * 0.45), sl = len - hl;
+        shaft.scale.set(1, sl, 1); shaft.position.set(0, sl / 2, 0);
+        head.scale.set(1, hl, 1); head.position.set(0, sl + hl / 2, 0);
+        g.position.copy(o);
+        dir.copy(v).normalize();
+        g.quaternion.setFromUnitVectors(Y, dir);
+      }
+    };
+  }
+
+  function makeLine(key, n, dashed) {
+    var geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    var mat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+    var ln = new THREE.Line(geo, mat);
+    ln.frustumCulled = false;
+    scene.add(ln);
+    lineObjs.push({ key: key, mat: mat });
+    return ln;
+  }
+
+  function buildGrid() {
+    if (gridObj) { scene.remove(gridObj); gridObj.geometry.dispose(); gridObj.material.dispose(); }
+    gridObj = new THREE.GridHelper(12, 12, new THREE.Color(T.grid), new THREE.Color(T.grid));
+    gridObj.rotation.x = Math.PI / 2;
+    gridObj.material.transparent = true; gridObj.material.opacity = 0.7;
+    scene.add(gridObj);
+  }
+
+  function buildRod() {
+    while (rodGroup.children.length) {
+      var c = rodGroup.children.pop();
+      if (c.geometry) c.geometry.dispose();
+    }
+    var L = P.len, y0 = P.pivot === 'end' ? 0 : -L / 2;
+    var n = Math.max(4, Math.round(L * 3) * 1); if (n % 2) n++;
+    var sl = L / n;
+    for (var i = 0; i < n; i++) {
+      var m = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, sl, 18), i % 2 ? rodMatB : rodMatA);
+      m.position.y = y0 + (i + 0.5) * sl;
+      rodGroup.add(m);
+    }
+    var tip = new THREE.Mesh(new THREE.SphereGeometry(0.1, 18, 14), rodMatA);
+    tip.position.y = y0 + L; rodGroup.add(tip);
+    if (P.pivot === 'center') {
+      var tip2 = new THREE.Mesh(new THREE.SphereGeometry(0.1, 18, 14), rodMatA);
+      tip2.position.y = y0; rodGroup.add(tip2);
+    }
+  }
+
+  function applyTheme() {
+    readTheme();
+    if (!renderer) return;
+    arrows.forEach(function (a) { a.mat.color.set(T[a.key]); });
+    lineObjs.forEach(function (l) { l.mat.color.set(T[l.key]); });
+    rodMatA.color.set(T.rodA); rodMatB.color.set(T.rodB);
+    pivotMat.color.set(T.ink); axisMat.color.set(T.muted);
+    buildGrid();
+  }
+
+  if (renderer) {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    cv = renderer.domElement;
+    cv.tabIndex = 0;
+    cv.setAttribute('aria-label', '3D view. Arrow keys orbit, plus and minus zoom.');
+    stage.insertBefore(cv, stage.firstChild);
+    scene = new THREE.Scene();
+    camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+    camera.up.set(0, 0, 1);
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8892a0, 0.85));
+    var dl = new THREE.DirectionalLight(0xffffff, 0.8); dl.position.set(6, -4, 10); scene.add(dl);
+
+    rodMatA = new THREE.MeshStandardMaterial({ color: 0x444444, roughness: 0.5 });
+    rodMatB = new THREE.MeshStandardMaterial({ color: 0x999999, roughness: 0.5 });
+    pivotMat = new THREE.MeshStandardMaterial({ color: 0x222222, roughness: 0.4 });
+    axisMat = new THREE.LineBasicMaterial({ color: 0x888888, transparent: true, opacity: 0.8 });
+
+    // z axis
+    var zg = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, -5), new THREE.Vector3(0, 0, 6)]);
+    scene.add(new THREE.Line(zg, axisMat));
+    var zcone = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.25, 12), pivotMat);
+    zcone.rotation.x = Math.PI / 2; zcone.position.set(0, 0, 6.1); scene.add(zcone);
+
+    rodGroup = new THREE.Group(); scene.add(rodGroup);
+    pivotMesh = new THREE.Mesh(new THREE.SphereGeometry(0.15, 20, 16), pivotMat); scene.add(pivotMesh);
+
+    omegaArrow = makeArrow('w', 0.085, 0.3);
+    Lzarrow = makeArrow('Lz', 0.032, 1);
+    Lharrow = makeArrow('Lh', 0.032, 1);
+    Larrow = makeArrow('L', 0.05, 1);
+    tauArrow = makeArrow('tau', 0.04, 1);
+
+    ringRod1 = makeLine('accent', 129);
+    ringRod2 = makeLine('accent', 129);
+    ringL = makeLine('L', 129);
+    arcLine = makeLine('muted', 49);
+
+    buildRod();
+    applyTheme();
+  }
+
+  function setRing(line, r, z) {
+    var a = line.geometry.attributes.position, n = a.count;
+    for (var i = 0; i < n; i++) {
+      var t = i / (n - 1) * Math.PI * 2;
+      a.setXYZ(i, r * Math.cos(t), r * Math.sin(t), z);
+    }
+    a.needsUpdate = true;
+  }
+
+  /* ---------- labels ---------- */
+  var labelDefs = {
+    omega: { html: 'ω', color: 'var(--c-w)' },
+    L: { html: 'L', color: 'var(--c-L)' },
+    Lz: { html: 'L<sub>z</sub>', color: 'var(--c-Lz)' },
+    Lh: { html: 'L<sub>⊥</sub>', color: 'var(--c-Lh)' },
+    tau: { html: 'τ', color: 'var(--c-tau)' },
+    alpha: { html: 'α', color: 'var(--muted)' },
+    z: { html: 'z', color: 'var(--muted)' },
+    x: { html: 'x', color: 'var(--muted)' },
+    y: { html: 'y', color: 'var(--muted)' }
+  };
+  var labels = {};
+  Object.keys(labelDefs).forEach(function (k) {
+    var el = document.createElement('div');
+    el.className = 'lbl'; el.innerHTML = labelDefs[k].html; el.style.color = labelDefs[k].color;
+    $('labels').appendChild(el); labels[k] = el;
+  });
+  var tmpV = new THREE.Vector3();
+  function placeLabel(key, x, y, z, dx, dy, visible) {
+    var el = labels[key];
+    if (!camera || !visible) { el.style.display = 'none'; return; }
+    tmpV.set(x, y, z).project(camera);
+    if (tmpV.z > 1 || tmpV.z < -1) { el.style.display = 'none'; return; }
+    el.style.display = '';
+    el.style.transform = 'translate(' + ((tmpV.x * 0.5 + 0.5) * W + dx) + 'px,' + ((-tmpV.y * 0.5 + 0.5) * H + dy) + 'px)';
+  }
+
+  /* ---------- camera / interaction ---------- */
+  function placeCamera() {
+    if (!camera) return;
+    var s = Math.sin(cam.phi);
+    camera.position.set(camTarget.x + cam.r * s * Math.cos(cam.theta), camTarget.y + cam.r * s * Math.sin(cam.theta), camTarget.z + cam.r * Math.cos(cam.phi));
+    camera.lookAt(camTarget);
+  }
+  if (cv) {
+    var ptrs = new Map(), lastPinch = 0;
+    cv.addEventListener('pointerdown', function (e) {
+      cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (ptrs.size === 2) { var v = Array.from(ptrs.values()); lastPinch = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y); }
+    });
+    cv.addEventListener('pointermove', function (e) {
+      var p = ptrs.get(e.pointerId); if (!p) return;
+      var dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX; p.y = e.clientY;
+      if (ptrs.size === 1) {
+        cam.theta -= dx * 0.0075;
+        cam.phi = clamp(cam.phi - dy * 0.0075, 0.12, Math.PI - 0.12);
+      } else if (ptrs.size === 2) {
+        var v = Array.from(ptrs.values()), d = Math.hypot(v[0].x - v[1].x, v[0].y - v[1].y);
+        if (lastPinch) cam.r = clamp(cam.r * lastPinch / d, 6, 34);
+        lastPinch = d;
+      }
+    });
+    var endPtr = function (e) { ptrs.delete(e.pointerId); lastPinch = 0; };
+    cv.addEventListener('pointerup', endPtr); cv.addEventListener('pointercancel', endPtr);
+    cv.addEventListener('wheel', function (e) { e.preventDefault(); cam.r = clamp(cam.r * Math.exp(e.deltaY * 0.0012), 6, 34); }, { passive: false });
+    cv.addEventListener('keydown', function (e) {
+      var k = e.key, used = true;
+      if (k === 'ArrowLeft') cam.theta += 0.08; else if (k === 'ArrowRight') cam.theta -= 0.08;
+      else if (k === 'ArrowUp') cam.phi = clamp(cam.phi - 0.08, 0.12, Math.PI - 0.12);
+      else if (k === 'ArrowDown') cam.phi = clamp(cam.phi + 0.08, 0.12, Math.PI - 0.12);
+      else if (k === '+' || k === '=') cam.r = clamp(cam.r * 0.92, 6, 34);
+      else if (k === '-') cam.r = clamp(cam.r * 1.08, 6, 34);
+      else used = false;
+      if (used) e.preventDefault();
+    });
+  }
+
+  function resize() {
+    W = stage.clientWidth || 600; H = stage.clientHeight || 480;
+    if (renderer) {
+      renderer.setSize(W, H);
+      camera.aspect = W / H;
+      camera.fov = W / H < 1 ? 52 : 38;
+      camera.updateProjectionMatrix();
+    }
+  }
+  if (window.ResizeObserver) new ResizeObserver(resize).observe(stage);
+  window.addEventListener('resize', resize);
+  resize();
+
+  /* ---------- plot ---------- */
+  var plot = $('plot'), pctx = plot.getContext('2d'), PW = 600, PH = 170, plotMax = 10;
+  function resizePlot() {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    PW = plot.clientWidth || 600; PH = plot.clientHeight || 170;
+    plot.width = Math.round(PW * dpr); plot.height = Math.round(PH * dpr);
+    pctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  if (window.ResizeObserver) new ResizeObserver(resizePlot).observe(plot);
+  resizePlot();
+
+  function drawPlot(d) {
+    var win = 8, ml = 44, mr = 12, mt = 10, mb = 22;
+    var iw = PW - ml - mr, ih = PH - mt - mb;
+    pctx.clearRect(0, 0, PW, PH);
+    var target = Math.max(d.I * Math.abs(P.omega) * Math.max(d.sa, 0.001) * 1.15, 1);
+    plotMax += (target - plotMax) * 0.2;
+    var ym = plotMax;
+    var yOf = function (v) { return mt + ih / 2 - (v / ym) * (ih / 2); };
+    pctx.font = '11px ' + 'IBM Plex Mono, ui-monospace, monospace';
+    pctx.textBaseline = 'middle';
+    pctx.strokeStyle = T.line; pctx.fillStyle = T.muted; pctx.lineWidth = 1;
+    [-1, -0.5, 0, 0.5, 1].forEach(function (f) {
+      var y = yOf(f * ym);
+      pctx.globalAlpha = f === 0 ? 1 : 0.55;
+      pctx.beginPath(); pctx.moveTo(ml, y + 0.5); pctx.lineTo(ml + iw, y + 0.5); pctx.stroke();
+      pctx.globalAlpha = 1;
+      if (f !== 0.5 && f !== -0.5 || ih > 140) { pctx.textAlign = 'right'; pctx.fillText(fmt(f * ym, ym < 10 ? 1 : 0), ml - 6, y); }
+    });
+    pctx.textAlign = 'center'; pctx.textBaseline = 'top';
+    for (var s = 0; s <= win; s += 2) {
+      var x = ml + (s / win) * iw;
+      pctx.fillText(((simT - win + s)).toFixed(0) + ' s', x, mt + ih + 6);
+    }
+    var t0 = simT - win;
+    var series = [['x', T.Lh, false], ['y', T.y, false], ['z', T.Lz, false], ['m', T.L, true]];
+    series.forEach(function (sr) {
+      pctx.strokeStyle = sr[1]; pctx.lineWidth = sr[2] ? 1.4 : 1.8;
+      pctx.setLineDash(sr[2] ? [4, 4] : []);
+      pctx.beginPath();
+      var started = false;
+      for (var i = 0; i < hist.length; i++) {
+        var h = hist[i]; if (h.t < t0) continue;
+        var px = ml + ((h.t - t0) / win) * iw, py = yOf(h[sr[0]]);
+        if (!started) { pctx.moveTo(px, py); started = true; } else pctx.lineTo(px, py);
+      }
+      pctx.stroke();
+    });
+    pctx.setLineDash([]);
+    pctx.fillStyle = T.muted; pctx.textAlign = 'left'; pctx.textBaseline = 'top';
+    pctx.fillText('kg·m²/s', 4, 0);
+  }
+
+  /* ---------- per-frame update ---------- */
+  var frame = 0;
+  function lenL(m) { return 4.2 * Math.tanh(m * 0.08 / 4.2); }
+  function lenT(m) { return 3.2 * Math.tanh(m * 0.03 / 3.2); }
+
+  function updateReadouts(d) {
+    var w = P.omega;
+    $('r_wz').textContent = fmt(w, 2);
+    $('r_wpar').textContent = fmt(w * d.ca, 2);
+    $('r_wperp').textContent = fmt(w * d.sa, 2);
+    $('r_Lx').textContent = fmt(d.Lx, 2); $('r_Ly').textContent = fmt(d.Ly, 2); $('r_Lz').textContent = fmt(d.Lz, 2);
+    $('r_Lh').textContent = fmt(d.Lh, 2); $('r_L').textContent = fmt(d.Lm, 2);
+    $('r_ang').textContent = fmt(Math.abs(90 - P.alpha * 180 / Math.PI), 1);
+    $('r_I').textContent = fmt(d.I, 2);
+    $('r_tau').textContent = fmt(d.tau, 2);
+    $('r_ke').textContent = fmt(d.KE, 2);
+    $('r_T').textContent = Math.abs(w) < 0.005 ? '∞' : fmt(2 * Math.PI / Math.abs(w), 2);
+    var setBar = function (id, v) {
+      var f = d.Lm > 1e-9 ? clamp(v / d.Lm, -1, 1) : 0, el = $(id);
+      el.style.left = (f < 0 ? 50 + f * 50 : 50) + '%'; el.style.width = Math.abs(f) * 50 + '%';
+    };
+    setBar('b_x', d.Lx); setBar('b_y', d.Ly); setBar('b_z', d.Lz);
+  }
+
+  var pos = new THREE.Vector3(), vec = new THREE.Vector3(), e = new THREE.Vector3();
+  function update() {
+    var d = physics();
+    frame++;
+    if (P.playing) {
+      hist.push({ t: simT, x: d.Lx, y: d.Ly, z: d.Lz, m: d.Lm });
+      while (hist.length && hist[0].t < simT - 8.5) hist.shift();
+    }
+    if (frame % 3 === 0 || !P.playing) updateReadouts(d);
+    drawPlot(d);
+    if (!renderer) return;
+
+    e.set(d.sa * d.cp, d.sa * d.sp, d.ca);
+    rodGroup.quaternion.setFromUnitVectors(Y, e);
+
+    var wl = P.omega * 0.3;
+    omegaArrow.set(ORIGIN, vec.set(0, 0, wl)); omegaArrow.g.visible = omegaArrow.g.visible && show.omega;
+    var k = d.Lm > 1e-6 ? lenL(d.Lm) / d.Lm : 0;
+    var lx = d.Lx * k, ly = d.Ly * k, lz = d.Lz * k;
+    Larrow.set(ORIGIN, vec.set(lx, ly, lz)); Larrow.g.visible = Larrow.g.visible && show.L;
+    Lzarrow.set(ORIGIN, vec.set(0, 0, lz)); Lzarrow.g.visible = Lzarrow.g.visible && show.comp;
+    Lharrow.set(pos.set(0, 0, lz), vec.set(lx, ly, 0)); Lharrow.g.visible = Lharrow.g.visible && show.comp;
+    var kt = d.tau > 1e-6 ? lenT(d.tau) / d.tau : 0;
+    var tx = d.tx * kt, ty = d.ty * kt;
+    tauArrow.set(ORIGIN, vec.set(tx, ty, 0)); tauArrow.g.visible = tauArrow.g.visible && show.tau;
+
+    // paths
+    var y1 = P.pivot === 'end' ? P.len : P.len / 2;
+    var r1 = Math.abs(y1 * d.sa);
+    setRing(ringRod1, r1, y1 * d.ca);
+    setRing(ringRod2, r1, -y1 * d.ca);
+    setRing(ringL, Math.hypot(lx, ly), lz);
+    ringRod1.visible = show.rings;
+    ringRod2.visible = show.rings && P.pivot === 'center';
+    ringL.visible = show.rings && d.Lm > 1e-6;
+
+    // alpha arc
+    var ar = 1.1, a = arcLine.geometry.attributes.position, n = a.count;
+    for (var i = 0; i < n; i++) {
+      var tt = P.alpha * i / (n - 1);
+      a.setXYZ(i, ar * Math.sin(tt) * d.cp, ar * Math.sin(tt) * d.sp, ar * Math.cos(tt));
+    }
+    a.needsUpdate = true;
+
+    placeCamera();
+    renderer.render(scene, camera);
+
+    // labels
+    var half = P.alpha / 2, lr = 1.45;
+    placeLabel('omega', 0, 0, wl, 10, -4, show.omega && Math.abs(wl) > 0.15);
+    placeLabel('L', lx, ly, lz, 8, -8, show.L && d.Lm > 1e-6);
+    placeLabel('Lz', 0, 0, lz * 0.55, -22, 0, show.comp && Math.abs(lz) > 0.3);
+    placeLabel('Lh', lx * 0.5, ly * 0.5, lz, 6, 10, show.comp && Math.hypot(lx, ly) > 0.3);
+    placeLabel('tau', tx, ty, 0, 8, 6, show.tau && d.tau > 1e-6);
+    placeLabel('alpha', lr * Math.sin(half) * d.cp, lr * Math.sin(half) * d.sp, lr * Math.cos(half), 0, 0, P.alpha > 0.12);
+    placeLabel('z', 0, 0, 6.5, 8, 0, true);
+    placeLabel('x', 6.4, 0, 0, 0, 0, true);
+    placeLabel('y', 0, 6.4, 0, 0, 0, true);
+  }
+
+  var last = performance.now();
+  function tick(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    if (P.playing) { phi += P.omega * dt * P.speed; simT += dt * P.speed; }
+    update();
+    requestAnimationFrame(tick);
+  }
+
+  /* ---------- controls ---------- */
+  function syncInputs() {
+    P.alpha = parseFloat($('alpha').value) * Math.PI / 180;
+    P.omega = parseFloat($('omega').value);
+    P.mass = parseFloat($('mass').value);
+    P.len = parseFloat($('len').value);
+    P.speed = parseFloat($('speed').value);
+    $('alphaV').textContent = $('alpha').value;
+    $('omegaV').textContent = parseFloat($('omega').value).toFixed(1);
+    $('massV').textContent = parseFloat($('mass').value).toFixed(1);
+    $('lenV').textContent = parseFloat($('len').value).toFixed(1);
+    $('speedV').textContent = parseFloat($('speed').value).toFixed(1);
+  }
+  ['alpha', 'omega', 'mass', 'len', 'speed'].forEach(function (id) {
+    $(id).addEventListener('input', function () {
+      syncInputs();
+      if (id === 'len' && renderer) buildRod();
+      if (!P.playing) update();
+    });
+  });
+  $('pivot').addEventListener('change', function () {
+    P.pivot = $('pivot').value;
+    if (renderer) buildRod();
+    if (!P.playing) update();
+  });
+  $('presets').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button[data-a]'); if (!b) return;
+    $('alpha').value = b.getAttribute('data-a'); syncInputs(); if (!P.playing) update();
+  });
+  document.querySelectorAll('.chip[data-key]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var k = b.getAttribute('data-key');
+      show[k] = !show[k];
+      b.setAttribute('aria-pressed', show[k] ? 'true' : 'false');
+      if (!P.playing) update();
+    });
+  });
+  function setPlayLabel() { $('playBtn').textContent = P.playing ? 'Pause' : 'Play'; }
+  $('playBtn').addEventListener('click', function () { P.playing = !P.playing; setPlayLabel(); });
+  $('restartBtn').addEventListener('click', function () { phi = 0; simT = 0; hist = []; if (!P.playing) update(); });
+  $('viewBtn').addEventListener('click', function () { cam.theta = DEF_CAM.theta; cam.phi = DEF_CAM.phi; cam.r = DEF_CAM.r; });
+
+  var themeTimer;
+  function themeChanged() { cancelAnimationFrame(themeTimer); themeTimer = requestAnimationFrame(applyTheme); }
+  new MutationObserver(themeChanged).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', themeChanged);
+  }
+
+  syncInputs();
+  setPlayLabel();
+  update();
+  requestAnimationFrame(function (t) { last = t; requestAnimationFrame(tick); });
+})();
+</script>
+
+</body>
+</html>

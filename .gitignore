@@ -1,0 +1,6 @@
+node_modules
+dist
+.env
+.vercel
+dist-e2e
+dist-e2e-off

@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pulley String-Constraint Lab · 3D</title>
+<style>
+:root{
+  --bg:#0e1322; --panel:#151c30; --card:#1b2440; --line:#2a3558; --ink:#e9edf7; --mute:#97a3c0;
+  --acc:#5cc8ff; --ok:#6ee7a8; --bad:#ff7a7a; --fixed:#60a5fa; --float:#fbb040;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:13.5px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{display:flex;height:100%}
+#view{position:relative;flex:1;min-width:0}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#cv.drag{cursor:grabbing}
+#hud{position:absolute;left:12px;top:10px;right:12px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.chip{background:rgba(21,28,48,.85);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;color:var(--mute)}
+.chip b{color:var(--ink);font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+#msg{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(255,122,122,.16);border:1px solid var(--bad);color:#ffd6d6;padding:6px 12px;border-radius:8px;font-size:12.5px;display:none;max-width:90%;text-align:center}
+#help{position:absolute;left:12px;bottom:10px;max-width:46%;font-size:11.5px;color:var(--mute);pointer-events:none}
+#panel{width:410px;max-width:46vw;overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);padding:14px 14px 34px}
+h1{font-size:17px;margin:0 0 2px}
+.sub{color:var(--mute);font-size:12px;margin-bottom:10px}
+h3{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--mute);margin:18px 0 6px;font-weight:600}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 9px;cursor:pointer;text-align:left}
+button:hover{border-color:#4a5c93}
+button.on{border-color:var(--acc);background:#1d2e52;box-shadow:inset 0 0 0 1px var(--acc)}
+button:disabled{opacity:.4;cursor:default}
+.row{display:flex;gap:6px;align-items:center;margin:6px 0}
+.row>*{flex:1;text-align:center}
+.desc{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 10px;color:#cdd5ea;margin-top:8px}
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin:7px 0}
+.sl label{color:#cdd5ea}
+.sl output{font-variant-numeric:tabular-nums;color:var(--ink)}
+.sl input[type=range]{grid-column:1/3;width:100%;accent-color:var(--acc);margin:3px 0 0}
+.choice{display:flex;gap:6px;margin:4px 0 8px}
+.choice button{flex:1;text-align:center;font-size:12.5px}
+.eq{background:#10172b;border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0;line-height:1.7}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;color:#bfe6ff}
+.str{margin:10px 0 12px}
+.strt{font-weight:600;margin-bottom:5px}
+.bar{display:flex;height:20px;border-radius:6px;overflow:hidden;border:1px solid var(--line);background:#0d1220}
+.bar>i{display:block;min-width:0;height:100%;border-right:1px solid rgba(0,0,0,.4)}
+.bar>i.w,.sw.w{background:repeating-linear-gradient(45deg,#8390b0 0 3px,#6b7797 3px 6px)}
+table{width:100%;border-collapse:collapse;margin-top:6px}
+td{padding:2px 4px;border-bottom:1px solid rgba(255,255,255,.05)}
+td.n{text-align:right;font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,Consolas,monospace}
+td.ex{color:var(--mute)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.sum{margin-top:5px;font-size:12.5px;color:#cdd5ea}
+.ok{color:var(--ok)}.bad{color:var(--bad)}
+.pred div{margin:3px 0}
+.opt{display:flex;gap:14px;flex-wrap:wrap;margin:4px 0}
+.opt label{display:flex;gap:5px;align-items:center;cursor:pointer;color:#cdd5ea}
+.note{color:var(--mute);font-size:12px;margin-top:14px}
+@media (max-width:820px){
+  #app{flex-direction:column}
+  #view{flex:none;height:52vh}
+  #panel{width:auto;max-width:none;flex:1;border-left:0;border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="view">
+    <canvas id="cv"></canvas>
+    <div id="hud">
+      <span class="chip"><span class="dot" style="background:var(--fixed)"></span>fixed pulley (axle fixed)</span>
+      <span class="chip"><span class="dot" style="background:var(--float)"></span>floating pulley (axle moves)</span>
+      <span class="chip" id="hudInfo"></span>
+    </div>
+    <div id="msg"></div>
+    <div id="help">drag: orbit · right-drag / shift-drag: pan · wheel / pinch: zoom · space: release/pause · R: reset</div>
+  </div>
+  <aside id="panel">
+    <h1>Pulley String-Constraint Lab</h1>
+    <div class="sub">Ideal massless, frictionless pulleys · inextensible string · y is measured <b>downward</b> from the top pulley axle level.</div>
+
+    <h3>System</h3>
+    <div class="tabs" id="tabs"></div>
+    <div class="desc" id="desc"></div>
+
+    <h3>Run</h3>
+    <div class="row" id="modeRow">
+      <button id="mManual">Manual (kinematics)</button>
+      <button id="mPhys">Physics (dynamics)</button>
+    </div>
+    <div class="row">
+      <button id="bRun">▶ Release</button>
+      <button id="bReset">↺ Reset</button>
+    </div>
+    <div class="sl"><label for="ts">Time scale</label><output id="tsO">×0.50</output>
+      <input id="ts" type="range" min="0.1" max="2" step="0.05" value="0.5"></div>
+
+    <h3>Move it by hand (the string follows)</h3>
+    <div id="drivers"></div>
+
+    <h3>Parameters</h3>
+    <div id="params"></div>
+
+    <h3>Constraint (from the string length)</h3>
+    <div class="eq" id="eq"></div>
+
+    <h3>String-length ledger (measured from the 3D geometry)</h3>
+    <div id="ledger"></div>
+
+    <h3>Velocity-constraint check</h3>
+    <table id="vel"></table>
+
+    <h3>Positions, displacements &amp; speeds</h3>
+    <table id="bodies"></table>
+
+    <h3>Predicted dynamics (ideal)</h3>
+    <div class="pred" id="pred"></div>
+
+    <h3>View</h3>
+    <div class="opt">
+      <label><input type="checkbox" id="oChips" checked> strand tags</label>
+      <label><input type="checkbox" id="oRuler" checked> ruler</label>
+      <label><input type="checkbox" id="oScales" checked> block scales</label>
+      <label><input type="checkbox" id="oAuto"> auto-rotate</label>
+    </div>
+    <div class="row"><button id="vFront">Front view</button><button id="v3d">3D view</button></div>
+    <div class="row"><button id="bZero">⌖ Zero the scales here (Δy = 0)</button></div>
+
+    <div class="note">Tip: each block has its own scale (reading y from the axle level). Press <b>Zero the scales</b> to set Δy = 0 anywhere, move one block, and compare the Δy readouts — e.g. Δy<sub>E</sub> = −N·Δy<sub>L</sub>. Stay in <b>Manual</b> mode and drag a slider — watch the colored strand bars trade length while the total never changes.
+      Then switch to <b>Physics</b> and press Release: the accelerations obey the same constraint, differentiated twice.</div>
+  </aside>
+</div>
+
+<script id="model">
+// ===================== MODEL (no DOM) =====================
+(function(root){
+'use strict';
+const g=9.81, yT=4.4, PI=Math.PI, hook=0.1, beamY=5.0;
+const X=y=>yT-y;                       // down-coordinate -> world height
+const bw=m=>0.24+0.11*Math.cbrt(m);    // mass box width
+const bh=m=>0.9*bw(m);                 // mass box height
+const PAL=['#ff6b6b','#ffd166','#06d6a0','#4cc9f0','#c77dff','#ff9f68','#a3e635','#f472b6'];
+const COL={fixed:[96,165,250],mov:[251,176,64],A:[239,111,108],B:[90,169,230],C:[123,211,137],L:[224,178,82],beam:[78,90,125],plate:[112,124,152]};
+const sub=n=>String(n).replace(/\d/g,d=>'₀₁₂₃₄₅₆₇₈₉'[d]);
+const seg=(a,b,label,expr,col)=>({k:'seg',a,b,label,expr,col});
+const arc=(c,r,a0,a1)=>({k:'arc',c,r,a0,a1});
+const plen=p=>p.k==='seg'?Math.hypot(p.b[0]-p.a[0],p.b[1]-p.a[1],p.b[2]-p.a[2]):p.r*Math.abs(p.a1-p.a0);
+const fmt=(x,d=3)=>(Math.abs(x)<0.5*Math.pow(10,-d)?0:x).toFixed(d);
+const beam=()=>({c:[0,beamY+0.2,0],s:[7.6,0.4,1.1],col:COL.beam});
+const mass=(x,top,m,label,col)=>({x,top,w:bw(m),h:bh(m),m,label,col});
+
+// ---------- 1. one fixed pulley (Atwood) ----------
+function atwood(){
+  const R=0.4, C=3.0, P={m1:3,m2:2};
+  return {
+    id:'fixed', title:'1 · One fixed pulley', P,
+    desc:'A single <b>fixed</b> pulley only redirects the string. The string has fixed length, so whatever length leaves one side enters the other: <code>y₁ + y₂ = const</code>. Drag y₁ and watch ℓ₁ grow while ℓ₂ shrinks by exactly the same amount.',
+    params:[{id:'m1',label:'Mass m₁',min:0.5,max:10,step:0.1,unit:' kg'},{id:'m2',label:'Mass m₂',min:0.5,max:10,step:0.1,unit:' kg'}],
+    q0:()=>[1.2],
+    drivers:[
+      {label:'y₁ — m₁ below the axle (m)',get:q=>q[0],set:(q,v)=>[v]},
+      {label:'y₂ — m₂ below the axle (m)',get:q=>C-q[0],set:(q,v)=>[C-v]}],
+    derive(q){
+      const y1=q[0], y2=C-q[0], pc=[0,yT,0];
+      const m1=mass(-R,X(y1)-hook,P.m1,'m₁',COL.A), m2=mass(R,X(y2)-hook,P.m2,'m₂',COL.B);
+      return {
+        pulleys:[{c:pc,r:R,fixed:true,label:'F'}],
+        masses:[m1,m2], boxes:[beam()], dots:[],
+        rods:[{a:pc,b:[0,beamY,0]},{a:[-R,X(y1),0],b:[-R,X(y1)-hook,0]},{a:[R,X(y2),0],b:[R,X(y2)-hook,0]}],
+        strings:[{name:'The string',pieces:[
+          seg([-R,X(y1),0],[-R,yT,0],'ℓ₁','y₁',PAL[0]), arc(pc,R,PI,0),
+          seg([R,yT,0],[R,X(y2),0],'ℓ₂','y₂',PAL[1])]}],
+        bodies:[{key:'m1',name:'m₁',y:y1},{key:'m2',name:'m₂',y:y2}]
+      };
+    },
+    feasible(q){
+      const y1=q[0], y2=C-q[0], h1=bh(P.m1), h2=bh(P.m2);
+      return y1>=0.55 && y2>=0.55 && yT-y1-hook-h1>=0.02 && yT-y2-hook-h2>=0.02;
+    },
+    accel(q){ return [(P.m1-P.m2)*g/(P.m1+P.m2)]; },
+    energy(q,v){ const y1=q[0],y2=C-q[0],v1=v[0]; return 0.5*P.m1*v1*v1+0.5*P.m2*v1*v1-P.m1*g*y1-P.m2*g*y2; },
+    eq(q,L){ const y1=q[0],y2=C-q[0]; return [
+      '<code>y₁ + y₂ + πR = L</code>',
+      '<code>'+fmt(y1)+' + '+fmt(y2)+' + '+fmt(PI*R)+' = '+fmt(L[0])+' m</code>',
+      'd/dt ⇒ <code>v₁ + v₂ = 0</code> ⇒ <code>a₂ = −a₁</code>']; },
+    checks:[{label:'v₁ + v₂',f:v=>v.m1+v.m2}],
+    info(q){ const a=this.accel(q)[0], T=2*P.m1*P.m2*g/(P.m1+P.m2);
+      return ['a₁ = (m₁−m₂)g/(m₁+m₂) = <b>'+fmt(a,2)+'</b> m/s² '+(Math.abs(a)<1e-9?'(balanced)':a>0?'(m₁ goes down)':'(m₁ goes up)'),
+        'a₂ = −a₁ = <b>'+fmt(-a,2)+'</b> m/s²  — from the constraint',
+        'T = 2m₁m₂g/(m₁+m₂) = <b>'+fmt(T,2)+'</b> N (same on both sides of an ideal pulley)']; }
+  };
+}
+
+// ---------- 2 & 4. floating pulley / block & tackle ----------
+function tackle(id,title,desc,locked){
+  const r=0.22, P={M:6,m:2,k:locked?1:2,anchor:'top'};
+  const st=()=>{const al=P.anchor==='load', mp=al?2*P.k+1:2*P.k; return {al,mp,N:mp,xa:-r*mp};};
+  let K=0; const setK=()=>{K=st().N*1.2+2.0;}; setK();
+  const params=[{id:'M',label:'Load mass M',min:0.5,max:10,step:0.1,unit:' kg'},{id:'m',label:'Effort mass m (hangs on the free end)',min:0.5,max:10,step:0.1,unit:' kg'}];
+  if(!locked){
+    params.push({id:'k',label:'Movable pulleys in the lower block',min:1,max:3,step:1,unit:''});
+    params.push({id:'anchor',type:'choice',label:'Rope end is anchored to',options:[['top','top block (N even)'],['load','load block (N odd)']]});
+  }
+  return {
+    id, title, P, desc, params,
+    onParam(pid){ if(pid==='k'||pid==='anchor'){setK();return true;} return false; },
+    q0:()=>[1.2],
+    drivers:[
+      {label:'y_L — load block below the top block (m)',get:q=>q[0],set:(q,v)=>[v]},
+      {label:'y_E — free end / effort mass (m)',get:q=>K-st().N*q[0],set:(q,v)=>[(K-v)/st().N]}],
+    derive(q){
+      const {al,mp,N,xa}=st(), yL=q[0], yE=K-N*yL, YB=yT-yL;
+      const lvl=t=>t==='T'?yT:YB;
+      const types=[]; for(let i=0;i<mp;i++){const even=i%2===0; types.push(al?(even?'T':'B'):(even?'B':'T'));}
+      const pulleys=[], pieces=[], rods=[], dots=[]; let nT=0,nB=0;
+      for(let i=0;i<mp;i++){
+        const t=types[i], x=xa+r+2*r*i, c=[x,lvl(t),0];
+        pulleys.push({c,r,fixed:t==='T',label:t==='T'?('F'+(++nT)):('P'+(++nB))});
+        if(t==='T') rods.push({a:c,b:[x,beamY,0]});
+      }
+      for(let j=0;j<=mp;j++){
+        const x=xa+2*r*j, ya=j===0?(al?YB:yT):lvl(types[j-1]), yb=j===mp?X(yE):lvl(types[j]);
+        pieces.push(seg([x,ya,0],[x,yb,0],'ℓ'+sub(j+1),j<mp?'y_L':'y_E',PAL[j%PAL.length]));
+        if(j<mp){const cx=xa+r+2*r*j; pieces.push(types[j]==='T'?arc([cx,yT,0],r,PI,0):arc([cx,YB,0],r,PI,2*PI));}
+      }
+      if(al) dots.push({p:[xa,YB,0]}); else { dots.push({p:[xa,yT,0]}); rods.push({a:[xa,yT,0],b:[xa,beamY,0]}); }
+      const bx=pulleys.filter(p=>!p.fixed).map(p=>p.c[0]);
+      let lo=Math.min(...bx)-r-0.12, hi=Math.max(...bx)+r+0.12; if(al) lo=Math.min(lo,xa-0.12);
+      const cx=(lo+hi)/2, plate={c:[cx,YB,-0.11],s:[hi-lo,2*r+0.24,0.05],col:COL.plate};
+      const loadTop=YB-r-0.12-0.25;
+      rods.push({a:[cx,YB-r-0.12,0],b:[cx,loadTop,0]});
+      const xe=xa+2*r*mp;
+      rods.push({a:[xe,X(yE),0],b:[xe,X(yE)-hook,0]});
+      return {
+        pulleys, masses:[mass(cx,loadTop,P.M,'M',COL.L), mass(xe,X(yE)-hook,P.m,'m',COL.B)],
+        boxes:[beam(),plate], rods, dots,
+        strings:[{name:'The string ('+N+' strands carry the load block)',pieces}],
+        bodies:[{key:'load',name:'load M (block)',y:yL},{key:'effort',name:'effort m (free end)',y:yE}]
+      };
+    },
+    feasible(q){
+      const {N}=st(), yL=q[0], yE=K-N*yL;
+      const loadTop=yT-yL-r-0.12-0.25, effTop=X(yE)-hook;
+      return yL>=0.7 && yE>=0.55 && loadTop-bh(P.M)>=0.02 && effTop-bh(P.m)>=0.02;
+    },
+    accel(q){ const N=st().N; return [(P.M-N*P.m)*g/(P.M+N*N*P.m)]; },
+    energy(q,v){ const N=st().N, yL=q[0], yE=K-N*yL, vL=v[0], vE=-N*v[0];
+      return 0.5*P.M*vL*vL+0.5*P.m*vE*vE-P.M*g*yL-P.m*g*yE; },
+    eq(q,L){ const {N,mp}=st(), yL=q[0], yE=K-N*yL;
+      return ['<code>N·y_L + y_E + p·πr = L</code> &nbsp; (N = '+N+' supporting strands, p = '+mp+' pulleys)',
+        '<code>'+N+'·'+fmt(yL)+' + '+fmt(yE)+' + '+fmt(mp*PI*r)+' = '+fmt(L[0])+' m</code>',
+        'd/dt ⇒ <code>'+N+'·v_L + v_E = 0</code> ⇒ <code>a_E = −'+N+'·a_L</code>',
+        'The free end moves <b>'+N+'×</b> as far (and as fast) as the load.']; },
+    checks:[{labelFn:()=>st().N+'·v_L + v_E',f:v=>st().N*v.load+v.effort}],
+    info(q){ const N=st().N, a=this.accel(q)[0], T=P.m*(g+N*a);
+      return ['Ideal mechanical advantage = N = <b>'+N+'</b>',
+        'Equilibrium needs m = M/N = <b>'+fmt(P.M/N,2)+'</b> kg (you have '+fmt(P.m,2)+' kg)',
+        'a_L = (M − N·m)g/(M + N²·m) = <b>'+fmt(a,2)+'</b> m/s² '+(Math.abs(a)<1e-9?'(balanced)':a>0?'(load goes down)':'(load goes up)'),
+        'a_E = −N·a_L = <b>'+fmt(-N*a,2)+'</b> m/s²',
+        'Rope tension T = m(g + N·a_L) = <b>'+fmt(T,2)+'</b> N; load block feels N·T = '+fmt(N*T,2)+' N'];
+    }
+  };
+}
+
+// ---------- 3. fixed + floating pulley, three masses, two strings ----------
+function compound(){
+  const R=0.4, rp=0.28, c=0.38, C1=3.6, K2=1.55, xP=R;
+  const P={mA:4,mB:3,mC:2};
+  const yPof=q=>C1-q[0], yCof=q=>K2+2*(C1-q[0])-q[1];
+  return {
+    id:'compound', title:'3 · Fixed + floating pulley, 3 masses', P,
+    desc:'Two strings, two constraints. String 1 joins A to the <b>floating</b> pulley P over the <b>fixed</b> pulley F: <code>y_A + y_P = const</code>. String 2 runs over P and joins B and C. Because P itself moves, B and C do <i>not</i> simply trade lengths: <code>y_B + y_C − 2y_P = const</code>. Two degrees of freedom — drag y_A and y_B.',
+    params:[{id:'mA',label:'Mass A',min:0.5,max:10,step:0.1,unit:' kg'},{id:'mB',label:'Mass B',min:0.5,max:10,step:0.1,unit:' kg'},{id:'mC',label:'Mass C',min:0.5,max:10,step:0.1,unit:' kg'}],
+    q0:()=>[1.6,2.6],
+    drivers:[
+      {label:'y_A — mass A (m)',get:q=>q[0],set:(q,v)=>[v,q[1]]},
+      {label:'y_B — mass B (m)',get:q=>q[1],set:(q,v)=>[q[0],v]},
+      {label:'y_C — mass C (m)',get:q=>yCof(q),set:(q,v)=>[q[0],K2+2*(C1-q[0])-v]}],
+    derive(q){
+      const yA=q[0], yB=q[1], yP=yPof(q), yC=yCof(q);
+      const Fc=[0,yT,0], Pc=[xP,X(yP),0], att=[xP,X(yP-c),0];
+      return {
+        pulleys:[{c:Fc,r:R,fixed:true,label:'F'},{c:Pc,r:rp,fixed:false,label:'P'}],
+        masses:[mass(-R,X(yA)-hook,P.mA,'A',COL.A),mass(xP-rp,X(yB)-hook,P.mB,'B',COL.B),mass(xP+rp,X(yC)-hook,P.mC,'C',COL.C)],
+        boxes:[beam()], dots:[],
+        rods:[{a:Fc,b:[0,beamY,0]},{a:att,b:Pc},
+          {a:[-R,X(yA),0],b:[-R,X(yA)-hook,0]},{a:[xP-rp,X(yB),0],b:[xP-rp,X(yB)-hook,0]},{a:[xP+rp,X(yC),0],b:[xP+rp,X(yC)-hook,0]}],
+        strings:[
+          {name:'String 1  (A — over F — down to P)',pieces:[
+            seg([-R,X(yA),0],[-R,yT,0],'ℓ_A','y_A',PAL[0]), arc(Fc,R,PI,0),
+            seg([R,yT,0],att,'ℓ_P','y_P − c',PAL[1])]},
+          {name:'String 2  (B — under P — C)',pieces:[
+            seg([xP-rp,X(yB),0],[xP-rp,X(yP),0],'ℓ_B','y_B − y_P',PAL[2]), arc(Pc,rp,PI,2*PI),
+            seg([xP+rp,X(yP),0],[xP+rp,X(yC),0],'ℓ_C','y_C − y_P',PAL[3])]}],
+        bodies:[{key:'A',name:'A',y:yA},{key:'B',name:'B',y:yB},{key:'C',name:'C',y:yC},{key:'P',name:'pulley P axle',y:yP}]
+      };
+    },
+    feasible(q){
+      const yA=q[0], yB=q[1], yP=yPof(q), yC=yCof(q);
+      return yA>=0.55 && yP>=0.85 && yB-yP>=0.34 && yC-yP>=0.34 &&
+        yT-yA-hook-bh(P.mA)>=0.02 && yT-yB-hook-bh(P.mB)>=0.02 && yT-yC-hook-bh(P.mC)>=0.02;
+    },
+    T2(){ return 4*g/(1/P.mB+1/P.mC+4/P.mA); },
+    accel(q){ const T2=this.T2(); return [g-2*T2/P.mA, g-T2/P.mB]; },
+    energy(q,v){ const yA=q[0],yB=q[1],yC=yCof(q), vA=v[0], vB=v[1], vC=-2*vA-vB+0; // vC = 2vP - vB, vP=-vA
+      const vCc=-2*vA-vB; return 0.5*P.mA*vA*vA+0.5*P.mB*vB*vB+0.5*P.mC*vCc*vCc-P.mA*g*yA-P.mB*g*yB-P.mC*g*yC; },
+    eq(q,L){ const yA=q[0],yB=q[1],yP=yPof(q),yC=yCof(q);
+      return ['String 1: <code>y_A + (y_P − c) + πR = L₁</code> &nbsp; (c = '+fmt(c,2)+' m bracket height)',
+        '<code>'+fmt(yA)+' + '+fmt(yP-c)+' + '+fmt(PI*R)+' = '+fmt(L[0])+' m</code>',
+        'd/dt² ⇒ <code>a_P = −a_A</code>',
+        'String 2: <code>(y_B − y_P) + (y_C − y_P) + πr = L₂</code>',
+        '<code>'+fmt(yB-yP)+' + '+fmt(yC-yP)+' + '+fmt(PI*rp)+' = '+fmt(L[1])+' m</code>',
+        'd/dt² ⇒ <code>a_B + a_C = 2·a_P</code>']; },
+    checks:[{label:'v_A + v_P',f:v=>v.A+v.P},{label:'v_B + v_C − 2·v_P',f:v=>v.B+v.C-2*v.P}],
+    info(q){ const T2=this.T2(), T1=2*T2, a=this.accel(q), aA=a[0], aB=a[1], aP=-aA, aC=2*aP-aB;
+      const dir=x=>Math.abs(x)<1e-9?'':x>0?' ↓':' ↑';
+      return ['Massless P ⇒ T₁ = 2·T₂  (T₁ = <b>'+fmt(T1,2)+'</b> N, T₂ = <b>'+fmt(T2,2)+'</b> N)',
+        'a_A = g − T₁/m_A = <b>'+fmt(aA,2)+'</b> m/s²'+dir(aA),
+        'a_P = −a_A = <b>'+fmt(aP,2)+'</b> m/s²'+dir(aP),
+        'a_B = g − T₂/m_B = <b>'+fmt(aB,2)+'</b> m/s²'+dir(aB),
+        'a_C = 2a_P − a_B = <b>'+fmt(aC,2)+'</b> m/s²'+dir(aC)+'  (check: g − T₂/m_C = '+fmt(g-T2/P.mC,2)+')']; }
+  };
+}
+
+function makeScenes(){
+  return [
+    atwood(),
+    tackle('floating','2 · One floating pulley (+ fixed redirect)',
+      'The rope is tied to the ceiling, runs <b>under</b> the <b>floating</b> pulley that carries the load, then up over a <b>fixed</b> pulley to your hand. Two strands hold the load, so lifting the load by 1 m shortens <i>both</i> by 1 m — the free end must give 2 m: <code>2·y_L + y_E = const</code>.',true),
+    compound(),
+    tackle('tackle','4 · Block & tackle (several floating pulleys)',
+      'A real <b>block &amp; tackle</b>: the upper block has fixed pulleys, the lower block has floating pulleys. Every strand that touches the lower block carries the load, so <code>N·y_L + y_E = const</code>. Change the number of movable pulleys, or anchor the rope end to the load block to get an odd N.',false)
+  ];
+}
+
+root.PulleyModel={g,yT,fmt,plen,makeScenes,COL,PAL,bw,bh};
+})(typeof window!=='undefined'?window:globalThis);
+</script>
+
+<script id="ui">
+// ===================== RENDERER + UI =====================
+(function(){
+'use strict';
+const M=window.PulleyModel, yT=M.yT, fmt=M.fmt, PI=Math.PI;
+const $=s=>document.querySelector(s);
+const cv=$('#cv'), ctx=cv.getContext('2d');
+let W=300,H=300,DPR=1;
+function resize(){
+  const r=cv.parentElement.getBoundingClientRect();
+  DPR=Math.min(window.devicePixelRatio||1,2); W=Math.max(200,r.width); H=Math.max(200,r.height);
+  cv.width=Math.round(W*DPR); cv.height=Math.round(H*DPR);
+}
+if(window.ResizeObserver) new ResizeObserver(resize).observe(cv.parentElement);
+window.addEventListener('resize',resize); resize();
+
+// ---------- state ----------
+const scenes=M.makeScenes();
+let sc=scenes[0], si=0;
+const S={q:[],v:[],t:0,mode:'manual',running:false,ts:0.5,L0:[],geo:null,vel:{},prev:null,stopped:false};
+const opts={chips:true,ruler:true,scales:true,auto:false};
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+
+// ---------- camera ----------
+const cam={yaw:0.5,pitch:0.2,dist:6.6,tx:0,ty:2.4,tz:0,fov:0.9};
+let cpos=[0,0,10],cf=[0,0,-1],cr=[1,0,0],cu=[0,1,0],F=500;
+const norm=v=>{const l=Math.hypot(v[0],v[1],v[2])||1;return [v[0]/l,v[1]/l,v[2]/l];};
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+function setupCam(){
+  const cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch);
+  cpos=[cam.tx+cam.dist*cp*sy,cam.ty+cam.dist*sp,cam.tz+cam.dist*cp*cy];
+  cf=norm([cam.tx-cpos[0],cam.ty-cpos[1],cam.tz-cpos[2]]);
+  cr=norm(cross(cf,[0,1,0])); cu=cross(cr,cf);
+  F=(H/2)/Math.tan(cam.fov/2);
+}
+function proj(p){
+  const dx=p[0]-cpos[0],dy=p[1]-cpos[1],dz=p[2]-cpos[2];
+  const z=dx*cf[0]+dy*cf[1]+dz*cf[2], x=dx*cr[0]+dy*cr[1]+dz*cr[2], y=dx*cu[0]+dy*cu[1]+dz*cu[2];
+  const s=F/Math.max(z,0.01);
+  return [W/2+x*s,H/2-y*s,z,s];
+}
+const depth=p=>proj(p)[2];
+
+// ---------- drawing helpers ----------
+const LIGHT=norm([0.35,0.85,0.55]);
+function shade(col,n,k){
+  const d=Math.abs(n[0]*LIGHT[0]+n[1]*LIGHT[1]+n[2]*LIGHT[2]), f=(0.42+0.58*d)*(k||1);
+  return 'rgb('+Math.min(255,col[0]*f|0)+','+Math.min(255,col[1]*f|0)+','+Math.min(255,col[2]*f|0)+')';
+}
+function poly(pts,fill,stroke,lw){
+  const ps=[]; for(const p of pts){const q=proj(p); if(q[2]<0.3) return; ps.push(q);}
+  ctx.beginPath(); ctx.moveTo(ps[0][0],ps[0][1]);
+  for(let i=1;i<ps.length;i++) ctx.lineTo(ps[i][0],ps[i][1]);
+  ctx.closePath();
+  if(fill){ctx.fillStyle=fill;ctx.fill();}
+  if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=lw||1;ctx.stroke();}
+}
+function line3(a,b,col,w,dash){
+  const A=proj(a),B=proj(b); if(A[2]<0.3||B[2]<0.3) return;
+  ctx.strokeStyle=col; ctx.lineWidth=w||1; ctx.setLineDash(dash||[]);
+  ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); ctx.stroke(); ctx.setLineDash([]);
+}
+function txt(s,x,y,size,color,align,bold){
+  ctx.font=(bold?'600 ':'')+size+'px system-ui,Segoe UI,sans-serif'; ctx.textAlign=align||'center'; ctx.textBaseline='middle';
+  ctx.lineWidth=3; ctx.strokeStyle='rgba(10,14,28,.9)'; ctx.lineJoin='round'; ctx.strokeText(s,x,y);
+  ctx.fillStyle=color||'#fff'; ctx.fillText(s,x,y);
+}
+const FACES=[[[1,0,0],[4,6,7,5]],[[-1,0,0],[0,1,3,2]],[[0,1,0],[2,3,7,6]],[[0,-1,0],[0,4,5,1]],[[0,0,1],[1,5,7,3]],[[0,0,-1],[0,2,6,4]]];
+function drawBox(c,s,col){
+  const V=[]; for(let i=0;i<8;i++) V.push([c[0]+((i&4)?1:-1)*s[0]/2,c[1]+((i&2)?1:-1)*s[1]/2,c[2]+((i&1)?1:-1)*s[2]/2]);
+  for(const f of FACES){
+    const n=f[0], ix=f[1], half=Math.abs(n[0])*s[0]/2+Math.abs(n[1])*s[1]/2+Math.abs(n[2])*s[2]/2;
+    const vis=(cpos[0]-c[0])*n[0]+(cpos[1]-c[1])*n[1]+(cpos[2]-c[2])*n[2]-half;
+    if(vis<=0) continue;
+    poly(ix.map(i=>V[i]),shade(col,n),'rgba(0,0,0,.4)',1);
+  }
+}
+function drawPulley(p){
+  const n=36, t=0.14, col=p.fixed?M.COL.fixed:M.COL.mov, cx=p.c[0], cy=p.c[1], cz=p.c[2], r=p.r;
+  const ring=(z,k)=>{const a=[];for(let i=0;i<n;i++){const th=i/n*2*PI;a.push([cx+r*k*Math.cos(th),cy+r*k*Math.sin(th),z]);}return a;};
+  const fr=ring(cz+t/2,1), bk=ring(cz-t/2,1);
+  for(let i=0;i<n;i++){
+    const j=(i+1)%n, th=(i+0.5)/n*2*PI, nn=[Math.cos(th),Math.sin(th),0];
+    const mid=[cx+r*nn[0],cy+r*nn[1],cz];
+    if((cpos[0]-mid[0])*nn[0]+(cpos[1]-mid[1])*nn[1]<=0) continue;
+    poly([fr[i],fr[j],bk[j],bk[i]],shade(col,nn,0.95));
+  }
+  const front=cpos[2]>cz+t/2, back=cpos[2]<cz-t/2;
+  if(front||back){
+    const z=front?cz+t/2:cz-t/2, nn=[0,0,front?1:-1];
+    poly(front?fr:bk,shade(col,nn),'rgba(0,0,0,.45)',1);
+    poly(ring(z,0.5),shade(col,nn,0.6),'rgba(0,0,0,.35)',1);
+    poly(ring(z,0.14),'#cfd6e6','rgba(0,0,0,.5)',1);
+  }
+}
+function drawRod(a,b){
+  const A=proj(a),B=proj(b); if(A[2]<0.3||B[2]<0.3) return;
+  ctx.strokeStyle='#9fabc6'; ctx.lineWidth=Math.max(1.5,0.05*(A[3]+B[3])/2); ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); ctx.stroke(); ctx.lineCap='butt';
+}
+function drawFloor(){
+  const x0=-4.5,x1=4.5,z0=-2.4,z1=2.4;
+  poly([[x0,0,z0],[x1,0,z0],[x1,0,z1],[x0,0,z1]],'#141d34','#2a3558',1);
+  const col='rgba(120,140,190,.16)';
+  for(let x=x0;x<=x1+1e-6;x+=0.5) line3([x,0,z0],[x,0,z1],col,1);
+  for(let z=z0;z<=z1+1e-6;z+=0.5) line3([x0,0,z],[x1,0,z],col,1);
+}
+function drawRuler(){
+  const xr=-3.6;
+  line3([xr,0,0],[xr,yT,0],'rgba(150,165,200,.55)',1.2);
+  line3([xr,yT,0],[3.6,yT,0],'rgba(92,200,255,.35)',1,[5,5]);
+  for(let y=0;y<=4.4+1e-6;y+=0.25){
+    const big=Math.abs(y*2-Math.round(y*2))<1e-6, Y=yT-y;
+    line3([xr,Y,0],[xr+(big?0.16:0.09),Y,0],'rgba(150,165,200,.7)',1);
+    if(big){const q=proj([xr-0.12,Y,0]); if(q[2]>0.3) txt(y.toFixed(1),q[0],q[1],11,'#9fb0d6','right',false);}
+  }
+  const q=proj([xr,yT+0.28,0]); if(q[2]>0.3) txt('y (m) ↓  0 = pulley-axle level',q[0]+8,q[1],11,'#7fd4ff','left',false);
+}
+function drawStrings(geo){
+  ctx.lineJoin='round'; ctx.lineCap='butt';
+  for(const str of geo.strings){
+    for(const p of str.pieces){
+      if(p.k==='seg'){
+        const A=proj(p.a),B=proj(p.b); if(A[2]<0.3||B[2]<0.3) continue;
+        ctx.strokeStyle=p.col; ctx.lineWidth=clamp(0.045*(A[3]+B[3])/2,2,7);
+        ctx.beginPath(); ctx.moveTo(A[0],A[1]); ctx.lineTo(B[0],B[1]); ctx.stroke();
+      }else{
+        const n=28; ctx.beginPath(); let ok=true, w=2;
+        for(let i=0;i<=n;i++){
+          const th=p.a0+(p.a1-p.a0)*i/n, q=proj([p.c[0]+p.r*Math.cos(th),p.c[1]+p.r*Math.sin(th),p.c[2]]);
+          if(q[2]<0.3){ok=false;break;} w=clamp(0.045*q[3],2,7);
+          if(i===0) ctx.moveTo(q[0],q[1]); else ctx.lineTo(q[0],q[1]);
+        }
+        if(ok){ctx.strokeStyle='#cdd5e8'; ctx.lineWidth=w; ctx.stroke();}
+      }
+    }
+  }
+}
+const sgn=d=>(d>=0?'+':'−')+fmt(Math.abs(d),3);
+function drawScales(geo,pass){
+  if(!opts.scales||!S.ref) return;
+  geo.masses.forEach((m,i)=>{
+    const b=geo.bodies[i]; if(!b) return;
+    const x=m.x, zr=-0.75-0.3*i, c='rgb('+m.col.map(v=>Math.min(255,v+60)).join(',')+')';
+    const hy=yT-b.y, d=b.y-(S.ref[b.key]!==undefined?S.ref[b.key]:b.y), moved=Math.abs(d)>5e-4;
+    // scale body: vertical bar with 1 cm-resolution style ticks every 0.1 m
+    if(pass==='back'){
+      line3([x,0,zr],[x,yT,zr],c,2.5);
+      line3([x-0.1,0,zr],[x+0.1,0,zr],c,2);
+      for(let n=0;n<=44;n++){
+        const Y=yT-n*0.1, major=n%5===0;
+        line3([x,Y,zr],[x+(major?0.13:0.07),Y,zr],c,1);
+        if(major){const q=proj([x+0.16,Y,zr]); if(q[2]>0.3) txt((n/10).toFixed(1),q[0],q[1],9.5,c,'left',false);}
+      }
+      return;
+    }
+    // leader from the measured point to the scale, then pointer
+    line3([x,hy,0],[x,hy,zr],c,1,[3,3]);
+    // zero marker + displacement span
+    if(moved){
+      const hr=yT-(S.ref[b.key]);
+      line3([x-0.16,hr,zr],[x+0.3,hr,zr],'#ffffff',1.6,[4,3]);
+      line3([x-0.1,hr,zr],[x-0.1,hy,zr],'#ffffff',2.5);
+    }
+    poly([[x,hy,zr],[x-0.22,hy+0.08,zr],[x-0.22,hy-0.08,zr]],c,'#000',1);
+    // readout under the scale
+    const q=proj([x,yT,zr]); if(q[2]>0.3){
+      txt('scale '+m.label,q[0],q[1]-11,11.5,c,'center',true);
+    }
+  });
+}
+function drawReadouts(geo){
+  if(!opts.scales||!S.ref) return;
+  const n=geo.masses.length, x=W-14, y0=H-26-(n-1)*19;
+  ctx.font='600 12px system-ui,sans-serif'; const bw2=250, bx=x-bw2-8, by=y0-19;
+  ctx.fillStyle='rgba(16,22,40,.82)'; ctx.strokeStyle='#2a3558'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.rect(bx,by,bw2+16,n*19+22); ctx.fill(); ctx.stroke();
+  txt('block scales   (y from axle level, ↓ +)',bx+8,by+9,10.5,'#97a3c0','left',false);
+  geo.masses.forEach((m,i)=>{
+    const b=geo.bodies[i]; if(!b) return;
+    const c='rgb('+m.col.map(v=>Math.min(255,v+60)).join(',')+')', d=b.y-(S.ref[b.key]!==undefined?S.ref[b.key]:b.y), mv=Math.abs(d)>5e-4;
+    const yy=y0+i*19+4;
+    ctx.fillStyle=c; ctx.fillRect(bx+8,yy-5,10,10);
+    txt(m.label+'  y = '+fmt(b.y,3),bx+24,yy,12,c,'left',true);
+    txt('Δy = '+sgn(d)+' m '+(mv?(d>0?'↓':'↑'):''),x,yy,12,'#fff','right',false);
+  });
+}
+function drawLabels(geo){
+  if(opts.chips){
+    for(const str of geo.strings) for(const p of str.pieces){
+      if(p.k!=='seg') continue;
+      const q=proj([(p.a[0]+p.b[0])/2,(p.a[1]+p.b[1])/2,0.0]); if(q[2]<0.3) continue;
+      const lab=p.label.replace('ℓ','').replace('_','');
+      ctx.beginPath(); ctx.arc(q[0]+11,q[1],9,0,2*PI); ctx.fillStyle=p.col; ctx.fill();
+      ctx.lineWidth=1; ctx.strokeStyle='rgba(0,0,0,.5)'; ctx.stroke();
+      ctx.font='600 11px system-ui,sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillStyle='#10141f'; ctx.fillText(lab,q[0]+11,q[1]+0.5);
+    }
+  }
+  for(const m of geo.masses){
+    const q=proj([m.x,m.top-m.h/2,m.w/2+0.02]); if(q[2]<0.3) continue;
+    const s=clamp(0.2*q[3],10,16);
+    txt(m.label,q[0],q[1]-s*0.55,s+1,'#fff','center',true);
+    txt(m.m.toFixed(1)+' kg',q[0],q[1]+s*0.7,s-1,'#e7ecf8','center',false);
+  }
+  for(const p of geo.pulleys){
+    const q=proj([p.c[0],p.c[1]+p.r*0.0,0.09]); if(q[2]<0.3) continue;
+    const s=clamp(0.085*q[3],9,13);
+    txt(p.label,q[0],q[1],s,'#10141f','center',true);
+  }
+}
+function render(){
+  const geo=S.geo; if(!geo) return;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  const gr=ctx.createLinearGradient(0,0,0,H); gr.addColorStop(0,'#1a2440'); gr.addColorStop(1,'#0c1120');
+  ctx.fillStyle=gr; ctx.fillRect(0,0,W,H);
+  setupCam();
+  drawFloor();
+  if(opts.ruler) drawRuler();
+  drawScales(geo,'back');
+  for(const m of geo.masses){ const hw=m.w*0.62; poly([[m.x-hw+0.14,0.004,-hw],[m.x+hw+0.14,0.004,-hw],[m.x+hw+0.14,0.004,hw],[m.x-hw+0.14,0.004,hw]],'rgba(0,0,0,.30)'); }
+  const items=[];
+  const lateBoxes=[];
+  for(const b of geo.boxes){ if(cpos[2]>=b.c[2]) drawBox(b.c,b.s,b.col); else lateBoxes.push(b); }   // plates/beam sit behind the machinery when seen from the front
+  for(const m of geo.masses){ const c=[m.x,m.top-m.h/2,0]; items.push({z:depth(c),fn:()=>drawBox(c,[m.w,m.h,m.w],m.col)}); }
+  for(const p of geo.pulleys) items.push({z:depth(p.c),fn:()=>drawPulley(p)});
+  items.sort((a,b)=>b.z-a.z);
+  for(const it of items) it.fn();
+  for(const b of lateBoxes) drawBox(b.c,b.s,b.col);
+  for(const r of geo.rods) drawRod(r.a,r.b);
+  for(const d of geo.dots){ const q=proj(d.p); if(q[2]>0.3){ctx.beginPath();ctx.arc(q[0],q[1],Math.max(3,0.05*q[3]),0,2*PI);ctx.fillStyle='#e8edf8';ctx.fill();ctx.strokeStyle='#111';ctx.lineWidth=1;ctx.stroke();} }
+  drawStrings(geo);
+  drawScales(geo,'front');
+  drawLabels(geo);
+  drawReadouts(geo);
+}
+
+// ---------- model glue ----------
+const totalLen=str=>str.pieces.reduce((s,p)=>s+M.plen(p),0);
+function showMsg(t,ms){const e=$('#msg');e.textContent=t;e.style.display='block';clearTimeout(showMsg.h);if(ms)showMsg.h=setTimeout(()=>{e.style.display='none';},ms);}
+function hideMsg(){$('#msg').style.display='none';}
+function refreshGeo(){S.geo=sc.derive(S.q);}
+function reset(){
+  S.q=sc.q0(); S.v=S.q.map(()=>0); S.t=0; S.stopped=false; S.running=false; S.prev=null; S.vel={};
+  refreshGeo(); S.L0=S.geo.strings.map(totalLen); S.ref=Object.fromEntries(S.geo.bodies.map(b=>[b.key,b.y])); hideMsg(); syncUI();
+}
+function ensureFeasible(){
+  if(sc.feasible(S.q)) return;
+  const q0=sc.q0(), t=S.q.slice(); let lo=0,hi=1;
+  for(let i=0;i<30;i++){const mid=(lo+hi)/2; const qq=q0.map((a,j)=>a+mid*(t[j]-a)); if(sc.feasible(qq)) lo=mid; else hi=mid;}
+  S.q=q0.map((a,j)=>a+lo*(t[j]-a)); S.v=S.q.map(()=>0);
+}
+function setDriver(i,val){
+  if(S.running){S.running=false;}
+  S.stopped=false; hideMsg(); S.v=S.q.map(()=>0);
+  const qt=sc.drivers[i].set(S.q,val); let lo=0,hi=1;
+  if(sc.feasible(qt)) lo=1; else for(let it=0;it<30;it++){const mid=(lo+hi)/2; const qq=S.q.map((a,j)=>a+mid*(qt[j]-a)); if(sc.feasible(qq)) lo=mid; else hi=mid;}
+  S.q=S.q.map((a,j)=>a+lo*(qt[j]-a));
+  if(lo<1) showMsg('End stop — a mass would hit the floor or another part of the machine.',1400);
+  refreshGeo(); syncSliders(); syncRun();
+}
+function physStep(h){
+  const a=sc.accel(S.q), q=S.q, v=S.v;
+  const at=s=>q.map((x,j)=>x+v[j]*h*s+0.5*a[j]*h*h*s*s);
+  const nq=at(1);
+  if(sc.feasible(nq)){ S.q=nq; S.v=v.map((x,j)=>x+a[j]*h); S.t+=h; return true; }
+  let lo=0,hi=1; for(let i=0;i<24;i++){const mid=(lo+hi)/2; if(sc.feasible(at(mid))) lo=mid; else hi=mid;}
+  S.q=at(lo); S.v=q.map(()=>0); S.t+=h*lo; S.stopped=true; S.running=false;
+  showMsg('End stop reached — a mass hit the floor or a pulley. Reset, or drag a slider to move on.',0);
+  return false;
+}
+
+// ---------- UI ----------
+function buildTabs(){
+  const el=$('#tabs'); el.innerHTML='';
+  scenes.forEach((s,i)=>{const b=document.createElement('button'); b.textContent=s.title; b.className=i===si?'on':''; b.onclick=()=>loadScene(i); el.appendChild(b);});
+}
+function buildDrivers(){
+  const el=$('#drivers'); el.innerHTML='';
+  sc.drivers.forEach((d,i)=>{
+    const w=document.createElement('div'); w.className='sl';
+    w.innerHTML='<label>'+d.label+'</label><output id="dv'+i+'"></output><input type="range" id="dr'+i+'" min="0.3" max="4.2" step="0.005">';
+    el.appendChild(w);
+    w.querySelector('input').addEventListener('input',e=>setDriver(i,parseFloat(e.target.value)));
+  });
+  syncSliders();
+}
+function syncSliders(){
+  sc.drivers.forEach((d,i)=>{const v=d.get(S.q), r=$('#dr'+i), o=$('#dv'+i); if(r&&document.activeElement!==r) r.value=v; else if(r) r.value=v; if(o) o.textContent=fmt(v,2)+' m';});
+}
+function buildParams(){
+  const el=$('#params'); el.innerHTML='';
+  for(const p of sc.params){
+    if(p.type==='choice'){
+      const w=document.createElement('div'); w.innerHTML='<div style="color:#cdd5ea">'+p.label+'</div><div class="choice"></div>';
+      const box=w.querySelector('.choice');
+      for(const [val,lab] of p.options){const b=document.createElement('button'); b.textContent=lab; b.className=sc.P[p.id]===val?'on':''; b.onclick=()=>{sc.P[p.id]=val; changed(p.id); buildParams();}; box.appendChild(b);}
+      el.appendChild(w);
+    }else{
+      const w=document.createElement('div'); w.className='sl';
+      w.innerHTML='<label>'+p.label+'</label><output>'+fmt(sc.P[p.id],p.step<1?1:0)+p.unit+'</output><input type="range" min="'+p.min+'" max="'+p.max+'" step="'+p.step+'" value="'+sc.P[p.id]+'">';
+      const inp=w.querySelector('input'), out=w.querySelector('output');
+      inp.addEventListener('input',()=>{sc.P[p.id]=parseFloat(inp.value); out.textContent=fmt(sc.P[p.id],p.step<1?1:0)+p.unit; changed(p.id);});
+      el.appendChild(w);
+    }
+  }
+}
+function changed(id){
+  if(sc.onParam&&sc.onParam(id)){reset(); buildDrivers(); return;}
+  ensureFeasible(); refreshGeo(); syncSliders();
+}
+function syncRun(){
+  $('#mManual').className=S.mode==='manual'?'on':''; $('#mPhys').className=S.mode==='physics'?'on':'';
+  const b=$('#bRun'); b.disabled=S.mode!=='physics'; b.textContent=S.running?'❚❚ Pause':'▶ Release';
+}
+function syncUI(){ buildTabs(); $('#desc').innerHTML=sc.desc; buildParams(); buildDrivers(); syncRun(); }
+function loadScene(i){ si=i; sc=scenes[i]; reset(); }
+
+$('#mManual').onclick=()=>{S.mode='manual'; S.running=false; S.v=S.q.map(()=>0); syncRun();};
+$('#mPhys').onclick=()=>{S.mode='physics'; syncRun();};
+$('#bRun').onclick=()=>{ if(S.mode!=='physics') return; if(S.stopped) reset(); S.running=!S.running; syncRun(); hideMsg(); };
+$('#bReset').onclick=()=>reset();
+$('#ts').addEventListener('input',e=>{S.ts=parseFloat(e.target.value); $('#tsO').textContent='×'+S.ts.toFixed(2);});
+$('#oChips').onchange=e=>opts.chips=e.target.checked;
+$('#oRuler').onchange=e=>opts.ruler=e.target.checked;
+$('#oScales').onchange=e=>opts.scales=e.target.checked;
+$('#bZero').onclick=()=>{S.ref=Object.fromEntries(S.geo.bodies.map(b=>[b.key,b.y]));};
+$('#oAuto').onchange=e=>opts.auto=e.target.checked;
+$('#vFront').onclick=()=>{cam.yaw=0;cam.pitch=0.0;cam.dist=6.6;cam.tx=0;cam.ty=2.4;cam.tz=0;};
+$('#v3d').onclick=()=>{cam.yaw=0.5;cam.pitch=0.2;cam.dist=6.6;cam.tx=0;cam.ty=2.4;cam.tz=0;};
+window.addEventListener('keydown',e=>{
+  if(e.target&&e.target.tagName==='INPUT'&&e.target.type!=='checkbox'&&e.key!==' ') return;
+  if(e.key===' '){e.preventDefault(); if(S.mode!=='physics'){S.mode='physics';} $('#bRun').click();}
+  else if(e.key==='r'||e.key==='R') reset();
+});
+
+// ---------- pointer / camera control ----------
+const ptrs=new Map(); let lastD=0;
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('pointerdown',e=>{
+  cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button}); cv.classList.add('drag');
+  if(ptrs.size===2){const a=[...ptrs.values()]; lastD=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);}
+});
+cv.addEventListener('pointermove',e=>{
+  const p=ptrs.get(e.pointerId); if(!p) return;
+  const dx=e.clientX-p.x, dy=e.clientY-p.y; p.x=e.clientX; p.y=e.clientY;
+  if(ptrs.size===2){const a=[...ptrs.values()], d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y); if(lastD>0&&d>0) cam.dist=clamp(cam.dist*lastD/d,4,26); lastD=d; return;}
+  if(p.b===2||e.shiftKey){
+    const k=cam.dist/F;
+    cam.tx+=cu[0]*dy*k-cr[0]*dx*k; cam.ty+=cu[1]*dy*k-cr[1]*dx*k; cam.tz+=cu[2]*dy*k-cr[2]*dx*k;
+  }else{ cam.yaw-=dx*0.007; cam.pitch=clamp(cam.pitch+dy*0.006,-0.05,1.45); }
+});
+const up=e=>{ptrs.delete(e.pointerId); if(!ptrs.size) cv.classList.remove('drag');};
+cv.addEventListener('pointerup',up); cv.addEventListener('pointercancel',up);
+cv.addEventListener('wheel',e=>{e.preventDefault(); cam.dist=clamp(cam.dist*Math.exp(e.deltaY*0.0012),4,26);},{passive:false});
+
+// ---------- ledger / tables ----------
+function updatePanels(){
+  const geo=S.geo; if(!geo) return;
+  // equations
+  $('#eq').innerHTML=sc.eq(S.q,S.L0).map(s=>'<div>'+s+'</div>').join('');
+  // ledger
+  let h='';
+  geo.strings.forEach((str,si2)=>{
+    const tot=totalLen(str), L=S.L0[si2], res=tot-L;
+    let bar='', rows='', wr=0, nw=0;
+    for(const p of str.pieces){
+      const l=M.plen(p);
+      if(p.k==='seg'){
+        bar+='<i style="flex:'+Math.max(l,0)+' 1 0px;background:'+p.col+'" title="'+p.label+'"></i>';
+        rows+='<tr><td><span class="sw" style="background:'+p.col+'"></span>'+p.label+'</td><td class="ex">= '+p.expr+'</td><td class="n">'+fmt(l)+'</td></tr>';
+      }else{ bar+='<i class="w" style="flex:'+l+' 1 0px" title="wrap on pulley"></i>'; wr+=l; nw++; }
+    }
+    rows+='<tr><td><span class="sw w"></span>wrapped on pulley'+(nw>1?'s':'')+'</td><td class="ex">'+nw+' × half-turn (constant)</td><td class="n">'+fmt(wr)+'</td></tr>';
+    h+='<div class="str"><div class="strt">'+str.name+'</div><div class="bar">'+bar+'</div><table>'+rows+'</table>'+
+      '<div class="sum">Σ = <b>'+fmt(tot)+'</b> m &nbsp;·&nbsp; string length L = '+fmt(L)+' m &nbsp;·&nbsp; '+
+      '<span class="'+(Math.abs(res)<1e-6?'ok':'bad')+'">residual '+fmt(res,6)+' m '+(Math.abs(res)<1e-6?'✓':'✗')+'</span></div></div>';
+  });
+  $('#ledger').innerHTML=h;
+  // velocity checks
+  $('#vel').innerHTML=sc.checks.map(c=>{const val=c.f(S.vel), good=Math.abs(val)<0.03, lab=c.labelFn?c.labelFn():c.label;
+    return '<tr><td>'+lab+' <span style="color:var(--mute)">(should be 0)</span></td><td class="n">'+fmt(val)+' m/s</td><td class="'+(good?'ok':'bad')+'">'+(good?'✓':'…')+'</td></tr>';}).join('');
+  // bodies
+  $('#bodies').innerHTML='<tr><td style="color:var(--mute)">body</td><td class="n" style="color:var(--mute)">y (m, ↓)</td><td class="n" style="color:var(--mute)">Δy (m)</td><td class="n" style="color:var(--mute)">v (m/s, ↓)</td></tr>'+
+    geo.bodies.map(b=>{const d=b.y-(S.ref&&S.ref[b.key]!==undefined?S.ref[b.key]:b.y); return '<tr><td>'+b.name+'</td><td class="n">'+fmt(b.y)+'</td><td class="n">'+sgn(d)+'</td><td class="n">'+fmt(S.vel[b.key]||0)+'</td></tr>';}).join('');
+  $('#pred').innerHTML=sc.info(S.q).map(s=>'<div>'+s+'</div>').join('');
+  $('#hudInfo').innerHTML=(S.mode==='physics'?'<b>Physics</b> ×'+S.ts.toFixed(2)+' · t = '+S.t.toFixed(2)+' s':'<b>Manual</b> · drag the sliders');
+  syncSliders();
+}
+
+// ---------- main loop ----------
+let last=performance.now(), acc=0;
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(S.mode==='physics'&&S.running){
+    let rem=dt*S.ts;
+    while(rem>1e-9&&S.running){const h=Math.min(rem,1/240); physStep(h); rem-=h;}
+    if(!S.running) syncRun();
+  }
+  if(opts.auto&&!ptrs.size) cam.yaw+=0.004;
+  refreshGeo();
+  if(dt>0){
+    if(!S.prev) S.prev={};
+    for(const b of S.geo.bodies){
+      const p=S.prev[b.key];
+      if(p===undefined) S.vel[b.key]=0; else S.vel[b.key]=0.65*(S.vel[b.key]||0)+0.35*((b.y-p)/dt);
+      S.prev[b.key]=b.y;
+    }
+  }
+  acc+=dt; if(acc>0.08){acc=0; updatePanels();}
+  render();
+  requestAnimationFrame(frame);
+}
+loadScene(0);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

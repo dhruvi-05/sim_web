@@ -1,0 +1,1256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rotating Liquid Lab</title>
+<style>
+:root{
+  --bg:#0c1118; --panel:#131a24; --panel2:#18212d; --line:#243145; --text:#e7edf5; --mut:#8b9bb0;
+  --acc:#4cc2ff; --warn:#ffb454; --bad:#ff6b6b; --ok:#3ddc84;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);
+  font:13px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 360px;height:100vh}
+#left{display:flex;flex-direction:column;min-width:0;min-height:0}
+#stage{position:relative;flex:1;min-height:260px;background:radial-gradient(120% 90% at 50% 0%,#17212f 0%,#0c1118 70%)}
+#gl{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl:active{cursor:grabbing}
+#nogl[hidden]{display:none}
+#nogl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--bad)}
+#hud{position:absolute;left:12px;top:12px;width:300px;background:rgba(14,20,29,.82);backdrop-filter:blur(6px);
+  border:1px solid var(--line);border-radius:10px;padding:10px 12px;pointer-events:none}
+#hud h1{font-size:14px;margin:0 0 2px;letter-spacing:.2px}
+#hud .sub{color:var(--mut);font-size:11px;margin-bottom:8px}
+#status{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;min-height:20px}
+.chip{font-size:10.5px;padding:2px 7px;border-radius:999px;border:1px solid var(--line);background:#101722;color:var(--mut)}
+.chip.on{color:#06121c;background:var(--acc);border-color:var(--acc);font-weight:600}
+.chip.warn{color:#1b1100;background:var(--warn);border-color:var(--warn);font-weight:600}
+.chip.bad{color:#1d0707;background:var(--bad);border-color:var(--bad);font-weight:600}
+.chip.ok{color:#04150b;background:var(--ok);border-color:var(--ok);font-weight:600}
+dl.kv{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:0}
+dl.kv dt{color:var(--mut);white-space:nowrap} dl.kv dd{margin:0;text-align:right;font-family:var(--mono);font-size:11.5px;white-space:nowrap}
+dl.kv .sep{grid-column:1/-1;height:1px;background:var(--line);margin:4px 0}
+#viewbar{position:absolute;right:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:60%}
+button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;
+  padding:5px 10px;cursor:pointer}
+button:hover{border-color:var(--acc)} button.active{background:var(--acc);color:#06121c;border-color:var(--acc);font-weight:600}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#labels span{position:absolute;transform:translate(-50%,-120%);font:600 11px var(--mono);padding:1px 5px;border-radius:5px;
+  background:rgba(8,12,18,.78);border:1px solid currentColor;white-space:nowrap}
+#charts{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px;background:var(--panel);border-top:1px solid var(--line)}
+.chartbox{min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 8px}
+.chdr{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--mut);margin-bottom:2px;flex-wrap:wrap}
+.chdr b{color:var(--text)}
+select,input[type=number]{font:inherit;color:var(--text);background:#0e1520;border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+.chartbox canvas{display:block;width:100%;height:150px}
+#panel{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:12px 14px 24px}
+#panel dl.kv{grid-template-columns:minmax(0,1fr) auto}#panel dl.kv dt{white-space:normal}#panel dl.kv dd{white-space:normal}
+#panel h2{font-size:15px;margin:0 0 2px} #panel .lead{color:var(--mut);font-size:11.5px;margin:0 0 10px}
+details{border:1px solid var(--line);border-radius:10px;margin:0 0 10px;background:var(--panel2)}
+summary{cursor:pointer;padding:8px 12px;font-weight:600;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:"▾";color:var(--mut)} details:not([open]) summary::after{content:"▸"}
+.sec{padding:2px 12px 10px}
+.row{margin:8px 0}
+.rl{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.rl label{color:var(--text)} .rl output{font-family:var(--mono);color:var(--acc)}
+.rc{display:flex;gap:6px;align-items:center}
+input[type=range]{flex:1;accent-color:var(--acc);min-width:0}
+button.sw{padding:2px 8px;min-width:30px}
+.row.off{opacity:.38}
+.row.off input,.row.off button{pointer-events:none}
+.hint{color:var(--mut);font-size:11px;margin:3px 0 0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.field{display:flex;flex-direction:column;gap:3px;margin:8px 0} .field>span{color:var(--mut);font-size:11.5px}
+.field select{width:100%}
+label.chk{display:flex;align-items:center;gap:8px;margin:5px 0;cursor:pointer}
+label.chk i{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;background:transparent}
+.seg button.active{background:var(--acc);color:#06121c}
+.note{font-size:11px;color:var(--mut);border-left:3px solid var(--line);padding-left:8px;margin:8px 0}
+@media (max-width:900px){
+  html,body{height:auto}
+  #app{display:block;height:auto}
+  #stage{height:68vh;min-height:360px;flex:none}
+  #hud{width:210px;font-size:11px} #viewbar{max-width:55%}
+  #charts{grid-template-columns:1fr}
+  #panel{border-left:0;border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <section id="left">
+    <div id="stage">
+      <canvas id="gl"></canvas>
+      <div id="labels"></div>
+      <div id="hud">
+        <h1>Rotating Liquid Lab</h1>
+        <div class="sub">Free surface of a liquid in a spinning container</div>
+        <div id="status"></div>
+        <dl class="kv" id="readouts"></dl>
+      </div>
+      <div id="viewbar"></div>
+      <div id="nogl" hidden>WebGL is not available in this browser, so the 3D view cannot be shown.<br>Try a current version of Chrome, Edge, Firefox or Safari.</div>
+    </div>
+    <div id="charts">
+      <div class="chartbox">
+        <div class="chdr"><b>Cross-section through the axis</b><span>(dashed = at rest)</span></div>
+        <canvas id="cProfile"></canvas>
+      </div>
+      <div class="chartbox">
+        <div class="chdr"><b>Effect of</b><select id="chParam"></select><select id="chMode"><option value="h">liquid levels</option><option value="p">floor pressure</option></select></div>
+        <canvas id="cEffect"></canvas>
+      </div>
+    </div>
+  </section>
+  <aside id="panel"></aside>
+</div>
+<script>/* Rotating-liquid physics (all lengths in cm, g in m/s^2, omega in rad/s).
+ *
+ * Rigid-body rotation of a liquid about a vertical axis gives a paraboloidal
+ * free surface:   z(r) = z0 + k r^2 ,   k = w^2 / (2 g)   (here in cm^-1: w^2/(200 g))
+ * where r is the horizontal distance from the rotation axis and z0 the height
+ * of the (possibly virtual) vertex. z0 follows from conserving liquid volume:
+ *     V = integral over the container cross-section of clamp(z0 + k r^2, 0, cap)
+ * (clamp at 0 = dry floor; cap = H for a closed lid, infinity for an open top).
+ * An open container that would exceed the rim spills until the highest wall
+ * point sits exactly at the rim.
+ */
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.RotPhysics = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+  var TWO_PI = Math.PI * 2;
+
+  function polyRho(poly, th) {
+    var c = Math.cos(th), s = Math.sin(th), best = Infinity;
+    for (var i = 0; i < poly.length; i++) {
+      var P = poly[i], Q = poly[(i + 1) % poly.length];
+      var dx = Q[0] - P[0], dz = Q[1] - P[1];
+      var D = -c * dz + s * dx;
+      if (Math.abs(D) < 1e-12) continue;
+      var t = (-P[0] * dz + dx * P[1]) / D;
+      var u = (c * P[1] - s * P[0]) / D;
+      if (t > 1e-9 && u >= -1e-9 && u <= 1 + 1e-9 && t < best) best = t;
+    }
+    return best;
+  }
+
+  function makeShape(type, A, B) {
+    var s = { type: type, A: A, B: B };
+    if (type === 'cyl') {
+      var R = A / 2;
+      s.R = R; s.area = Math.PI * R * R; s.poly = null;
+      s.rho = function () { return R; };
+    } else if (type === 'box') {
+      var hw = A / 2, hd = B / 2;
+      s.hw = hw; s.hd = hd; s.area = A * B;
+      s.poly = [[hw, -hd], [hw, hd], [-hw, hd], [-hw, -hd]];
+      s.rho = function (th) {
+        var c = Math.abs(Math.cos(th)), sn = Math.abs(Math.sin(th));
+        var a = c > 1e-12 ? hw / c : Infinity, b = sn > 1e-12 ? hd / sn : Infinity;
+        return Math.min(a, b);
+      };
+    } else { // hex prism, flats facing +/-x
+      var Rh = A / 2, poly = [];
+      for (var k = 0; k < 6; k++) {
+        var an = (30 + 60 * k) * Math.PI / 180;
+        poly.push([Rh * Math.cos(an), Rh * Math.sin(an)]);
+      }
+      s.R = Rh; s.poly = poly; s.area = 1.5 * Math.sqrt(3) * Rh * Rh;
+      s.rho = function (th) { return polyRho(poly, th); };
+    }
+    s.xb = s.rho(0);
+    s.rmaxAxis = function (e) {
+      if (type === 'cyl') return s.R + e;
+      var m = 0;
+      for (var i = 0; i < s.poly.length; i++) m = Math.max(m, Math.hypot(s.poly[i][0] + e, s.poly[i][1]));
+      return m;
+    };
+    return s;
+  }
+
+  // Polar quadrature grid over the cross-section (sectors x rings).
+  function makeGrid(shape, e, N, M) {
+    N = N || 120; M = M || 48;
+    var n = N * M;
+    var x = new Float64Array(n), z = new Float64Array(n), a = new Float64Array(n);
+    var w = new Float64Array(n), ra = new Float64Array(n), r2 = new Float64Array(n);
+    var dth = TWO_PI / N, tot = 0, j, i, idx;
+    for (j = 0; j < N; j++) {
+      var th = (j + 0.5) * dth, c = Math.cos(th), s = Math.sin(th), rho = shape.rho(th);
+      for (i = 0; i < M; i++) {
+        var s0 = i / M, s1 = (i + 1) / M;
+        var A = 0.5 * dth * rho * rho * (s1 * s1 - s0 * s0);
+        var rc = (2 / 3) * rho * (s1 * s1 * s1 - s0 * s0 * s0) / (s1 * s1 - s0 * s0);
+        idx = j * M + i;
+        x[idx] = rc * c; z[idx] = rc * s; a[idx] = A; w[idx] = Math.sqrt(A); tot += A;
+      }
+    }
+    var f = shape.area / tot, sf = Math.sqrt(f);
+    for (idx = 0; idx < n; idx++) {
+      a[idx] *= f; w[idx] *= sf;
+      var dx = x[idx] + e;
+      r2[idx] = dx * dx + z[idx] * z[idx];
+      ra[idx] = Math.sqrt(r2[idx]);
+    }
+    return { n: n, x: x, z: z, a: a, w: w, ra: ra, r2: r2, e: e, area: shape.area };
+  }
+
+  // mean of max(0, v + slope*u) for u uniform over a cell; hw = half the spread of values.
+  function meanPos(v, hw) {
+    if (hw < 1e-12) return v > 0 ? v : 0;
+    if (v >= hw) return v;
+    if (v <= -hw) return 0;
+    var t = v + hw;
+    return t * t / (4 * hw);
+  }
+
+  function volumeAt(grid, z0, k, cap) {
+    var sum = 0, n = grid.n, a = grid.a, r2 = grid.r2, ra = grid.ra, w = grid.w;
+    var capped = cap !== Infinity;
+    for (var i = 0; i < n; i++) {
+      var v = z0 + k * r2[i];
+      var hw = k * ra[i] * w[i];
+      var p = meanPos(v, hw);
+      if (capped) p -= meanPos(v - cap, hw);
+      sum += a[i] * p;
+    }
+    return sum;
+  }
+
+  function centroidAt(grid, z0, k, cap) {
+    var n = grid.n, a = grid.a, r2 = grid.r2, ra = grid.ra, w = grid.w, x = grid.x, z = grid.z;
+    var capped = cap !== Infinity, sv = 0, sx = 0, sz = 0;
+    for (var i = 0; i < n; i++) {
+      var v = z0 + k * r2[i];
+      var hw = k * ra[i] * w[i];
+      var p = meanPos(v, hw);
+      if (capped) p -= meanPos(v - cap, hw);
+      var m = a[i] * p;
+      sv += m; sx += m * (x[i] + grid.e); sz += m * z[i];
+    }
+    return sv > 0 ? [sx / sv, sz / sv] : [0, 0];
+  }
+
+  function solveZ0(grid, V, k, cap, H, rmax) {
+    var lo = -k * rmax * rmax - 2, hi = H + 2;
+    for (var it = 0; it < 44; it++) {
+      var mid = 0.5 * (lo + hi);
+      if (volumeAt(grid, mid, k, cap) < V) lo = mid; else hi = mid;
+    }
+    return 0.5 * (lo + hi);
+  }
+
+  /* P: {omega, g, rho, H, fill, e, lid}; Vin: retained volume (cm^3) or null */
+  function solve(P, shape, grid, Vin) {
+    var k = P.omega * P.omega / (200 * P.g);
+    var H = P.H, cap = P.lid ? H : Infinity;
+    var V0 = shape.area * H * P.fill / 100;
+    var V = (Vin == null || Vin > V0) ? V0 : Vin;
+    var rmax = shape.rmaxAxis(P.e);
+    var z0 = solveZ0(grid, V, k, cap, H, rmax);
+    var spilling = false;
+    if (!P.lid && z0 + k * rmax * rmax > H + 1e-9) {
+      z0 = H - k * rmax * rmax;
+      V = volumeAt(grid, z0, k, Infinity);
+      spilling = true;
+    }
+    var rim = z0 + k * rmax * rmax;                // surface height at farthest wall point
+    var dryR = (z0 < 0 && k > 0) ? Math.sqrt(-z0 / k) : 0;
+    var cen = centroidAt(grid, z0, k, cap);
+    var rcm = Math.hypot(cen[0], cen[1]) / 100;    // m, centroid distance from axis
+    var mass = P.rho * V * 1e-6;
+    var w2 = P.omega * P.omega;
+    return {
+      k: k, z0: z0, rim: rim, rmax: rmax, V: V, V0: V0, spilledVol: V0 - V, spilling: spilling,
+      dryR: dryR, dry: z0 < 0, touchesLid: !!P.lid && rim > H + 1e-9,
+      mass: mass, rcm: rcm, Fh: mass * w2 * rcm,
+      weight: mass * P.g,
+      slopeDeg: Math.atan(2 * k * rmax) * 180 / Math.PI,
+      geff: Math.sqrt(P.g * P.g + Math.pow(w2 * rmax / 100, 2)),
+      pEdge: P.rho * P.g * rim / 100,                 // Pa, floor at farthest wall point
+      pCentre: P.rho * P.g * Math.max(z0, 0) / 100    // Pa, floor at the axis
+    };
+  }
+
+  function criticalOmegas(P, shape, grid) {
+    var V0 = shape.area * P.H * P.fill / 100, rmax = shape.rmaxAxis(P.e), H = P.H;
+    function kOf(w) { return w * w / (200 * P.g); }
+    function z0Of(w, cap) { return solveZ0(grid, V0, kOf(w), cap, H, rmax); }
+    var WHI = 300;
+    function root(f) { // f decreasing from >0 at 0 to <0 at WHI
+      if (f(WHI) > 0) return Infinity;
+      var lo = 0, hi = WHI;
+      for (var i = 0; i < 26; i++) { var m = 0.5 * (lo + hi); if (f(m) > 0) lo = m; else hi = m; }
+      return 0.5 * (lo + hi);
+    }
+    var dry = root(function (w) { return z0Of(w, P.lid ? H : Infinity); });
+    var rim = root(function (w) { return H - (z0Of(w, Infinity) + kOf(w) * rmax * rmax); });
+    return { dry: dry, rim: rim };
+  }
+
+  return {
+    makeShape: makeShape, makeGrid: makeGrid, volumeAt: volumeAt, solveZ0: solveZ0,
+    solve: solve, criticalOmegas: criticalOmegas, polyRho: polyRho
+  };
+});
+</script>
+<script>(function () {
+'use strict';
+const RP = window.RotPhysics;
+const $ = (s, r) => (r || document).querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const fmt = (v, d) => Number.isFinite(v) ? v.toFixed(d === undefined ? 1 : d) : '—';
+const TAU = Math.PI * 2;
+
+/* ===================================================================== parameters */
+const PARAMS = {
+  omega: { label: 'Angular velocity ω',        unit: 'rad/s', min: 0,   max: 30,    step: 0.1,  dp: 1 },
+  tau:   { label: 'Spin-up time constant τ',   unit: 's',     min: 0,   max: 6,     step: 0.05, dp: 2 },
+  g:     { label: 'Gravity g',                 unit: 'm/s²',  min: 0.5, max: 30,    step: 0.01, dp: 2 },
+  rho:   { label: 'Liquid density ρ',          unit: 'kg/m³', min: 500, max: 14000, step: 10,   dp: 0 },
+  fill:  { label: 'Fill level',                unit: '%',     min: 5,   max: 95,    step: 1,    dp: 0 },
+  sizeA: { label: 'Diameter',                  unit: 'cm',    min: 8,   max: 40,    step: 0.5,  dp: 1 },
+  sizeB: { label: 'Depth (cuboid only)',       unit: 'cm',    min: 8,   max: 40,    step: 0.5,  dp: 1 },
+  H:     { label: 'Container height',          unit: 'cm',    min: 10,  max: 50,    step: 0.5,  dp: 1 },
+  e:     { label: 'Axis offset from centre',   unit: 'cm',    min: 0,   max: 15,    step: 0.5,  dp: 1 }
+};
+const DEFAULTS = { type: 'cyl', sizeA: 20, sizeB: 20, H: 25, fill: 40, e: 0, omega: 12, g: 9.81, rho: 1000, tau: 0, lid: false };
+const SIZE_LABEL = { cyl: 'Diameter', box: 'Width', hex: 'Width across corners' };
+const LIQUIDS = {
+  water:   { name: 'Water',      rho: 1000,  color: [0.22, 0.60, 0.95], alpha: 0.36 },
+  sea:     { name: 'Seawater',   rho: 1025,  color: [0.18, 0.62, 0.80], alpha: 0.38 },
+  oil:     { name: 'Olive oil',  rho: 915,   color: [0.95, 0.76, 0.22], alpha: 0.36 },
+  glyc:    { name: 'Glycerin',   rho: 1260,  color: [0.55, 0.90, 0.78], alpha: 0.34 },
+  mercury: { name: 'Mercury',    rho: 13530, color: [0.72, 0.77, 0.84], alpha: 0.62 }
+};
+const PLANETS = { zero: ['Near-zero gravity', 0.5], moon: ['Moon', 1.62], mars: ['Mars', 3.71], earth: ['Earth', 9.81], jup: ['Jupiter', 24.79] };
+
+const S = Object.assign({}, DEFAULTS, {
+  theta: 0, omegaF: DEFAULTS.omega, phi: 0, V: null,
+  running: true, speed: 0.3, lose: false, frame: 'rot',
+  probeX: 55, probeY: 55, sweep: null, chartParam: 'omega', chartMode: 'h',
+  liquid: 'water', orbit: false, colorHex: null, opac: 1
+});
+const LAYERS = { tracers: false, pcolor: false, ref: true, axis: true, table: true, grid: false, glass: true, edges: true,
+                 vW: true, vC: true, vP: true, vN: true, wallP: true, floorP: false };
+
+/* ===================================================================== tiny math */
+const M4 = {
+  persp(f, a, n, fr) { const t = 1 / Math.tan(f / 2), o = new Float32Array(16);
+    o[0] = t / a; o[5] = t; o[10] = (fr + n) / (n - fr); o[11] = -1; o[14] = 2 * fr * n / (n - fr); return o; },
+  mul(a, b) { const o = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0;
+      for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; },
+  lookAt(e, c, u) {
+    let zx = e[0] - c[0], zy = e[1] - c[1], zz = e[2] - c[2]; let l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
+    let xx = u[1] * zz - u[2] * zy, xy = u[2] * zx - u[0] * zz, xz = u[0] * zy - u[1] * zx; l = Math.hypot(xx, xy, xz); xx /= l; xy /= l; xz /= l;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return new Float32Array([xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
+      -(xx * e[0] + xy * e[1] + xz * e[2]), -(yx * e[0] + yy * e[1] + yz * e[2]), -(zx * e[0] + zy * e[1] + zz * e[2]), 1]); },
+  rotY(a) { const c = Math.cos(a), s = Math.sin(a);
+    return new Float32Array([c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]); },
+  trans(x, y, z) { return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1]); },
+  pt(M, p) { return [M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12], M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13], M[2] * p[0] + M[6] * p[1] + M[10] * p[2] + M[14]]; },
+  dir(M, p) { return [M[0] * p[0] + M[4] * p[1] + M[8] * p[2], M[1] * p[0] + M[5] * p[1] + M[9] * p[2], M[2] * p[0] + M[6] * p[1] + M[10] * p[2]]; }
+};
+const vadd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const vsc = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const vcross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const vnorm = a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+function ramp(t) { // blue -> cyan -> green -> yellow -> red
+  t = clamp(t, 0, 1);
+  const st = [[0.10, 0.25, 0.85], [0.05, 0.75, 0.85], [0.25, 0.80, 0.35], [0.98, 0.85, 0.20], [0.92, 0.20, 0.15]];
+  const f = t * 4, i = Math.min(3, Math.floor(f)), u = f - i, a = st[i], b = st[i + 1];
+  return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+}
+function hexRGB(h) { return [parseInt(h.slice(1, 3), 16) / 255, parseInt(h.slice(3, 5), 16) / 255, parseInt(h.slice(5, 7), 16) / 255]; }
+const FORCE_COL = { W: '#4aa3ff', C: '#ff9f43', P: '#b07cff', N: '#3ddc84', PR: '#ff6b6b' };
+
+/* ===================================================================== UI */
+const FORCE_LAYERS = [
+  ['vW', 'Weight  W = m g', FORCE_COL.W], ['vC', 'Centrifugal force  Fc = m ω² r', FORCE_COL.C],
+  ['vP', 'Pressure-gradient force  Fp', FORCE_COL.P], ['vN', 'Net force  ΣF', FORCE_COL.N],
+  ['wallP', 'Pressure on side walls', FORCE_COL.PR], ['floorP', 'Pressure on the floor', FORCE_COL.PR]
+];
+const OTHER_LAYERS = [
+  ['tracers', 'Tracer particles (move with the liquid)'], ['pcolor', 'Colour the liquid by pressure'],
+  ['ref', 'Initial (at-rest) liquid level'], ['axis', 'Rotation axis and direction arrow'],
+  ['table', 'Turntable'], ['grid', 'Floor grid'], ['glass', 'Container glass'], ['edges', 'Container edges']
+];
+function rowHTML(id, sweep) {
+  const p = PARAMS[id];
+  return `<div class="row" data-id="${id}"><div class="rl"><label for="s_${id}" id="l_${id}">${p.label}</label><output id="o_${id}"></output></div>
+  <div class="rc"><input type="range" id="s_${id}" min="${p.min}" max="${p.max}" step="${p.step}">${sweep === false ? '' :
+  `<button class="sw" data-sw="${id}" title="Sweep ONLY this parameter back and forth - everything else stays exactly as set">▶</button>`}</div></div>`;
+}
+function plainRow(id, label, min, max, step) {
+  return `<div class="row"><div class="rl"><label for="s_${id}">${label}</label><output id="o_${id}"></output></div>
+  <div class="rc"><input type="range" id="s_${id}" min="${min}" max="${max}" step="${step}"></div></div>`;
+}
+function buildPanel() {
+  $('#panel').innerHTML = `
+  <h2>Controls</h2>
+  <p class="lead">Drag the 3D view to orbit, wheel / pinch to zoom. Press <b>▶</b> beside any slider to sweep <i>only that parameter</i> while everything else stays fixed; the "Effect of…" chart shows its influence.</p>
+  <details open><summary>Rotation</summary><div class="sec">
+    ${rowHTML('omega')}${rowHTML('tau')}
+    <p class="hint" id="tauHint"></p>
+    ${plainRow('speed', 'Playback speed (visual only)', 0.05, 1, 0.01)}
+    <div class="two"><button id="bPlay">⏸ Pause</button><button id="bReset">↺ Reset all</button></div>
+  </div></details>
+  <details open><summary>Liquid, gravity &amp; filling</summary><div class="sec">
+    <div class="two">
+      <label class="field"><span>Liquid</span><select id="selLiquid"></select></label>
+      <label class="field"><span>Gravity preset</span><select id="selPlanet"></select></label>
+    </div>
+    <div class="two">
+      <label class="field"><span>Liquid colour</span><input type="color" id="inColor" style="width:100%;height:30px;padding:2px;background:#0e1520;border:1px solid var(--line);border-radius:6px;cursor:pointer"></label>
+      <div class="field"><span>Quick colours</span><div id="swatches" style="display:flex;gap:5px;flex-wrap:wrap;padding-top:3px"></div></div>
+    </div>
+    ${plainRow('opac', 'Liquid opacity', 0.3, 1.8, 0.05)}
+    ${rowHTML('rho')}${rowHTML('g')}${rowHTML('fill')}
+    <div class="field"><span>Top of container</span><div class="seg" id="segLid"><button data-v="0">Open top</button><button data-v="1">Closed lid</button></div></div>
+    <label class="chk"><input type="checkbox" id="cLose"> Spilled liquid is lost until I press Refill</label>
+    <button id="bRefill" style="width:100%">Refill container</button>
+  </div></details>
+  <details open><summary>Container</summary><div class="sec">
+    <label class="field"><span>Shape</span><select id="selType"><option value="cyl">Cylinder</option><option value="box">Cuboid</option><option value="hex">Hexagonal prism</option></select></label>
+    ${rowHTML('sizeA')}${rowHTML('sizeB')}${rowHTML('H')}${rowHTML('e')}
+    <p class="hint">A non-zero offset makes the container swing around an axis outside its centre; the liquid surface stays a paraboloid about the <i>axis</i>, not the container.</p>
+  </div></details>
+  <details open><summary>Forces on a liquid parcel</summary><div class="sec">
+    <div class="field"><span>Viewpoint for the force balance</span><div class="seg" id="segFrame"><button data-v="rot">Rotating frame</button><button data-v="in">Lab (inertial) frame</button></div></div>
+    ${FORCE_LAYERS.map(f => `<label class="chk"><input type="checkbox" data-layer="${f[0]}"><i style="background:${f[2]}"></i>${f[1]}</label>`).join('')}
+    ${plainRow('probeX', 'Parcel position across the container', -95, 95, 1)}
+    ${plainRow('probeY', 'Parcel depth (0 = floor, 100 = surface)', 5, 95, 1)}
+    <p class="note" id="frameNote"></p>
+  </div></details>
+  <details><summary>Display layers</summary><div class="sec">
+    ${OTHER_LAYERS.map(f => `<label class="chk"><input type="checkbox" data-layer="${f[0]}">${f[1]}</label>`).join('')}
+  </div></details>
+  <details><summary>Model notes</summary><div class="sec">
+    <p class="note">Steady rigid-body rotation: the free surface is z = z₀ + ω²r²/(2g), r measured from the axis. z₀ is solved numerically so the liquid volume is conserved, including the dry-floor vortex, the rim (spill) limit and the closed-lid case.</p>
+    <p class="note">Pressure is hydrostatic in the effective field: p = ρ g (z<sub>surface</sub> − z). Floor force always equals the weight; only the side walls feel the centripetal load.</p>
+    <p class="note">Spin-up (τ &gt; 0) is a first-order lag and is available for a cylinder spinning about its own axis. Viscosity, surface tension and sloshing are not modelled.</p>
+  </div></details>`;
+  // selects
+  $('#selLiquid').innerHTML = Object.keys(LIQUIDS).map(k => `<option value="${k}">${LIQUIDS[k].name}</option>`).join('') + '<option value="custom">Custom (slider)</option>';
+  $('#selPlanet').innerHTML = Object.keys(PLANETS).map(k => `<option value="${k}">${PLANETS[k][0]} (${PLANETS[k][1]})</option>`).join('') + '<option value="custom">Custom (slider)</option>';
+  $('#chParam').innerHTML = Object.keys(PARAMS).map(k => `<option value="${k}">${PARAMS[k].label.replace(' (cuboid only)', '')}</option>`).join('');
+  $('#viewbar').innerHTML = ['3D', 'Side', 'Top'].map(v => `<button data-view="${v}">${v}</button>`).join('') +
+    '<button id="bOrbit">⟳ Orbit</button>';
+}
+function wireUI() {
+  for (const id of Object.keys(PARAMS)) {
+    const el = $('#s_' + id);
+    el.addEventListener('input', () => setParam(id, parseFloat(el.value), false));
+  }
+  document.querySelectorAll('[data-sw]').forEach(b => b.addEventListener('click', () => startSweep(b.dataset.sw)));
+  $('#inColor').addEventListener('input', e => { S.colorHex = e.target.value; });
+  $('#swatches').innerHTML = ['#38bdf8', '#ef4444', '#22c55e', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6', '#e5e7eb']
+    .map(c => `<button type="button" data-c="${c}" title="${c}" style="width:20px;height:20px;padding:0;border-radius:50%;background:${c}"></button>`).join('');
+  $('#swatches').onclick = e => { const b = e.target.closest('button'); if (b) { S.colorHex = b.dataset.c; syncUI(); } };
+  for (const id of ['speed', 'opac', 'probeX', 'probeY']) {
+    $('#s_' + id).addEventListener('input', e => { S[id] = parseFloat(e.target.value); syncUI(); });
+  }
+  $('#bPlay').onclick = () => { S.running = !S.running; syncUI(); };
+  $('#bReset').onclick = resetAll;
+  $('#bRefill').onclick = () => { S.V = null; dirty = true; };
+  $('#bOrbit').onclick = () => { S.orbit = !S.orbit; syncUI(); };
+  document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => setView(b.dataset.view));
+  $('#selType').onchange = e => { S.type = e.target.value; if (S.type !== 'box') { /* depth unused */ } onChanged('type'); syncUI(); };
+  $('#selLiquid').onchange = e => { const k = e.target.value; if (k !== 'custom') { S.liquid = k; S.colorHex = null; setParam('rho', LIQUIDS[k].rho, false, true); } else S.liquid = 'custom'; syncUI(); };
+  $('#selPlanet').onchange = e => { const k = e.target.value; if (k !== 'custom') setParam('g', PLANETS[k][1], false, true); };
+  $('#segLid').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.lid = b.dataset.v === '1'; onChanged('lid'); syncUI(); };
+  $('#segFrame').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.frame = b.dataset.v; syncUI(); };
+  $('#cLose').onchange = e => { S.lose = e.target.checked; S.V = null; dirty = true; };
+  document.querySelectorAll('[data-layer]').forEach(c => c.addEventListener('change', () => { LAYERS[c.dataset.layer] = c.checked; }));
+  $('#chParam').onchange = e => { S.chartParam = e.target.value; effKey = ''; };
+  $('#chMode').onchange = e => { S.chartMode = e.target.value; };
+}
+function syncUI() {
+  for (const id of Object.keys(PARAMS)) {
+    const p = PARAMS[id], el = $('#s_' + id);
+    if (document.activeElement !== el || S.sweep) el.value = S[id];
+    $('#o_' + id).textContent = S[id].toFixed(p.dp) + ' ' + p.unit + (id === 'omega' ? '  (' + (S.omega * 60 / TAU).toFixed(0) + ' rpm)' : '');
+  }
+  $('#l_sizeA').textContent = SIZE_LABEL[S.type];
+  $('#o_speed').textContent = S.speed.toFixed(2) + '×';
+  $('#o_opac').textContent = Math.round(S.opac * 100) + ' %'; $('#s_opac').value = S.opac;
+  { const L = LIQUIDS[S.liquid] || LIQUIDS.water, c = L.color; $('#inColor').value = S.colorHex || ('#' + c.map(v => Math.round(v * 255).toString(16).padStart(2, '0')).join('')); }
+  $('#s_speed').value = S.speed;
+  $('#o_probeX').textContent = S.probeX.toFixed(0) + ' %';
+  $('#o_probeY').textContent = S.probeY.toFixed(0) + ' %';
+  $('#s_probeX').value = S.probeX; $('#s_probeY').value = S.probeY;
+  $('.row[data-id="sizeB"]').classList.toggle('off', S.type !== 'box');
+  const lag = lagAllowed();
+  $('.row[data-id="tau"]').classList.toggle('off', !lag);
+  $('#tauHint').textContent = lag ? 'τ > 0 lets the liquid lag behind the container (spin-up / spin-down).'
+    : 'Spin-up lag is only modelled for a cylinder rotating about its own centre.';
+  $('#selType').value = S.type;
+  $('#selLiquid').value = (S.liquid !== 'custom' && LIQUIDS[S.liquid] && LIQUIDS[S.liquid].rho === S.rho) ? S.liquid : 'custom';
+  let pk = 'custom'; for (const k in PLANETS) if (Math.abs(PLANETS[k][1] - S.g) < 1e-6) pk = k;
+  $('#selPlanet').value = pk;
+  $('#bPlay').textContent = S.running ? '⏸ Pause' : '▶ Play';
+  $('#bOrbit').classList.toggle('active', S.orbit);
+  document.querySelectorAll('#segLid button').forEach(b => b.classList.toggle('active', (b.dataset.v === '1') === S.lid));
+  document.querySelectorAll('#segFrame button').forEach(b => b.classList.toggle('active', b.dataset.v === S.frame));
+  $('#cLose').checked = S.lose;
+  document.querySelectorAll('[data-layer]').forEach(c => c.checked = !!LAYERS[c.dataset.layer]);
+  $('#frameNote').innerHTML = S.frame === 'rot'
+    ? 'Rotating frame: the parcel is at rest, so W + Fc + Fp = 0. The surface is perpendicular to the effective gravity (W + Fc).'
+    : 'Lab frame: there is no centrifugal force. W + Fp = net force = the centripetal force m ω² r pointing at the axis.';
+  document.querySelectorAll('[data-sw]').forEach(b => { const on = S.sweep && S.sweep.id === b.dataset.sw; b.classList.toggle('active', !!on); b.textContent = on ? '■' : '▶'; });
+  $('#chParam').value = S.chartParam; $('#chMode').value = S.chartMode;
+}
+function lagAllowed() { return S.type === 'cyl' && S.e === 0; }
+
+/* ===================================================================== parameter changes & sweeps */
+let dirty = true, meshKey = '', gridKey = '', shape = null, grid = null, st = null;
+let crit = { dry: Infinity, rim: Infinity }, critKey = '', lastCrit = 0;
+let eff = null, effKey = '', lastEff = 0;
+
+function setParam(id, v, fromSweep, fromPreset) {
+  const p = PARAMS[id];
+  v = clamp(v, p.min, p.max);
+  S[id] = v;
+  if (!fromSweep && !fromPreset && S.sweep && S.sweep.id === id) S.sweep = null;
+  if (!fromSweep) S.chartParam = id;
+  onChanged(id);
+  syncUI();
+}
+function onChanged(id) {
+  dirty = true;
+  if (['fill', 'sizeA', 'sizeB', 'H', 'type', 'lid', 'e'].includes(id)) S.V = null;
+  if (id === 'type' || id === 'e') { if (!lagAllowed()) { S.omegaF = S.omega; S.phi = 0; } }
+}
+function startSweep(id) {
+  if (S.sweep && S.sweep.id === id) { S.sweep = null; syncUI(); return; }
+  const p = PARAMS[id], u0 = clamp((S[id] - p.min) / (p.max - p.min), 0, 1);
+  S.sweep = { id, phase: Math.acos(1 - 2 * u0) / TAU, t: 0 };
+  S.chartParam = id; effKey = '';
+  syncUI();
+}
+function stepSweep(dt) {
+  if (!S.sweep) return;
+  const sw = S.sweep, p = PARAMS[sw.id];
+  sw.t += dt;
+  const u = 0.5 - 0.5 * Math.cos(TAU * (sw.phase + sw.t / 12));
+  let v = p.min + (p.max - p.min) * u;
+  v = Math.round(v / p.step) * p.step;
+  if (Math.abs(v - S[sw.id]) > 1e-9) setParam(sw.id, v, true);
+}
+function resetAll() {
+  Object.assign(S, DEFAULTS, { theta: 0, omegaF: DEFAULTS.omega, phi: 0, V: null, sweep: null, liquid: 'water', colorHex: null, opac: 1, lose: false, frame: 'rot', probeX: 55, probeY: 55, speed: 0.3, running: true, chartParam: 'omega' });
+  dirty = true; effKey = ''; syncUI(); setView('3D');
+}
+function stepSim(dt) {
+  const lag = lagAllowed() && S.tau > 0.001;
+  if (!lag) { if (S.omegaF !== S.omega) { S.omegaF = S.omega; dirty = true; } S.phi = 0; }
+  if (!S.running) return;
+  const ds = dt * S.speed;
+  S.theta = (S.theta + S.omega * ds) % TAU;
+  if (lag) {
+    const a = 1 - Math.exp(-ds / S.tau), prev = S.omegaF;
+    S.omegaF += (S.omega - S.omegaF) * a;
+    S.phi = (S.phi + (S.omegaF - S.omega) * ds) % TAU;
+    if (Math.abs(S.omegaF - prev) > 1e-6) dirty = true;
+  }
+}
+
+/* ===================================================================== solving */
+function ensureShape() {
+  const key = [S.type, S.sizeA, S.sizeB, S.e].join('|');
+  if (key !== gridKey) { shape = RP.makeShape(S.type, S.sizeA, S.sizeB); grid = RP.makeGrid(shape, S.e, 120, 48); gridKey = key; }
+}
+function curP(omega) { return { omega: omega, g: S.g, rho: S.rho, H: S.H, fill: S.fill, e: S.e, lid: S.lid }; }
+function solveMain() {
+  ensureShape();
+  st = RP.solve(curP(S.omegaF), shape, grid, S.lose ? S.V : null);
+  S.V = S.lose ? st.V : null;
+}
+function updateCrit(now) {
+  const key = [S.type, S.sizeA, S.sizeB, S.H, S.fill, S.e, S.g, S.lid].join('|');
+  if (key === critKey || now - lastCrit < 130) return;
+  critKey = key; lastCrit = now;
+  const sh = RP.makeShape(S.type, S.sizeA, S.sizeB);
+  crit = RP.criticalOmegas(curP(0), sh, RP.makeGrid(sh, S.e, 72, 20));
+}
+function updateEffect(now) {
+  const id = S.chartParam;
+  const key = [id, S.type, S.lid].concat(Object.keys(PARAMS).filter(k => k !== id).map(k => S[k])).join('|');
+  if (key === effKey || now - lastEff < 150) return;
+  effKey = key; lastEff = now;
+  const p = PARAMS[id], n = 64, geom = ['sizeA', 'sizeB', 'H', 'e'].includes(id);
+  const sh0 = RP.makeShape(S.type, S.sizeA, S.sizeB), gr0 = RP.makeGrid(sh0, S.e, 72, 22);
+  const out = { id, xs: [], c: [], w: [], pe: [], pc: [] };
+  for (let i = 0; i < n; i++) {
+    const v = p.min + (p.max - p.min) * i / (n - 1);
+    const Q = { omega: S.omega, g: S.g, rho: S.rho, H: S.H, fill: S.fill, e: S.e, lid: S.lid, sizeA: S.sizeA, sizeB: S.sizeB };
+    if (id in Q) Q[id] = v;
+    let sh = sh0, gr = gr0;
+    if (geom) { sh = RP.makeShape(S.type, Q.sizeA, Q.sizeB); gr = RP.makeGrid(sh, Q.e, 72, 22); }
+    const r = RP.solve(Q, sh, gr, null);
+    out.xs.push(v); out.c.push(clamp(r.z0, 0, Q.H)); out.w.push(Math.min(r.rim, Q.H));
+    out.pe.push(r.pEdge / 1000); out.pc.push(r.pCentre / 1000);
+  }
+  eff = out;
+}
+
+/* ===================================================================== WebGL setup */
+const canvas = $('#gl');
+const gl = canvas.getContext('webgl', { antialias: true, alpha: false }) || canvas.getContext('experimental-webgl');
+if (!gl) { $('#nogl').hidden = false; buildPanel(); return; }
+
+function compileShader(type, src) {
+  const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error('Shader error: ' + gl.getShaderInfoLog(s) + '\n' + src);
+  return s;
+}
+function makeProgram(vs, fs, attribs, uniforms) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs)); gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+  attribs.forEach((a, i) => gl.bindAttribLocation(p, i, a));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('Link error: ' + gl.getProgramInfoLog(p));
+  const u = {}; uniforms.forEach(n => u[n] = gl.getUniformLocation(p, n));
+  return { p, u, n: attribs.length };
+}
+const FP = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+`;
+// ---- liquid (surface / floor / wall share a height-field formula evaluated on the GPU)
+const fluid = makeProgram(`
+attribute vec2 aXZ; attribute float aT; attribute vec2 aN;
+uniform mat4 uVP; uniform mat4 uModel;
+uniform float uKind; uniform float uZ0; uniform float uK; uniform float uE; uniform float uH;
+varying vec3 vLocal; varying vec3 vNormal; varying vec3 vWorld;
+void main(){
+  float dx = aXZ.x + uE;
+  float raw = uZ0 + uK*(dx*dx + aXZ.y*aXZ.y);
+  float top = clamp(raw, 0.0, uH);
+  float y = 0.0;
+  vec3 n = vec3(0.0,1.0,0.0);
+  if (uKind < 0.5) {
+    y = top;
+    if (raw > 0.0 && raw < uH) n = normalize(vec3(-2.0*uK*dx, 1.0, -2.0*uK*aXZ.y));
+  } else if (uKind < 1.5) {
+    n = vec3(0.0,-1.0,0.0);
+  } else {
+    y = aT*top;
+    n = vec3(aN.x, 0.0, aN.y);
+  }
+  vec3 loc = vec3(aXZ.x, y, aXZ.y);
+  vLocal = loc;
+  vec4 w = uModel*vec4(loc,1.0);
+  vWorld = w.xyz;
+  vNormal = (uModel*vec4(n,0.0)).xyz;
+  gl_Position = uVP*w;
+}`, FP + `
+uniform float fKind; uniform float fZ0; uniform float fK; uniform float fE; uniform float fH; uniform float fPScale;
+uniform float fAlpha; uniform float fPress; uniform vec3 fColor; uniform vec3 fLight; uniform vec3 fEye;
+varying vec3 vLocal; varying vec3 vNormal; varying vec3 vWorld;
+vec3 ramp(float t){
+  t = clamp(t,0.0,1.0);
+  vec3 a = vec3(0.10,0.25,0.85); vec3 b = vec3(0.05,0.75,0.85); vec3 c = vec3(0.25,0.80,0.35);
+  vec3 d = vec3(0.98,0.85,0.20); vec3 e = vec3(0.92,0.20,0.15);
+  if (t < 0.25) return mix(a,b,t/0.25);
+  if (t < 0.50) return mix(b,c,(t-0.25)/0.25);
+  if (t < 0.75) return mix(c,d,(t-0.50)/0.25);
+  return mix(d,e,(t-0.75)/0.25);
+}
+void main(){
+  float dx = vLocal.x + fE;
+  float raw = fZ0 + fK*(dx*dx + vLocal.z*vLocal.z);
+  if (fKind < 1.5 && raw < 0.0) discard;
+  vec3 n = normalize(vNormal);
+  vec3 v = normalize(fEye - vWorld);
+  if (dot(n,v) < 0.0) n = -n;
+  vec3 l = normalize(fLight);
+  float diff = max(dot(n,l),0.0);
+  float spec = pow(max(dot(n,normalize(l+v)),0.0), 70.0);
+  float fres = pow(1.0 - max(dot(n,v),0.0), 3.0);
+  float dep = clamp(vLocal.y/fH, 0.0, 1.0);
+  vec3 base = mix(fColor*0.50, fColor*1.05, dep);
+  if (fPress > 0.5) {
+    float pr = clamp((raw - vLocal.y)/fPScale, 0.0, 1.0);
+    base = mix(base, ramp(pr), 0.88);
+  }
+  float sk = fKind < 0.5 ? 1.0 : 0.25;
+  vec3 col = base*(0.40 + 0.70*diff) + vec3(spec)*0.55*sk;
+  float a = fAlpha + fres*0.22 + (fKind < 0.5 ? 0.10 : 0.0);
+  gl_FragColor = vec4(col, clamp(a, 0.0, 0.96));
+}`, ['aXZ', 'aT', 'aN'], ['uVP', 'uModel', 'uKind', 'uZ0', 'uK', 'uE', 'uH', 'fKind', 'fZ0', 'fK', 'fE', 'fH', 'fPScale', 'fAlpha', 'fPress', 'fColor', 'fLight', 'fEye']);
+// ---- glass container
+const glass = makeProgram(`
+attribute vec2 aXZ; attribute float aT; attribute vec2 aN;
+uniform mat4 uVP; uniform mat4 uModel; uniform float uKind; uniform float uH;
+varying vec3 vNormal; varying vec3 vWorld;
+void main(){
+  vec3 loc; vec3 n;
+  if (uKind < 0.5) { loc = vec3(aXZ.x, aT*uH, aXZ.y); n = vec3(aN.x, 0.0, aN.y); }
+  else if (uKind < 1.5) { loc = vec3(aXZ.x, 0.0, aXZ.y); n = vec3(0.0,-1.0,0.0); }
+  else { loc = vec3(aXZ.x, uH, aXZ.y); n = vec3(0.0,1.0,0.0); }
+  vec4 w = uModel*vec4(loc,1.0);
+  vWorld = w.xyz; vNormal = (uModel*vec4(n,0.0)).xyz;
+  gl_Position = uVP*w;
+}`, FP + `
+uniform vec3 gColor; uniform float gAlpha; uniform vec3 gEye; uniform vec3 gLight;
+varying vec3 vNormal; varying vec3 vWorld;
+void main(){
+  vec3 n = normalize(vNormal); vec3 v = normalize(gEye - vWorld);
+  if (dot(n,v) < 0.0) n = -n;
+  float fres = pow(1.0 - max(dot(n,v),0.0), 3.0);
+  vec3 l = normalize(gLight);
+  float spec = pow(max(dot(n,normalize(l+v)),0.0), 90.0);
+  gl_FragColor = vec4(gColor + vec3(spec*0.8), clamp(gAlpha + fres*0.32 + spec*0.4, 0.0, 0.9));
+}`, ['aXZ', 'aT', 'aN'], ['uVP', 'uModel', 'uKind', 'uH', 'gColor', 'gAlpha', 'gEye', 'gLight']);
+// ---- lines
+const lineP = makeProgram(`attribute vec3 aPos; uniform mat4 uMVP; void main(){ gl_Position = uMVP*vec4(aPos,1.0); }`,
+  FP + `uniform vec4 lColor; void main(){ gl_FragColor = lColor; }`, ['aPos'], ['uMVP', 'lColor']);
+// ---- tracer points
+const pointP = makeProgram(`
+attribute vec3 aP;
+uniform mat4 uVP; uniform mat4 uModel;
+uniform float uPhi; uniform float uZ0; uniform float uK; uniform float uE; uniform float uH; uniform float uPx;
+varying float vF; varying float vVis;
+void main(){
+  float c = cos(uPhi); float s = sin(uPhi);
+  float x = aP.x*c - aP.y*s; float z = aP.x*s + aP.y*c;
+  float dx = x + uE;
+  float raw = uZ0 + uK*(dx*dx + z*z);
+  float top = clamp(raw, 0.0, uH);
+  vVis = raw > 0.3 ? 1.0 : 0.0;
+  vF = aP.z;
+  vec4 p = uVP*(uModel*vec4(x, aP.z*top, z, 1.0));
+  gl_Position = p;
+  gl_PointSize = uPx/p.w;
+}`, FP + `
+varying float vF; varying float vVis;
+void main(){
+  if (vVis < 0.5) discard;
+  vec2 d = gl_PointCoord - vec2(0.5);
+  float r = length(d);
+  if (r > 0.5) discard;
+  vec3 col = mix(vec3(1.0,0.86,0.35), vec3(1.0,0.42,0.55), vF);
+  gl_FragColor = vec4(col*(1.0 - 0.45*r), 1.0);
+}`, ['aP'], ['uVP', 'uModel', 'uPhi', 'uZ0', 'uK', 'uE', 'uH', 'uPx']);
+// ---- lit solid triangles (arrows, parcel, turntable)
+const solid = makeProgram(`
+attribute vec3 aPos; attribute vec3 aNrm; attribute vec3 aCol;
+uniform mat4 uVP; varying vec3 vN; varying vec3 vC; varying vec3 vW;
+void main(){ vN = aNrm; vC = aCol; vW = aPos; gl_Position = uVP*vec4(aPos,1.0); }`, FP + `
+uniform vec3 sLight; uniform vec3 sEye; varying vec3 vN; varying vec3 vC; varying vec3 vW;
+void main(){
+  vec3 n = normalize(vN); vec3 v = normalize(sEye - vW);
+  if (dot(n,v) < 0.0) n = -n;
+  vec3 l = normalize(sLight);
+  float d = max(dot(n,l),0.0);
+  float sp = pow(max(dot(n,normalize(l+v)),0.0), 32.0);
+  gl_FragColor = vec4(vC*(0.38 + 0.75*d) + vec3(sp*0.25), 1.0);
+}`, ['aPos', 'aNrm', 'aCol'], ['uVP', 'sLight', 'sEye']);
+
+let enabledN = 0;
+function useProg(pr) { gl.useProgram(pr.p); for (let i = enabledN; i < pr.n; i++) gl.enableVertexAttribArray(i); for (let i = pr.n; i < enabledN; i++) gl.disableVertexAttribArray(i); enabledN = pr.n; }
+function attrib(i, size, stride, off) { gl.vertexAttribPointer(i, size, gl.FLOAT, false, stride, off); }
+function mkBuf(arr, idx) {
+  const b = gl.createBuffer(), t = idx ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER;
+  gl.bindBuffer(t, b); gl.bufferData(t, arr, gl.STATIC_DRAW); return b;
+}
+
+/* ===================================================================== geometry (rebuilt when the container changes) */
+let mesh = null;
+function mulberry(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function buildMeshes() {
+  ensureShape();
+  if (mesh) mesh.bufs.forEach(b => gl.deleteBuffer(b));
+  const bufs = [], sh = shape, H = S.H;
+  const track = b => { bufs.push(b); return b; };
+  // boundary pieces
+  const pieces = [], ring = [];
+  if (sh.type === 'cyl') {
+    const Nb = 144, pts = [], nr = [];
+    for (let i = 0; i <= Nb; i++) { const a = i / Nb * TAU; pts.push([sh.R * Math.cos(a), sh.R * Math.sin(a)]); nr.push([Math.cos(a), Math.sin(a)]); }
+    pieces.push({ pts, nr }); for (let i = 0; i < Nb; i++) ring.push(pts[i]);
+  } else {
+    const nsub = sh.type === 'box' ? 24 : 16, poly = sh.poly;
+    for (let s = 0; s < poly.length; s++) {
+      const P = poly[s], Q = poly[(s + 1) % poly.length], dx = Q[0] - P[0], dz = Q[1] - P[1], len = Math.hypot(dx, dz);
+      const n = [dz / len, -dx / len], pts = [], nr = [];
+      for (let i = 0; i <= nsub; i++) { const t = i / nsub; pts.push([P[0] + t * dx, P[1] + t * dz]); nr.push(n); }
+      pieces.push({ pts, nr }); for (let i = 0; i < nsub; i++) ring.push(pts[i]);
+    }
+  }
+  const Nb = ring.length, M = 48;
+  // fan mesh (free surface + liquid floor)
+  const fv = new Float32Array((M + 1) * Nb * 5);
+  for (let i = 0; i <= M; i++) for (let j = 0; j < Nb; j++) { const o = (i * Nb + j) * 5, s = i / M; fv[o] = ring[j][0] * s; fv[o + 1] = ring[j][1] * s; }
+  const fi = new Uint16Array(M * Nb * 6); let q = 0;
+  for (let i = 0; i < M; i++) for (let j = 0; j < Nb; j++) {
+    const j2 = (j + 1) % Nb, a = i * Nb + j, b = (i + 1) * Nb + j, c = (i + 1) * Nb + j2, d = i * Nb + j2;
+    fi[q++] = a; fi[q++] = b; fi[q++] = c; fi[q++] = a; fi[q++] = c; fi[q++] = d;
+  }
+  // wall strips
+  const wv = [], wi = [];
+  for (const pc of pieces) {
+    const base = wv.length / 5;
+    for (let i = 0; i < pc.pts.length; i++) {
+      wv.push(pc.pts[i][0], pc.pts[i][1], 0, pc.nr[i][0], pc.nr[i][1]);
+      wv.push(pc.pts[i][0], pc.pts[i][1], 1, pc.nr[i][0], pc.nr[i][1]);
+    }
+    for (let i = 0; i < pc.pts.length - 1; i++) {
+      const b0 = base + 2 * i, t0 = b0 + 1, b1 = b0 + 2, t1 = b0 + 3;
+      wi.push(b0, b1, t1, b0, t1, t0);
+    }
+  }
+  // low-res fan for glass floor / lid
+  const gv = new Float32Array((Nb + 1) * 5);
+  for (let j = 0; j < Nb; j++) { gv[(j + 1) * 5] = ring[j][0]; gv[(j + 1) * 5 + 1] = ring[j][1]; }
+  const gi = new Uint16Array(Nb * 3);
+  for (let j = 0; j < Nb; j++) { gi[j * 3] = 0; gi[j * 3 + 1] = j + 1; gi[j * 3 + 2] = ((j + 1) % Nb) + 1; }
+  // lines in container-local coordinates
+  const ringLoop = new Float32Array(Nb * 3);
+  for (let j = 0; j < Nb; j++) { ringLoop[j * 3] = ring[j][0]; ringLoop[j * 3 + 2] = ring[j][1]; }
+  const vl = [];
+  if (sh.type === 'cyl') { for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; vl.push(sh.R * Math.cos(a), 0, sh.R * Math.sin(a), sh.R * Math.cos(a), H, sh.R * Math.sin(a)); } }
+  else sh.poly.forEach(p => vl.push(p[0], 0, p[1], p[0], H, p[1]));
+  const mark = new Float32Array([sh.xb, 0, 0, sh.xb, H, 0]);
+  // turntable lines (rotate with the container clock) + static axis / arrow
+  const Rp = sh.rmaxAxis(S.e) + 3.5, tl = [];
+  for (const f of [1, 0.66, 0.33]) for (let k = 0; k < 72; k++) { const a0 = k / 72 * TAU, a1 = (k + 1) / 72 * TAU;
+    tl.push(Rp * f * Math.cos(a0), 0, Rp * f * Math.sin(a0), Rp * f * Math.cos(a1), 0, Rp * f * Math.sin(a1)); }
+  for (let k = 0; k < 12; k++) { const a = k / 12 * TAU; tl.push(0.2 * Rp * Math.cos(a), 0, 0.2 * Rp * Math.sin(a), Rp * Math.cos(a), 0, Rp * Math.sin(a)); }
+  const al = [0, -0.3, 0, 0, H + 10, 0];
+  const ra = Math.min(Rp * 0.6, 14), ay = H + 6, a0 = 0.5, a1 = TAU * 0.82;
+  for (let k = 0; k < 40; k++) { const p0 = a0 + (a1 - a0) * k / 40, p1 = a0 + (a1 - a0) * (k + 1) / 40;
+    al.push(ra * Math.cos(p0), ay, -ra * Math.sin(p0), ra * Math.cos(p1), ay, -ra * Math.sin(p1)); }
+  { const px = ra * Math.cos(a1), pz = -ra * Math.sin(a1), tx = -Math.sin(a1), tz = -Math.cos(a1), rx = Math.cos(a1), rz = -Math.sin(a1), L = 2.6;
+    al.push(px, ay, pz, px - tx * L + rx * L * 0.55, ay, pz - tz * L + rz * L * 0.55);
+    al.push(px, ay, pz, px - tx * L - rx * L * 0.55, ay, pz - tz * L - rz * L * 0.55); }
+  // tracers
+  const NT = 520, rnd = mulberry(1234), tr = new Float32Array(NT * 3);
+  for (let i = 0; i < NT; i++) { const th = rnd() * TAU, s = Math.sqrt(rnd()) * 0.97, r = sh.rho(th) * s;
+    tr[i * 3] = r * Math.cos(th); tr[i * 3 + 1] = r * Math.sin(th); tr[i * 3 + 2] = 0.04 + 0.92 * rnd(); }
+  mesh = {
+    bufs, Nb, Rp,
+    fanV: track(mkBuf(fv)), fanI: track(mkBuf(fi, true)), fanN: fi.length,
+    wallV: track(mkBuf(new Float32Array(wv))), wallI: track(mkBuf(new Uint16Array(wi), true)), wallN: wi.length,
+    gfV: track(mkBuf(gv)), gfI: track(mkBuf(gi, true)), gfN: gi.length,
+    ring: track(mkBuf(ringLoop)), vert: track(mkBuf(new Float32Array(vl))), vertN: vl.length / 3, mark: track(mkBuf(mark)),
+    table: track(mkBuf(new Float32Array(tl))), tableN: tl.length / 3,
+    axis: track(mkBuf(new Float32Array(al))), axisN: al.length / 3,
+    trac: track(mkBuf(tr)), tracN: NT
+  };
+  if (!mesh.grid) { /* static floor grid, created once */ }
+}
+let gridBuf = null, gridN = 0;
+(function () {
+  const g = [], E = 70, step = 5;
+  for (let v = -E; v <= E; v += step) { g.push(v, -0.6, -E, v, -0.6, E, -E, -0.6, v, E, -0.6, v); }
+  gridBuf = mkBuf(new Float32Array(g)); gridN = g.length / 3;
+})();
+
+/* ===================================================================== dynamic solid geometry */
+const dynBuf = gl.createBuffer();
+function Builder(cap) { this.f = new Float32Array(cap * 9); this.n = 0; this.cap = cap; }
+Builder.prototype.v = function (p, n, c) {
+  if (this.n >= this.cap) return; const i = this.n * 9, f = this.f;
+  f[i] = p[0]; f[i + 1] = p[1]; f[i + 2] = p[2]; f[i + 3] = n[0]; f[i + 4] = n[1]; f[i + 5] = n[2]; f[i + 6] = c[0]; f[i + 7] = c[1]; f[i + 8] = c[2]; this.n++;
+};
+function addArrow(B, o, d, col, sr) {
+  const L = Math.hypot(d[0], d[1], d[2]); if (L < 1e-3) return null;
+  const dir = [d[0] / L, d[1] / L, d[2] / L];
+  const up = Math.abs(dir[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  const u = vnorm(vcross(dir, up)), w = vcross(dir, u);
+  const hl = Math.min(L * 0.45, sr * 5.5), hr = sr * 2.7, sl = L - hl, seg = 8;
+  const tip = vadd(o, vsc(dir, L)), bc = vadd(o, vsc(dir, sl));
+  for (let i = 0; i < seg; i++) {
+    const a0 = i / seg * TAU, a1 = (i + 1) / seg * TAU;
+    const n0 = vadd(vsc(u, Math.cos(a0)), vsc(w, Math.sin(a0))), n1 = vadd(vsc(u, Math.cos(a1)), vsc(w, Math.sin(a1)));
+    const b0 = vadd(o, vsc(n0, sr)), b1 = vadd(o, vsc(n1, sr)), t0 = vadd(bc, vsc(n0, sr)), t1 = vadd(bc, vsc(n1, sr));
+    B.v(b0, n0, col); B.v(b1, n1, col); B.v(t1, n1, col); B.v(b0, n0, col); B.v(t1, n1, col); B.v(t0, n0, col);
+    const c0 = vadd(bc, vsc(n0, hr)), c1 = vadd(bc, vsc(n1, hr));
+    const m0 = vnorm(vadd(vsc(n0, hl), vsc(dir, hr))), m1 = vnorm(vadd(vsc(n1, hl), vsc(dir, hr)));
+    B.v(c0, m0, col); B.v(c1, m1, col); B.v(tip, vnorm(vadd(m0, m1)), col);
+    B.v(c0, vsc(dir, -1), col); B.v(bc, vsc(dir, -1), col); B.v(c1, vsc(dir, -1), col);
+  }
+  return tip;
+}
+function addSphere(B, c, r, col) {
+  const LA = 8, LO = 12;
+  for (let i = 0; i < LA; i++) for (let j = 0; j < LO; j++) {
+    const p = (i, j) => { const th = i / LA * Math.PI, ph = j / LO * TAU; return [Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph)]; };
+    const A = p(i, j), Bq = p(i + 1, j), C = p(i + 1, j + 1), D = p(i, j + 1);
+    for (const t of [[A, Bq, C], [A, C, D]]) for (const n of t) B.v(vadd(c, vsc(n, r)), n, col);
+  }
+}
+const solidA = new Builder(6000), solidB = new Builder(30000);
+function drawSolid(B) {
+  if (!B.n) return;
+  useProg(solid);
+  gl.uniformMatrix4fv(solid.u.uVP, false, VP); gl.uniform3fv(solid.u.sLight, LIGHT); gl.uniform3fv(solid.u.sEye, EYE);
+  gl.bindBuffer(gl.ARRAY_BUFFER, dynBuf); gl.bufferData(gl.ARRAY_BUFFER, B.f.subarray(0, B.n * 9), gl.DYNAMIC_DRAW);
+  attrib(0, 3, 36, 0); attrib(1, 3, 36, 12); attrib(2, 3, 36, 24);
+  gl.drawArrays(gl.TRIANGLES, 0, B.n);
+}
+function drawLines(buf, n, mvp, rgba, mode) {
+  useProg(lineP);
+  gl.uniformMatrix4fv(lineP.u.uMVP, false, mvp); gl.uniform4fv(lineP.u.lColor, rgba);
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf); attrib(0, 3, 12, 0);
+  gl.drawArrays(mode || gl.LINES, 0, n);
+}
+
+/* ===================================================================== camera */
+const FOV = 38 * Math.PI / 180, LIGHT = [0.35, 0.9, 0.3];
+const cam = { az: 0.75, el: 0.36, dist: 80 };
+let VP = null, EYE = [0, 0, 0], MODEL = null, camTarget = [0, 10, 0];
+function fitDist() { ensureShape(); return 2.9 * Math.max(S.H, 2 * shape.rmaxAxis(S.e) + 4); }
+function setView(v) {
+  cam.dist = fitDist();
+  if (v === '3D') { cam.az = 0.75; cam.el = 0.36; } else if (v === 'Side') { cam.az = 0; cam.el = 0.05; } else { cam.az = 0; cam.el = 1.5; }
+}
+(function pointerControls() {
+  const ptrs = new Map(); let pinch0 = 0;
+  const pd = () => { const a = [...ptrs.values()]; return Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1; };
+  canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size === 2) pinch0 = pd(); });
+  canvas.addEventListener('pointermove', e => {
+    const p = ptrs.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (ptrs.size === 1) { cam.az -= dx * 0.007; cam.el = clamp(cam.el + dy * 0.007, 0.03, 1.52); }
+    else if (ptrs.size === 2) { const d = pd(); cam.dist = clamp(cam.dist * pinch0 / d, 15, 500); pinch0 = d; }
+  });
+  const up = e => ptrs.delete(e.pointerId);
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.0012), 15, 500); }, { passive: false });
+})();
+
+/* ===================================================================== parcel (force balance on a small liquid element) */
+function parcelState() {
+  if (!st || !shape) return null;
+  const xl = S.probeX / 100 * shape.xb;
+  const dx = xl + S.e, raw = st.z0 + st.k * dx * dx;
+  const depth = clamp(raw, 0, S.H);
+  if (raw < 0.4 || depth < 0.4) return { dry: true };
+  const yl = S.probeY / 100 * depth;
+  const pos = M4.pt(MODEL, [xl, yl, 0]);
+  const rr = Math.hypot(pos[0], pos[2]);
+  const rh = rr > 1e-6 ? [pos[0] / rr, 0, pos[2] / rr] : [1, 0, 0];
+  const w2r = S.omegaF * S.omegaF * rr / 100;          // m/s^2 (centripetal acceleration magnitude)
+  const Wv = [0, -S.g, 0], Cv = vsc(rh, w2r), Pv = vadd([0, S.g, 0], vsc(rh, -w2r));
+  const Nv = S.frame === 'rot' ? [0, 0, 0] : vadd(Wv, Pv);
+  return { dry: false, pos, rh, w2r, Wv, Cv, Pv, Nv, rr, head: raw - yl };
+}
+
+/* ===================================================================== rendering */
+const labelEls = {};
+function labelEl(id, color) {
+  if (!labelEls[id]) { const s = document.createElement('span'); s.style.color = color; s.hidden = true; $('#labels').appendChild(s); labelEls[id] = s; }
+  return labelEls[id];
+}
+function project(p, w, h) {
+  const x = VP[0] * p[0] + VP[4] * p[1] + VP[8] * p[2] + VP[12], y = VP[1] * p[0] + VP[5] * p[1] + VP[9] * p[2] + VP[13];
+  const wq = VP[3] * p[0] + VP[7] * p[1] + VP[11] * p[2] + VP[15];
+  if (wq <= 0.01) return null;
+  return [(x / wq * 0.5 + 0.5) * w, (1 - (y / wq * 0.5 + 0.5)) * h];
+}
+function render(dt) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const cw = canvas.clientWidth, ch = canvas.clientHeight;
+  const w = Math.max(2, Math.floor(cw * dpr)), h = Math.max(2, Math.floor(ch * dpr));
+  if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+  if (S.orbit) cam.az += dt * 0.35;
+  gl.viewport(0, 0, w, h);
+  gl.clearColor(0.047, 0.067, 0.094, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  camTarget = [0, S.H * 0.42, 0];
+  EYE = [camTarget[0] + cam.dist * Math.cos(cam.el) * Math.sin(cam.az), camTarget[1] + cam.dist * Math.sin(cam.el), camTarget[2] + cam.dist * Math.cos(cam.el) * Math.cos(cam.az)];
+  const proj = M4.persp(FOV, w / h, 1, 900), view = M4.lookAt(EYE, camTarget, [0, 1, 0]);
+  VP = M4.mul(proj, view);
+  MODEL = M4.mul(M4.rotY(S.theta), M4.trans(S.e, 0, 0));
+  const Hh = S.H, liq = LIQUIDS[S.liquid] || LIQUIDS.water;
+  const color = S.colorHex ? hexRGB(S.colorHex) : (S.liquid === 'custom' ? LIQUIDS.water.color : liq.color);
+  const alpha = clamp((S.liquid === 'custom' ? 0.36 : liq.alpha) * S.opac, 0.05, 0.9);
+  const headMax = Math.max(st.rim, Hh, 1e-3);
+
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  if (LAYERS.grid) drawLines(gridBuf, gridN, VP, [0.35, 0.45, 0.6, 0.22]);
+  gl.disable(gl.BLEND);
+
+  // ---- opaque: turntable disc, tracers
+  solidA.n = 0;
+  if (LAYERS.table) {
+    const R = mesh.Rp, c = [0.10, 0.135, 0.18], c2 = [0.075, 0.10, 0.14], nn = [0, 1, 0];
+    for (let i = 0; i < 72; i++) { const a0 = i / 72 * TAU, a1 = (i + 1) / 72 * TAU;
+      solidA.v([0, -0.3, 0], nn, c2); solidA.v([R * Math.cos(a1), -0.3, R * Math.sin(a1)], nn, c); solidA.v([R * Math.cos(a0), -0.3, R * Math.sin(a0)], nn, c); }
+    drawSolid(solidA);
+  }
+  if (LAYERS.table) { gl.enable(gl.BLEND); drawLines(mesh.table, mesh.tableN, M4.mul(M4.mul(VP, M4.trans(0, -0.25, 0)), M4.rotY(S.theta)), [0.45, 0.62, 0.85, 0.45]); gl.disable(gl.BLEND); }
+  if (LAYERS.tracers) {
+    useProg(pointP);
+    const U = pointP.u;
+    gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniformMatrix4fv(U.uModel, false, MODEL);
+    gl.uniform1f(U.uPhi, S.phi); gl.uniform1f(U.uZ0, st.z0); gl.uniform1f(U.uK, st.k); gl.uniform1f(U.uE, S.e); gl.uniform1f(U.uH, Hh);
+    gl.uniform1f(U.uPx, 0.6 * h / (2 * Math.tan(FOV / 2)));
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.trac); attrib(0, 3, 12, 0);
+    gl.drawArrays(gl.POINTS, 0, mesh.tracN);
+  }
+
+  // ---- translucent: liquid floor, walls, free surface
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  useProg(fluid);
+  { const U = fluid.u;
+    gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniformMatrix4fv(U.uModel, false, MODEL);
+    gl.uniform1f(U.uZ0, st.z0); gl.uniform1f(U.uK, st.k); gl.uniform1f(U.uE, S.e); gl.uniform1f(U.uH, Hh);
+    gl.uniform1f(U.fZ0, st.z0); gl.uniform1f(U.fK, st.k); gl.uniform1f(U.fE, S.e); gl.uniform1f(U.fH, Hh); gl.uniform1f(U.fPScale, headMax);
+    gl.uniform1f(U.fAlpha, alpha); gl.uniform1f(U.fPress, LAYERS.pcolor ? 1 : 0);
+    gl.uniform3fv(U.fColor, color); gl.uniform3fv(U.fLight, LIGHT); gl.uniform3fv(U.fEye, EYE);
+    const stride = 20;
+    const setKind = k => { gl.uniform1f(U.uKind, k); gl.uniform1f(U.fKind, k); };
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.fanV); attrib(0, 2, stride, 0); attrib(1, 1, stride, 8); attrib(2, 2, stride, 12);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.fanI);
+    setKind(1); gl.drawElements(gl.TRIANGLES, mesh.fanN, gl.UNSIGNED_SHORT, 0);          // floor
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.wallV); attrib(0, 2, stride, 0); attrib(1, 1, stride, 8); attrib(2, 2, stride, 12);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.wallI);
+    setKind(2); gl.drawElements(gl.TRIANGLES, mesh.wallN, gl.UNSIGNED_SHORT, 0);         // walls
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.fanV); attrib(0, 2, stride, 0); attrib(1, 1, stride, 8); attrib(2, 2, stride, 12);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.fanI);
+    setKind(0); gl.drawElements(gl.TRIANGLES, mesh.fanN, gl.UNSIGNED_SHORT, 0);          // free surface
+  }
+  // ---- glass
+  if (LAYERS.glass) {
+    useProg(glass);
+    const U = glass.u, stride = 20;
+    gl.uniformMatrix4fv(U.uVP, false, VP); gl.uniformMatrix4fv(U.uModel, false, MODEL); gl.uniform1f(U.uH, Hh);
+    gl.uniform3fv(U.gColor, [0.72, 0.86, 1.0]); gl.uniform1f(U.gAlpha, 0.07); gl.uniform3fv(U.gEye, EYE); gl.uniform3fv(U.gLight, LIGHT);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.wallV); attrib(0, 2, stride, 0); attrib(1, 1, stride, 8); attrib(2, 2, stride, 12);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.wallI);
+    gl.uniform1f(U.uKind, 0); gl.drawElements(gl.TRIANGLES, mesh.wallN, gl.UNSIGNED_SHORT, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.gfV); attrib(0, 2, stride, 0); attrib(1, 1, stride, 8); attrib(2, 2, stride, 12);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.gfI);
+    gl.uniform1f(U.uKind, 1); gl.drawElements(gl.TRIANGLES, mesh.gfN, gl.UNSIGNED_SHORT, 0);
+    if (S.lid) { gl.uniform1f(U.uKind, 2); gl.drawElements(gl.TRIANGLES, mesh.gfN, gl.UNSIGNED_SHORT, 0); }
+  }
+  // ---- lines (container edges, reference level, axis)
+  gl.depthMask(true);
+  const MVP = M4.mul(VP, MODEL);
+  if (LAYERS.edges) {
+    drawLines(mesh.ring, mesh.Nb, MVP, [0.8, 0.9, 1, 0.75], gl.LINE_LOOP);
+    drawLines(mesh.ring, mesh.Nb, M4.mul(MVP, M4.trans(0, Hh, 0)), [0.8, 0.9, 1, 0.75], gl.LINE_LOOP);
+    drawLines(mesh.vert, mesh.vertN, MVP, [0.8, 0.9, 1, 0.45]);
+    drawLines(mesh.mark, 2, MVP, [1, 0.35, 0.35, 1]);
+  }
+  if (LAYERS.ref) drawLines(mesh.ring, mesh.Nb, M4.mul(MVP, M4.trans(0, Hh * S.fill / 100, 0)), [1, 1, 1, 0.55], gl.LINE_LOOP);
+  if (LAYERS.axis) {
+    drawLines(mesh.axis, mesh.axisN, VP, [1, 0.72, 0.28, 0.95]);
+  }
+
+  // ---- force arrows & parcel (opaque, drawn on top)
+  gl.disable(gl.BLEND);
+  solidB.n = 0;
+  const pcl = parcelState(), showLabels = {};
+  const sr = 0.12 + 0.0045 * Math.max(S.sizeA, Hh);
+  if (pcl && !pcl.dry) {
+    addSphere(solidB, pcl.pos, sr * 2.2, [1, 0.97, 0.75]);
+    const ref = Math.max(S.g, pcl.w2r, 1e-3), sc = 0.34 * Hh / ref;
+    const vec = (key, vv, colHex, txt, flag) => {
+      if (!LAYERS[flag]) return;
+      const d = vsc(vv, sc), tip = addArrow(solidB, pcl.pos, d, hexRGB(colHex), sr);
+      if (tip) showLabels[key] = { p: tip, c: colHex, t: txt };
+    };
+    vec('W', pcl.Wv, FORCE_COL.W, 'W ' + fmt(S.g, 1), 'vW');
+    if (S.frame === 'rot') vec('C', pcl.Cv, FORCE_COL.C, 'Fc ' + fmt(pcl.w2r, 1), 'vC');
+    vec('P', pcl.Pv, FORCE_COL.P, 'Fp ' + fmt(Math.hypot(pcl.Pv[0], pcl.Pv[1], pcl.Pv[2]), 1), 'vP');
+    if (S.frame === 'in') vec('N', pcl.Nv, FORCE_COL.N, 'ΣF ' + fmt(pcl.w2r, 1), 'vN');
+    else if (LAYERS.vN) showLabels.N = { p: vadd(pcl.pos, [0, sr * 3.4, 0]), c: FORCE_COL.N, t: 'ΣF = 0' };
+  }
+  // pressure on walls / floor
+  if (st) {
+    const Lmax = 0.5 * Math.min(shape.xb, Hh * 0.6), dm = vnorm;
+    const pcol = hr => ramp(0.15 + 0.85 * hr);
+    if (LAYERS.wallP) for (const sg of [1, -1]) {
+      const xw = sg * shape.xb, rawW = st.z0 + st.k * (xw + S.e) * (xw + S.e), topW = clamp(rawW, 0, Hh);
+      if (topW < 0.6) continue;
+      for (let i = 0; i < 5; i++) {
+        const y = (i + 0.5) / 5 * topW, hd = rawW - y, L = Lmax * hd / headMax;
+        const o = M4.pt(MODEL, [xw - sg * L, y, 0]), d = M4.dir(MODEL, [sg * L, 0, 0]);
+        addArrow(solidB, o, d, pcol(hd / headMax), sr * 0.8);
+      }
+    }
+    if (LAYERS.floorP) for (let i = 0; i < 9; i++) {
+      const x = (-0.9 + 1.8 * i / 8) * shape.xb, rawF = st.z0 + st.k * (x + S.e) * (x + S.e);
+      if (rawF < 0.4) continue;
+      const L = Lmax * rawF / headMax, o = M4.pt(MODEL, [x, L, 0]), d = M4.dir(MODEL, [0, -L, 0]);
+      addArrow(solidB, o, d, pcol(rawF / headMax), sr * 0.8);
+    }
+  }
+  drawSolid(solidB);
+  // labels
+  for (const k of ['W', 'C', 'P', 'N']) {
+    const sl = showLabels[k], el = labelEl(k, FORCE_COL[k]);
+    if (!sl) { el.hidden = true; continue; }
+    const sp = project(sl.p, cw, ch);
+    if (!sp) { el.hidden = true; continue; }
+    el.hidden = false; el.style.color = sl.c; el.textContent = sl.t; el.style.left = sp[0] + 'px'; el.style.top = sp[1] + 'px';
+  }
+  lastParcel = pcl;
+}
+let lastParcel = null;
+
+/* ===================================================================== HUD & charts */
+const READ_HUD = [
+  ['w', 'Liquid speed'], ['z0', 'Height at axis z₀'], ['rim', 'Height at wall'], ['slope', 'Surface slope at wall'],
+  ['geff', 'Effective gravity'], ['dry', 'Dry floor radius']
+];
+const READ_MORE = [
+  ['mass', 'Liquid mass'], ['spill', 'Liquid spilled'], ['pe', 'Floor pressure at wall'], ['pc', 'Floor pressure at axis'],
+  ['floorF', 'Floor force (= weight)'], ['wallF', 'Net horizontal force (needs axis offset)'], ['-'],
+  ['cdry', 'Floor dries at ω ≥'], ['crim', 'Liquid reaches rim at ω ≥'], ['-'],
+  ['pW', 'Parcel: weight (per kg)'], ['pC', 'Parcel: centrifugal'], ['pP', 'Parcel: pressure-gradient'], ['pN', 'Parcel: net']
+];
+const rowsHTML = L => L.map(r => r[0] === '-' ? '<div class="sep"></div>' : `<dt>${r[1]}</dt><dd id="r_${r[0]}">—</dd>`).join('');
+function buildReadouts() {
+  $('#readouts').innerHTML = rowsHTML(READ_HUD);
+  const d = document.createElement('details'); d.open = true;
+  d.innerHTML = '<summary>Measurements</summary><div class="sec"><dl class="kv">' + rowsHTML(READ_MORE) + '</dl></div>';
+  const ds = $('#panel').querySelectorAll('details'); $('#panel').insertBefore(d, ds[ds.length - 2]);
+}
+function setR(id, txt) { const el = $('#r_' + id); if (el && el.textContent !== txt) el.textContent = txt; }
+function updateHUD() {
+  if (!st) return;
+  const wF = S.omegaF;
+  setR('w', fmt(wF, 2) + ' rad/s · ' + fmt(wF * 60 / TAU, 0) + ' rpm');
+  setR('z0', fmt(st.z0, 2) + ' cm' + (st.z0 < 0 ? ' (virtual)' : ''));
+  setR('rim', fmt(Math.min(st.rim, 999), 2) + ' cm' + (st.rim > S.H + 1e-6 ? ' (>H)' : ''));
+  setR('slope', fmt(st.slopeDeg, 1) + '°');
+  setR('geff', fmt(st.geff, 2) + ' m/s²  (' + fmt(st.geff / S.g, 2) + ' g)');
+  setR('dry', st.dry ? fmt(st.dryR, 2) + ' cm' : 'none');
+  setR('mass', fmt(st.mass, 3) + ' kg');
+  setR('spill', fmt(st.spilledVol, 0) + ' mL');
+  setR('pe', fmt(st.pEdge / 1000, 2) + ' kPa');
+  setR('pc', fmt(st.pCentre / 1000, 2) + ' kPa');
+  setR('floorF', fmt(st.weight, 2) + ' N');
+  setR('wallF', fmt(st.Fh, 2) + ' N');
+  setR('cdry', Number.isFinite(crit.dry) ? fmt(crit.dry, 1) + ' rad/s' : 'never');
+  setR('crim', Number.isFinite(crit.rim) ? fmt(crit.rim, 1) + ' rad/s' : 'never');
+  const p = lastParcel, mag = v => fmt(Math.hypot(v[0], v[1], v[2]), 2) + ' N/kg';
+  if (p && !p.dry) {
+    setR('pW', mag(p.Wv)); setR('pC', S.frame === 'rot' ? mag(p.Cv) : 'n/a (lab frame)'); setR('pP', mag(p.Pv));
+    setR('pN', S.frame === 'rot' ? '0 (equilibrium)' : mag(p.Nv) + ' inward');
+  } else { setR('pW', 'parcel in dry region'); setR('pC', '—'); setR('pP', '—'); setR('pN', '—'); }
+  const chips = [];
+  if (S.omegaF < 0.05) chips.push(['At rest · flat surface', '']); else chips.push(['Paraboloid surface', 'on']);
+  if (lagAllowed() && S.tau > 0.001 && Math.abs(S.omegaF - S.omega) > 0.05) chips.push(['Spin-up in progress', 'ok']);
+  if (st.dry) chips.push(['Floor exposed (dry vortex)', 'warn']);
+  if (st.spilling) chips.push(['Spilling over the rim', 'bad']);
+  if (st.touchesLid) chips.push(['Liquid pressed on lid', 'warn']);
+  if (S.e > 0) chips.push(['Container orbits the axis', '']);
+  const html = chips.map(c => `<span class="chip ${c[1]}">${c[0]}</span>`).join('');
+  if ($('#status').dataset.h !== html) { $('#status').innerHTML = html; $('#status').dataset.h = html; }
+}
+function fitCanvas(c) {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+  return { ctx, w, h };
+}
+const CSS = { mut: '#8b9bb0', line: '#243145', acc: '#4cc2ff', warn: '#ffb454', text: '#e7edf5' };
+function drawProfile() {
+  if (!st || !shape) return;
+  const { ctx, w, h } = fitCanvas($('#cProfile'));
+  const ml = 30, mr = 8, mt = 8, mb = 20, pw = w - ml - mr, ph = h - mt - mb, xb = shape.xb, H = S.H;
+  const ymax = Math.max(H, 1);
+  const sx = x => ml + (x + xb) / (2 * xb) * pw, sy = y => mt + ph * (1 - y / ymax);
+  // liquid
+  const N = 120, curve = [];
+  for (let i = 0; i <= N; i++) { const x = -xb + 2 * xb * i / N, y = clamp(st.z0 + st.k * (x + S.e) * (x + S.e), 0, H); curve.push([x, y]); }
+  ctx.beginPath(); ctx.moveTo(sx(-xb), sy(0));
+  curve.forEach(p => ctx.lineTo(sx(p[0]), sy(p[1])));
+  ctx.lineTo(sx(xb), sy(0)); ctx.closePath(); ctx.fillStyle = 'rgba(76,194,255,.30)'; ctx.fill();
+  ctx.beginPath(); curve.forEach((p, i) => i ? ctx.lineTo(sx(p[0]), sy(p[1])) : ctx.moveTo(sx(p[0]), sy(p[1])));
+  ctx.strokeStyle = CSS.acc; ctx.lineWidth = 2; ctx.stroke();
+  // at-rest level
+  const h0 = H * S.fill / 100; ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(sx(-xb), sy(h0)); ctx.lineTo(sx(xb), sy(h0)); ctx.stroke();
+  // axis
+  if (-S.e >= -xb && -S.e <= xb) { ctx.strokeStyle = CSS.warn; ctx.beginPath(); ctx.moveTo(sx(-S.e), sy(0)); ctx.lineTo(sx(-S.e), sy(H)); ctx.stroke(); }
+  ctx.setLineDash([]);
+  // container
+  ctx.strokeStyle = '#9fb4cc'; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.moveTo(sx(-xb), sy(H)); ctx.lineTo(sx(-xb), sy(0)); ctx.lineTo(sx(xb), sy(0)); ctx.lineTo(sx(xb), sy(H)); ctx.stroke();
+  if (S.lid) { ctx.beginPath(); ctx.moveTo(sx(-xb), sy(H)); ctx.lineTo(sx(xb), sy(H)); ctx.stroke(); }
+  ctx.fillStyle = CSS.mut; ctx.font = '10px system-ui'; ctx.textAlign = 'right';
+  ctx.fillText(fmt(H, 0), ml - 4, sy(H) + 8); ctx.fillText('0', ml - 4, sy(0));
+  ctx.textAlign = 'center'; ctx.fillText('x (cm) across the container', ml + pw / 2, h - 4);
+  ctx.textAlign = 'left'; ctx.fillStyle = CSS.text;
+  ctx.fillText('z₀ = ' + fmt(st.z0, 1) + ' cm   wall = ' + fmt(Math.min(st.rim, 99), 1) + ' cm', ml + 6, mt + 10);
+}
+function drawEffect() {
+  if (!eff) return;
+  const { ctx, w, h } = fitCanvas($('#cEffect'));
+  const id = eff.id, p = PARAMS[id], pm = S.chartMode === 'p';
+  const ml = 34, mr = 8, mt = 18, mb = 22, pw = w - ml - mr, ph = h - mt - mb;
+  const s1 = pm ? eff.pc : eff.c, s2 = pm ? eff.pe : eff.w;
+  let ymax = Math.max(1e-6, ...s1, ...s2) * 1.08;
+  if (!pm) ymax = Math.max(ymax, 1);
+  const sx = x => ml + (x - p.min) / (p.max - p.min) * pw, sy = y => mt + ph * (1 - y / ymax);
+  // grid
+  ctx.strokeStyle = CSS.line; ctx.lineWidth = 1; ctx.fillStyle = CSS.mut; ctx.font = '10px system-ui';
+  for (let i = 0; i <= 4; i++) { const y = mt + ph * i / 4; ctx.beginPath(); ctx.moveTo(ml, y); ctx.lineTo(ml + pw, y); ctx.stroke();
+    ctx.textAlign = 'right'; ctx.fillText(fmt(ymax * (1 - i / 4), pm ? 1 : 0), ml - 4, y + 3); }
+  ctx.textAlign = 'center'; ctx.fillText(p.label.replace(' (cuboid only)', '') + ' (' + p.unit + ')', ml + pw / 2, h - 3);
+  ctx.textAlign = 'left'; ctx.fillText(fmt(p.min, 0), ml, h - 12 + 0); ctx.textAlign = 'right'; ctx.fillText(fmt(p.max, 0), ml + pw, h - 12 + 0);
+  ctx.textAlign = 'left'; ctx.fillText(pm ? 'kPa' : 'cm', 4, mt - 6);
+  const line = (arr, col) => { ctx.beginPath(); arr.forEach((v, i) => { const x = sx(eff.xs[i]), y = sy(v); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.stroke(); };
+  line(s1, CSS.acc); line(s2, CSS.warn);
+  // critical omegas
+  if (id === 'omega') for (const [v, t] of [[crit.dry, 'dry'], [crit.rim, 'rim']]) if (Number.isFinite(v) && v <= p.max) {
+    ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.moveTo(sx(v), mt); ctx.lineTo(sx(v), mt + ph); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = CSS.mut; ctx.textAlign = 'center'; ctx.fillText(t, sx(v), mt + 9); }
+  // current value marker
+  const cur = S[id]; ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(sx(cur), mt); ctx.lineTo(sx(cur), mt + ph); ctx.stroke();
+  const idx = clamp(Math.round((cur - p.min) / (p.max - p.min) * (eff.xs.length - 1)), 0, eff.xs.length - 1);
+  for (const [arr, col] of [[s1, CSS.acc], [s2, CSS.warn]]) { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(sx(cur), sy(arr[idx]), 3.5, 0, TAU); ctx.fill(); }
+  // legend
+  ctx.textAlign = 'right'; ctx.font = '10.5px system-ui';
+  ctx.fillStyle = CSS.acc; ctx.fillText(pm ? 'floor, at axis' : 'at the axis', w - mr, mt - 6 + 0);
+  ctx.fillStyle = CSS.warn; ctx.fillText(pm ? '   floor, at wall' : '   at the wall', w - mr - (pm ? 70 : 60) - 8, mt - 6);
+  if (id === 'tau') { ctx.fillStyle = CSS.mut; ctx.textAlign = 'center'; ctx.fillText('τ changes only the transient, not the steady state', ml + pw / 2, mt + ph / 2); }
+}
+
+/* ===================================================================== main loop */
+function boot() {
+  buildPanel(); buildReadouts(); wireUI();
+  ensureShape(); buildMeshes(); meshKey = [S.type, S.sizeA, S.sizeB, S.H, S.e].join('|');
+  setView('3D'); syncUI(); solveMain();
+  let last = performance.now(), hudT = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    stepSweep(dt); stepSim(dt);
+    const mk = [S.type, S.sizeA, S.sizeB, S.H, S.e].join('|');
+    if (mk !== meshKey) { buildMeshes(); meshKey = mk; dirty = true; }
+    if (dirty) { solveMain(); dirty = false; }
+    updateCrit(now); updateEffect(now);
+    render(dt);
+    hudT += dt;
+    if (hudT > 0.1) { hudT = 0; updateHUD(); drawProfile(); drawEffect(); }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+window.__rl = { S, LAYERS, setParam, get st() { return st; }, get crit() { return crit; }, get shape() { return shape; }, resetAll, startSweep, setView };
+try { boot(); } catch (err) { console.error(err); const n = $('#nogl'); n.hidden = false; n.textContent = 'Could not start the 3D view: ' + err.message; }
+})();
+</script>
+</body>
+</html>

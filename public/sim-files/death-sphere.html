@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Death Sphere Simulator</title>
+<style>
+:root{
+  --bg:#07090d; --panel:rgba(14,18,26,.88); --line:rgba(255,255,255,.09); --text:#e7ebf2; --muted:#8a94a6;
+  --accent:#ffb020; --ok:#3ddc84; --warn:#ffb020; --bad:#ff4d5e;
+  --cW:#ff5a5a; --cN:#4da3ff; --cF:#3ddc84; --cV:#ffd84d; --cA:#c77dff;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#scene{position:fixed;inset:0}
+.panel{position:fixed;background:var(--panel);backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:12px}
+#controls{top:12px;right:12px;width:310px;max-height:calc(100% - 24px);overflow:auto;padding:14px}
+h1{font-size:15px;margin:0 0 2px;letter-spacing:.3px}
+.sub{color:var(--muted);font-size:11.5px;margin-bottom:10px}
+.seg{display:flex;background:#0b0e14;border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px;margin:6px 0 10px}
+.seg button{flex:1;background:none;border:0;color:var(--muted);padding:6px 4px;border-radius:6px;cursor:pointer;font:inherit;font-size:12px}
+.seg button.on{background:#232a38;color:var(--text)}
+.row{margin:9px 0}
+.row label{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.row label b{color:var(--text);font-weight:600;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--accent);margin:4px 0 0}
+.btns{display:flex;gap:6px;margin:10px 0}
+.btn{flex:1;background:#232a38;border:1px solid var(--line);color:var(--text);padding:8px;border-radius:8px;cursor:pointer;font:inherit;font-weight:600}
+.btn.primary{background:var(--accent);color:#1a1200;border-color:transparent}
+.sec{border-top:1px solid var(--line);margin-top:10px;padding-top:10px}
+.sec h2{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:0 0 6px;font-weight:600}
+.kv{display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:12px}
+.kv span:nth-child(odd){color:var(--muted)}
+.kv span:nth-child(even){font-variant-numeric:tabular-nums;text-align:right}
+.chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin:4px 0;cursor:pointer}
+#status{margin-top:8px;padding:8px 10px;border-radius:8px;font-weight:600;font-size:12.5px}
+.s-ok{background:rgba(61,220,132,.12);color:var(--ok)}.s-warn{background:rgba(255,176,32,.12);color:var(--warn)}.s-bad{background:rgba(255,77,94,.14);color:var(--bad)}
+#hud{top:12px;left:12px;padding:12px 16px;min-width:210px}
+#spd{font-size:40px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}
+#spd small{font-size:14px;color:var(--muted);font-weight:500;margin-left:4px}
+#hud .kv{margin-top:8px}
+#fbdBox{left:12px;bottom:12px;padding:10px}
+#fbdBox h2{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:0 0 4px;font-weight:600;display:flex;justify-content:space-between}
+#fbd{display:block;width:320px;height:320px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11px;color:var(--muted);margin-top:4px;max-width:320px}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:4px;vertical-align:middle}
+#theory{font-size:12px;color:#c9d1de}
+#theory p{margin:6px 0}
+#theory code{background:#0b0e14;padding:1px 5px;border-radius:4px;color:#ffd38a;font-size:11.5px;white-space:nowrap}
+details summary{cursor:pointer;color:var(--accent);font-weight:600;font-size:12px}
+#views button{font-size:11.5px}
+#toggleUI{display:none}
+#loading{position:fixed;inset:0;display:grid;place-items:center;color:var(--muted);font-size:14px}
+@media (max-width:760px){
+  #controls{top:auto;bottom:0;right:0;left:0;width:auto;max-height:46%;border-radius:12px 12px 0 0}
+  #hud{padding:8px 10px;min-width:0}#spd{font-size:28px}#hud .kv{display:none}
+  #fbdBox{top:12px;bottom:auto;left:auto;right:12px;padding:6px}#fbd{width:170px;height:170px}.legend{display:none}
+  #fbdBox h2 span:last-child{display:none}
+}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="loading">Loading 3D engine… (needs an internet connection the first time)</div>
+<div id="scene"></div>
+
+<div id="hud" class="panel">
+  <div style="color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:1px">Car speed</div>
+  <div id="spd">0.0<small>m/s</small></div>
+  <div id="kmh" style="color:var(--muted);font-variant-numeric:tabular-nums">0 km/h</div>
+  <div class="kv">
+    <span>Position</span><span id="hPos">–</span>
+    <span>Path radius r</span><span id="hR">–</span>
+    <span>Centripetal acc. v²/r</span><span id="hAc">–</span>
+    <span>Driver feels (N/mg)</span><span id="hG">–</span>
+  </div>
+</div>
+
+<div id="fbdBox" class="panel">
+  <h2><span>Free-body diagram</span><span id="fbdTitle" style="text-transform:none;letter-spacing:0"></span></h2>
+  <canvas id="fbd" width="640" height="640"></canvas>
+  <div class="legend">
+    <span><i style="background:var(--cW)"></i>Weight mg</span>
+    <span><i style="background:var(--cN)"></i>Normal N</span>
+    <span><i style="background:var(--cF)"></i>Friction / traction f</span>
+    <span><i style="background:var(--cA)"></i>Net force = mv²/r</span>
+    <span><i style="background:var(--cV)"></i>Velocity v</span>
+  </div>
+</div>
+
+<div id="controls" class="panel">
+  <h1>Death Sphere — Car Motion</h1>
+  <div class="sub">Drag to orbit · scroll to zoom · all values in SI units, g = 9.81 m/s²</div>
+
+  <div class="seg" id="modeSeg">
+    <button data-v="vertical" class="on">Vertical loop</button>
+    <button data-v="ring">Horizontal ring</button>
+  </div>
+
+  <div class="row"><label>Sphere radius R <b id="vR"></b></label><input id="R" type="range" min="4" max="20" step="0.5" value="9"></div>
+  <div class="row" id="betaRow" style="display:none"><label>Ring height (angle below equator) β <b id="vBeta"></b></label><input id="beta" type="range" min="-40" max="70" step="1" value="0"></div>
+  <div class="row" id="driveRow">
+    <label>Drive mode</label>
+    <div class="seg" id="driveSeg" style="margin:4px 0 0">
+      <button data-v="engine" class="on">Engine: hold speed</button>
+      <button data-v="coast">Coast (engine off)</button>
+    </div>
+  </div>
+  <div class="row"><label><span id="speedLbl">Set speed v</span> <b id="vV"></b></label><input id="v" type="range" min="2" max="35" step="0.1" value="14"></div>
+  <div class="row"><label>Tyre friction coefficient μ <b id="vMu"></b></label><input id="mu" type="range" min="0.1" max="1.5" step="0.05" value="0.9"></div>
+  <div class="row"><label>Car mass m <b id="vM"></b></label><input id="m" type="range" min="500" max="2500" step="50" value="1100"></div>
+  <div class="row"><label>Sphere transparency <b id="vOp"></b></label><input id="op" type="range" min="0" max="100" step="1" value="70"></div>
+  <div class="row"><label>Playback speed <b id="vTs"></b></label><input id="ts" type="range" min="0.1" max="1" step="0.05" value="1"></div>
+
+  <div class="btns">
+    <button class="btn primary" id="launch">↻ Launch / reset</button>
+    <button class="btn" id="pause">❚❚ Pause</button>
+  </div>
+
+  <div class="sec">
+    <h2>Camera</h2>
+    <div class="seg" id="views" style="margin:0 0 6px">
+      <button data-v="orbit" class="on">Orbit</button>
+      <button data-v="side">Side</button>
+      <button data-v="chase">Chase</button>
+      <button data-v="driver">Driver</button>
+    </div>
+    <label class="chk"><input type="checkbox" id="showVec" checked> Show force vectors on the car in 3D</label>
+    <label class="chk"><input type="checkbox" id="showTrail" checked> Show path</label>
+  </div>
+
+  <div class="sec">
+    <h2>Forces right now</h2>
+    <div class="kv" id="forces"></div>
+    <div id="status" class="s-ok">–</div>
+  </div>
+
+  <div class="sec">
+    <h2>Critical conditions (theory)</h2>
+    <div class="kv" id="crit"></div>
+  </div>
+
+  <div class="sec">
+    <details id="theoryBox"><summary>Physics used (checked)</summary><div id="theory"></div></details>
+  </div>
+</div>
+
+<script>
+// ===================== PHYSICS CORE (pure functions, SI units) =====================
+// Inertial frame. Forces on the car: weight mg, normal reaction N (towards sphere centre),
+// tyre friction/traction f (in the plane of the wall). No "centrifugal force" is drawn:
+// the centripetal force is the NET radial force, not an extra force.
+const G = 9.81;
+const DEG = Math.PI / 180;
+
+// ---------- VERTICAL LOOP (great circle in a vertical plane) ----------
+// phi = angle from lowest point, measured in direction of motion.
+// Radial (towards centre):   N - mg·cos(pi - phi)...  =>  N = m v^2/R + m g cos(phi)
+// Tangential:                m dv/dt = F_t - m g sin(phi)
+function verticalForces(phi, v, P) {
+  const { R, m, mu, drive, vSet } = P;
+  const N = m * v * v / R + m * G * Math.cos(phi);
+  let need = 0;
+  if (drive === 'engine') need = m * G * Math.sin(phi) + m * 1.5 * (vSet - v); // hold speed
+  let Ft = need, slipping = false;
+  if (N > 0) {
+    const fmax = mu * N;
+    if (Math.abs(Ft) > fmax) { Ft = Math.sign(Ft) * fmax; slipping = true; }
+  } else Ft = 0;
+  const aT = Ft / m - G * Math.sin(phi);
+  return { N, Ft, slipping, aT, aC: v * v / R, steadyNeed: drive === 'engine' ? m * G * Math.sin(phi) : 0 };
+}
+
+function stepVertical(s, dt, P) {
+  const F = verticalForces(s.phi, s.v, P);
+  if (F.N < 0) return { ...s, detached: true, F };
+  const v = s.v + F.aT * dt;
+  const phi = s.phi + v / P.R * dt;
+  return { phi, v, detached: false, F };
+}
+
+function verticalPredictions(P) {
+  const { R, mu, drive, vSet } = P;
+  const out = {
+    vTopMin: Math.sqrt(G * R),          // N >= 0 at top
+    vBottomMinCoast: Math.sqrt(5 * G * R), // energy: v_b^2 = v_t^2 + 4gR
+    vBottomRiseEquator: Math.sqrt(2 * G * R),
+  };
+  if (drive === 'coast') {
+    const v0 = vSet, gR = G * R;
+    if (v0 >= Math.sqrt(5 * gR)) out.coast = { kind: 'loop', vTop: Math.sqrt(v0 * v0 - 4 * gR) };
+    else if (v0 > Math.sqrt(2 * gR)) {
+      const c = (2 * gR - v0 * v0) / (3 * gR);
+      out.coast = { kind: 'detach', phi: Math.acos(c), vAt: Math.sqrt(Math.max(0, v0 * v0 - 2 * gR * (1 - c))) };
+    } else {
+      out.coast = { kind: 'swing', phi: Math.acos(1 - v0 * v0 / (2 * gR)) };
+    }
+  } else {
+    // constant speed: need mu >= |g sin phi| / (v^2/R + g cos phi) for all phi
+    let worst = 0, possible = vSet * vSet / R > G;
+    if (possible) for (let i = 0; i <= 3600; i++) {
+      const p = i / 3600 * 2 * Math.PI;
+      const r = Math.abs(G * Math.sin(p)) / (vSet * vSet / R + G * Math.cos(p));
+      if (r > worst) worst = r;
+    }
+    out.engine = { possible, muNeeded: possible ? worst : Infinity, ok: possible && mu >= worst };
+  }
+  return out;
+}
+
+// ---------- HORIZONTAL RING (car circles at constant height on the wall) ----------
+// beta = angle of the ring BELOW the equator (negative = above equator, overhanging wall).
+// r = R cos(beta). Inward normal makes angle beta with horizontal.
+// Horizontal: N cos(b) - f sin(b) = m v^2/r      Vertical: N sin(b) + f cos(b) = mg
+// => N = m v^2 cos(b)/r + m g sin(b) ;  f = m g cos(b) - m v^2 sin(b)/r   (f>0: up along wall)
+function ringForces(beta, v, sdot, P) {
+  const { R, m } = P;
+  const r = R * Math.cos(beta);
+  const ac = v * v / r;
+  const N = m * ac * Math.cos(beta) + m * G * Math.sin(beta) + m * sdot * sdot / R;
+  const D = m * G * Math.cos(beta) - m * ac * Math.sin(beta); // friction needed (up the wall)
+  return { r, ac, N, D };
+}
+
+function stepRing(s, dt, P) {
+  const { R, m, mu, vSet } = P;
+  const v = vSet;
+  const F = ringForces(s.beta, v, s.sdot, P);
+  if (F.N < 0) return { ...s, detached: true, F: { ...F, f: 0, sliding: false } };
+  const fmax = mu * F.N;
+  let sdot = s.sdot, f, sliding;
+  if (Math.abs(sdot) < 1e-4 && Math.abs(F.D) <= fmax) { f = F.D; sdot = 0; sliding = false; }
+  else {
+    f = (Math.abs(sdot) >= 1e-4 ? Math.sign(sdot) : Math.sign(F.D)) * fmax; // kinetic friction opposes sliding
+    const sdd = (F.D - f) / m;           // +ve = accelerating down the wall
+    const ns = sdot + sdd * dt;
+    sdot = (Math.sign(ns) !== Math.sign(sdot) && sdot !== 0 && Math.abs(F.D) <= fmax) ? 0 : ns;
+    sliding = true;
+  }
+  const beta = s.beta + sdot / R * dt;
+  const theta = s.theta + v / F.r * dt;
+  return { beta, theta, sdot, detached: false, F: { ...F, f, sliding, fmax } };
+}
+
+function ringPredictions(beta, P) {
+  const { R, mu } = P;
+  const r = R * Math.cos(beta), sb = Math.sin(beta), cb = Math.cos(beta);
+  const out = { r };
+  out.vIdeal = sb > 1e-6 ? Math.sqrt(G * r * cb / sb) : null; // no friction needed
+  const den = sb + mu * cb;
+  if (den <= 0) out.vMin = Infinity; // overhang steeper than friction can hold
+  else out.vMin = Math.sqrt(Math.max(0, G * r * (cb - mu * sb) / den));
+  const den2 = sb - mu * cb;
+  out.vMax = den2 > 0 ? Math.sqrt(G * r * (cb + mu * sb) / den2) : Infinity;
+  return out;
+}
+
+if (typeof module !== 'undefined') module.exports = { G, DEG, verticalForces, stepVertical, verticalPredictions, ringForces, stepRing, ringPredictions };
+
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+document.getElementById('loading').remove();
+
+// ---------------- state & UI ----------------
+const $ = id => document.getElementById(id);
+const P = { mode: 'vertical', R: 9, beta: 0, drive: 'engine', vSet: 14, mu: 0.9, m: 1100, ts: 1 };
+let sim, paused = false, view = 'orbit';
+
+function segBind(id, cb) {
+  const el = $(id);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    el.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    cb(b.dataset.v);
+  });
+}
+segBind('modeSeg', v => { P.mode = v; syncUI(); buildPath(); reset(); });
+segBind('driveSeg', v => { P.drive = v; syncUI(); reset(); });
+segBind('views', v => { view = v; setView(); });
+
+const fmt = (x, d = 1) => (isFinite(x) ? x.toFixed(d) : '∞');
+const kN = F => (Math.abs(F) >= 1000 ? (F / 1000).toFixed(2) + ' kN' : F.toFixed(0) + ' N');
+
+function syncUI() {
+  P.R = +$('R').value; P.beta = +$('beta').value * DEG; P.vSet = +$('v').value;
+  P.mu = +$('mu').value; P.m = +$('m').value; P.ts = +$('ts').value;
+  $('vR').textContent = P.R.toFixed(1) + ' m';
+  $('vBeta').textContent = $('beta').value + '°' + (P.beta < 0 ? ' (above)' : P.beta > 0 ? ' (below)' : ' (equator)');
+  $('vV').textContent = P.vSet.toFixed(1) + ' m/s · ' + (P.vSet * 3.6).toFixed(0) + ' km/h';
+  $('vMu').textContent = P.mu.toFixed(2); $('vM').textContent = P.m + ' kg'; $('vTs').textContent = P.ts.toFixed(2) + '×';
+  $('betaRow').style.display = P.mode === 'ring' ? '' : 'none';
+  $('driveRow').style.display = P.mode === 'vertical' ? '' : 'none';
+  $('speedLbl').textContent = P.mode === 'vertical' && P.drive === 'coast' ? 'Launch speed at bottom v₀' : 'Set speed v';
+  updateCritical(); updateTheory();
+}
+['R', 'beta', 'v', 'mu', 'm', 'ts'].forEach(id => $(id).addEventListener('input', () => {
+  const geomChange = id === 'R' || id === 'beta';
+  syncUI();
+  if (id === 'R') rebuildSphere();
+  if (geomChange) { buildPath(); reset(); }
+  else if (id === 'v' && P.mode === 'vertical' && P.drive === 'coast') reset();
+  else if (sim && sim.crashed && id !== 'ts') reset();
+}));
+$('op').addEventListener('input', applyOpacity);
+$('launch').onclick = reset;
+$('pause').onclick = () => { paused = !paused; $('pause').textContent = paused ? '▶ Play' : '❚❚ Pause'; };
+
+function reset() {
+  if (P.mode === 'vertical') sim = { phi: 0, v: P.vSet, detached: false, F: null, crashed: false };
+  else sim = { beta: P.beta, theta: 0, sdot: 0, detached: false, F: null, crashed: false };
+  sim.fly = null; sim.msg = null; sim.wheelAng = 0; sim.t = 0;
+  trailPts.length = 0;
+}
+
+// ---------------- three.js scene ----------------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+$('scene').appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x07090d);
+scene.fog = new THREE.Fog(0x07090d, 45, 120);
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.05, 400);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.maxPolarAngle = Math.PI * 0.495;
+
+// lights
+scene.add(new THREE.HemisphereLight(0x8899bb, 0x1a1410, 0.35));
+const key = new THREE.DirectionalLight(0xffffff, 1.6);
+key.position.set(18, 40, 14); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 100 });
+key.shadow.bias = -0.0004; scene.add(key);
+const spots = [];
+for (let i = 0; i < 4; i++) {
+  const sp = new THREE.SpotLight(i % 2 ? 0xffc48a : 0x9fc8ff, 220, 80, 0.5, 0.6, 1.6);
+  const a = i * Math.PI / 2 + Math.PI / 4; sp.position.set(Math.cos(a) * 24, 26, Math.sin(a) * 24);
+  scene.add(sp, sp.target); spots.push(sp);
+}
+
+// arena floor
+const floor = new THREE.Mesh(new THREE.CircleGeometry(90, 96), new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.85, metalness: 0.1 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const ringMarks = new THREE.Mesh(new THREE.RingGeometry(0, 1, 64), new THREE.MeshStandardMaterial({ color: 0x2a2d33, roughness: 0.9 }));
+ringMarks.rotation.x = -Math.PI / 2; ringMarks.position.y = 0.01; ringMarks.receiveShadow = true; scene.add(ringMarks);
+
+// sphere (steel lattice) — rebuilt when R changes
+const sphereGroup = new THREE.Group(); scene.add(sphereGroup);
+const steel = new THREE.MeshStandardMaterial({ color: 0xb9c0c9, metalness: 0.95, roughness: 0.32 });
+const steelDark = new THREE.MeshStandardMaterial({ color: 0x5c636d, metalness: 0.9, roughness: 0.45 });
+const shellMat = new THREE.MeshPhysicalMaterial({ color: 0x9fb4c8, metalness: 0.1, roughness: 0.08, clearcoat: 1,
+  transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
+const netMat = new THREE.LineBasicMaterial({ color: 0x9aa3ad, transparent: true, opacity: 0.16 });
+function applyOpacity() {
+  const t = +$('op').value / 100;             // 0 = solid-looking, 1 = fully clear
+  $('vOp').textContent = Math.round(t * 100) + '%';
+  shellMat.opacity = 0.75 * (1 - t);
+  shellMat.visible = shellMat.opacity > 0.01;
+  steel.transparent = steelDark.transparent = true;
+  steel.opacity = steelDark.opacity = 1 - 0.65 * t;
+  netMat.opacity = 0.05 + 0.25 * (1 - t);
+}
+const standMat = steelDark.clone();
+const C = new THREE.Vector3(); // sphere centre in world
+function rebuildSphere() {
+  sphereGroup.children.forEach(o => { o.geometry && o.geometry.dispose(); });
+  sphereGroup.clear();
+  const R = P.R, lift = 1.6; C.set(0, R + lift, 0);
+  const tube = 0.06 + R * 0.004;
+  // meridian great circles
+  const nMer = 12;
+  for (let i = 0; i < nMer; i++) {
+    const t = new THREE.Mesh(new THREE.TorusGeometry(R + tube, tube, 8, 160), steel);
+    t.position.copy(C); t.rotation.y = i * Math.PI / nMer; t.castShadow = true; sphereGroup.add(t);
+  }
+  // latitude rings
+  for (let k = -5; k <= 5; k++) {
+    const lat = k * 15 * DEG, rr = (R + tube) * Math.cos(lat);
+    const t = new THREE.Mesh(new THREE.TorusGeometry(rr, tube * (k === 0 ? 1.8 : 1), 8, 160), k === 0 ? steelDark : steel);
+    t.rotation.x = Math.PI / 2; t.position.set(C.x, C.y + (R + tube) * Math.sin(lat), C.z); t.castShadow = true; sphereGroup.add(t);
+  }
+  // fine mesh netting
+  const net = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.SphereGeometry(R + tube * 2, 72, 36)), netMat);
+  net.position.copy(C); sphereGroup.add(net);
+  // semi-transparent shell (glass/perspex-like) — drawn after the car so the car stays visible inside
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(R + tube * 2.2, 96, 64), shellMat);
+  shell.position.copy(C); shell.renderOrder = 2; sphereGroup.add(shell);
+  // base cradle + legs
+  const cradle = new THREE.Mesh(new THREE.TorusGeometry(R * 0.45, 0.18, 12, 64), standMat);
+  cradle.rotation.x = Math.PI / 2; cradle.position.set(0, C.y - R * Math.sqrt(1 - 0.45 ** 2) - 0.05, 0); cradle.castShadow = true; sphereGroup.add(cradle);
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3, x = Math.cos(a) * R * 0.45, z = Math.sin(a) * R * 0.45, h = cradle.position.y;
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, h, 12), standMat);
+    leg.position.set(x, h / 2, z); leg.castShadow = true; sphereGroup.add(leg);
+    const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 0.12, 16), standMat);
+    foot.position.set(x, 0.06, z); foot.receiveShadow = true; sphereGroup.add(foot);
+  }
+  ringMarks.scale.setScalar(R * 1.25);
+  spots.forEach(sp => sp.target.position.copy(C));
+  controls.target.copy(C);
+  if (view === 'orbit' || view === 'side') setView();
+}
+
+// path line
+let pathLine;
+function buildPath() {
+  if (pathLine) { scene.remove(pathLine); pathLine.geometry.dispose(); }
+  const pts = [], R = P.R - 0.02;
+  for (let i = 0; i <= 256; i++) {
+    const a = i / 256 * Math.PI * 2;
+    if (P.mode === 'vertical') pts.push(new THREE.Vector3(R * Math.sin(a), -R * Math.cos(a), 0).add(C));
+    else { const r = R * Math.cos(P.beta); pts.push(new THREE.Vector3(r * Math.cos(a), -R * Math.sin(P.beta), r * Math.sin(a)).add(C)); }
+  }
+  pathLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0xffb020, dashSize: 0.5, gapSize: 0.35, transparent: true, opacity: 0.75 }));
+  pathLine.computeLineDistances(); pathLine.visible = $('showTrail').checked; scene.add(pathLine);
+}
+$('showTrail').onchange = e => { pathLine.visible = e.target.checked; trail.visible = e.target.checked; };
+
+// tyre trail (recent positions)
+const trailPts = [];
+const trail = new THREE.Line(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.9 }));
+scene.add(trail);
+
+// ---------------- car model ----------------
+function buildCar() {
+  const car = new THREE.Group();
+  const paint = new THREE.MeshPhysicalMaterial({ color: 0xc8141e, metalness: 0.6, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.06 });
+  const glass = new THREE.MeshPhysicalMaterial({ color: 0x0a0f16, metalness: 0.2, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.92 });
+  const black = new THREE.MeshStandardMaterial({ color: 0x111214, roughness: 0.9 });
+  const chrome = new THREE.MeshStandardMaterial({ color: 0xdddddd, metalness: 1, roughness: 0.18 });
+  const extr = (pts, depth, mat, bevel = 0.05) => {
+    const sh = new THREE.Shape(pts.map(p => new THREE.Vector2(p[0], p[1])));
+    const g = new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 8 });
+    g.translate(0, 0, -depth / 2);
+    const m = new THREE.Mesh(g, mat); m.castShadow = true; return m;
+  };
+  car.add(extr([[-1.72, 0.3], [1.72, 0.3], [1.8, 0.5], [1.72, 0.76], [1.0, 0.9], [-1.55, 0.94], [-1.78, 0.74], [-1.8, 0.46]], 1.5, paint, 0.07));
+  car.add(extr([[0.98, 0.9], [0.32, 1.33], [-0.98, 1.36], [-1.52, 0.92]], 1.32, glass, 0.04));
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.05, 1.36), paint); roof.position.set(-0.33, 1.4, 0); roof.castShadow = true; car.add(roof);
+  for (const z of [-0.69, 0.69]) { // pillars
+    for (const [x, ang, len] of [[0.64, 0.58, 0.8], [-1.25, -0.68, 0.66]]) {
+      const p = new THREE.Mesh(new THREE.BoxGeometry(0.07, len, 0.06), paint); p.position.set(x, 1.12, z); p.rotation.z = ang; car.add(p);
+    }
+  }
+  const lightMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3d0, emissiveIntensity: 2.5 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0x550000, emissive: 0xff1010, emissiveIntensity: 2 });
+  for (const z of [-0.55, 0.55]) {
+    const h = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.32), lightMat); h.position.set(1.83, 0.64, z); car.add(h);
+    const t = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.12, 0.34), tailMat); t.position.set(-1.84, 0.68, z); car.add(t);
+  }
+  const bumperF = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 1.6), black); bumperF.position.set(1.82, 0.34, 0); car.add(bumperF);
+  const bumperR = bumperF.clone(); bumperR.position.x = -1.84; car.add(bumperR);
+  const wheels = [];
+  const tyreG = new THREE.CylinderGeometry(0.34, 0.34, 0.26, 28); tyreG.rotateX(Math.PI / 2);
+  const rimG = new THREE.CylinderGeometry(0.22, 0.22, 0.27, 10); rimG.rotateX(Math.PI / 2);
+  const spokeG = new THREE.BoxGeometry(0.4, 0.05, 0.28);
+  for (const x of [1.15, -1.15]) for (const z of [-0.74, 0.74]) {
+    const w = new THREE.Group(); w.position.set(x, 0.34, z);
+    const ty = new THREE.Mesh(tyreG, black); ty.castShadow = true; w.add(ty);
+    w.add(new THREE.Mesh(rimG, chrome));
+    for (let k = 0; k < 3; k++) { const s = new THREE.Mesh(spokeG, standMat); s.rotation.z = k * Math.PI / 3; w.add(s); }
+    car.add(w); wheels.push(w);
+  }
+  const head = new THREE.SpotLight(0xfff1d6, 60, 30, 0.45, 0.5, 1.5);
+  head.position.set(1.7, 0.65, 0); head.target.position.set(8, 0.2, 0); car.add(head, head.target);
+  car.userData.wheels = wheels;
+  return car;
+}
+const car = buildCar(); scene.add(car);
+
+// 3D force arrows
+const arrows = {};
+const mkArrow = (name, color) => { const a = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, color, 0.4, 0.25); a.line.material.linewidth = 2; scene.add(a); arrows[name] = a; };
+mkArrow('W', 0xff5a5a); mkArrow('N', 0x4da3ff); mkArrow('f', 0x3ddc84); mkArrow('v', 0xffd84d); mkArrow('a', 0xc77dff);
+function setArrow(name, origin, vec, scale) {
+  const a = arrows[name], L = vec.length() * scale;
+  if (L < 0.05 || !$('showVec').checked) { a.visible = false; return; }
+  a.visible = true; a.position.copy(origin); a.setDirection(vec.clone().normalize()); a.setLength(Math.min(L, 9), Math.min(0.5, L * 0.3), 0.3);
+}
+
+// ---------------- camera views ----------------
+function setView() {
+  controls.enabled = view === 'orbit' || view === 'side';
+  if (view === 'orbit') { camera.position.set(C.x + P.R * 2.0, C.y + P.R * 0.7, C.z + P.R * 2.4); controls.target.copy(C); }
+  if (view === 'side') { camera.position.set(C.x, C.y, C.z + P.R * 3.2); controls.target.copy(C); }
+  camera.fov = view === 'driver' ? 75 : 50; camera.updateProjectionMatrix();
+}
+
+// ---------------- simulation step ----------------
+const tmp = { pos: new THREE.Vector3(), fwd: new THREE.Vector3(), up: new THREE.Vector3(), side: new THREE.Vector3() };
+let live = {}; // values for HUD/FBD
+
+function stepPhysics(dt) {
+  if (sim.crashed) return;
+  if (sim.fly) { // projectile after losing contact
+    const f = sim.fly;
+    f.vel.y -= G * dt; f.p.addScaledVector(f.vel, dt); f.spin += dt;
+    if (f.spin > 0.05 && f.p.length() >= P.R) {
+      sim.crashed = true;
+      sim.msg = `CRASH — hit the wall at ${f.vel.length().toFixed(1)} m/s (${(f.vel.length() * 3.6).toFixed(0)} km/h) after free fall. Press Launch to retry.`;
+    }
+    return;
+  }
+  if (P.mode === 'vertical') {
+    sim = Object.assign(sim, stepVertical(sim, dt, P));
+    if (sim.detached) {
+      const p = new THREE.Vector3(P.R * Math.sin(sim.phi), -P.R * Math.cos(sim.phi), 0);
+      const vel = new THREE.Vector3(Math.cos(sim.phi), Math.sin(sim.phi), 0).multiplyScalar(sim.v);
+      sim.fly = { p, vel, spin: 0, fwd: vel.clone().normalize(), up: p.clone().multiplyScalar(-1 / P.R) };
+      sim.msg = `Lost contact at ${(((sim.phi / DEG) % 360 + 360) % 360).toFixed(0)}° from bottom: N became 0 because v²/R < −g cosφ (too slow).`;
+    }
+  } else {
+    sim = Object.assign(sim, stepRing(sim, dt, P));
+    if (sim.beta > 80 * DEG) { sim.crashed = true; sim.msg = 'Car slid all the way down to the bottom of the sphere. Increase speed or μ.'; }
+    if (sim.detached) {
+      const r = P.R * Math.cos(sim.beta);
+      const p = new THREE.Vector3(r * Math.cos(sim.theta), -P.R * Math.sin(sim.beta), r * Math.sin(sim.theta));
+      const vel = new THREE.Vector3(-Math.sin(sim.theta), 0, Math.cos(sim.theta)).multiplyScalar(P.vSet);
+      sim.fly = { p, vel, spin: 0, fwd: vel.clone().normalize(), up: p.clone().multiplyScalar(-1 / P.R) };
+      sim.msg = 'Lost contact with the overhanging wall: N would have to be negative.';
+    }
+  }
+}
+
+function placeCar(dt) {
+  const R = P.R; let pos, fwd, up, speed;
+  if (sim.fly) {
+    const f = sim.fly; pos = f.p.clone(); fwd = f.vel.clone().normalize(); up = f.up.clone().applyAxisAngle(fwd, f.spin * 0.8); speed = f.vel.length();
+    up.sub(fwd.clone().multiplyScalar(up.dot(fwd))).normalize();
+  } else if (P.mode === 'vertical') {
+    const ph = sim.phi; pos = new THREE.Vector3(R * Math.sin(ph), -R * Math.cos(ph), 0);
+    fwd = new THREE.Vector3(Math.cos(ph), Math.sin(ph), 0); if (sim.v < 0) fwd.negate();
+    up = pos.clone().multiplyScalar(-1 / R); speed = sim.v;
+  } else {
+    const r = R * Math.cos(sim.beta);
+    pos = new THREE.Vector3(r * Math.cos(sim.theta), -R * Math.sin(sim.beta), r * Math.sin(sim.theta));
+    fwd = new THREE.Vector3(-Math.sin(sim.theta), 0, Math.cos(sim.theta));
+    up = pos.clone().multiplyScalar(-1 / R); speed = P.vSet;
+  }
+  const side = new THREE.Vector3().crossVectors(fwd, up).normalize();
+  // car local basis: x = forward, y = up (towards centre), z = fwd × up
+  const m = new THREE.Matrix4().makeBasis(fwd, up, side);
+  car.quaternion.setFromRotationMatrix(m);
+  car.position.copy(pos).add(C);
+  if (!sim.crashed) sim.wheelAng -= Math.abs(speed) * dt / 0.34 * Math.sign(speed || 1);
+  car.userData.wheels.forEach(w => w.rotation.z = sim.wheelAng);
+  Object.assign(tmp, { pos, fwd, up, side, speed });
+  // trail
+  if (!sim.crashed) { trailPts.push(pos.clone().add(C).addScaledVector(up, 0.02)); if (trailPts.length > 260) trailPts.shift(); trail.geometry.setFromPoints(trailPts); }
+}
+
+function computeLive() {
+  const m = P.m, mg = m * G, { pos, fwd, up, speed } = tmp;
+  const L = { speed: Math.abs(speed), mg };
+  const centre = car.position.clone().addScaledVector(up, 0.8);
+  const Wv = new THREE.Vector3(0, -mg, 0);
+  if (sim.fly) {
+    Object.assign(L, { N: 0, f: 0, r: null, ac: null, pos: 'airborne', state: 'bad', status: sim.msg });
+    setArrow('W', centre, Wv, 1.6 / mg); ['N', 'f', 'a'].forEach(k => arrows[k].visible = false);
+    setArrow('v', centre, fwd.clone().multiplyScalar(Math.abs(speed)), 0.15);
+    L.vecs = { W: Wv, N: new THREE.Vector3(), f: new THREE.Vector3(), net: Wv.clone() };
+  } else if (P.mode === 'vertical') {
+    const F = sim.F || verticalForces(sim.phi, sim.v, P);
+    const along = new THREE.Vector3(Math.cos(sim.phi), Math.sin(sim.phi), 0); // +phi direction
+    const Nv = up.clone().multiplyScalar(F.N), fV = along.clone().multiplyScalar(F.Ft);
+    const net = Wv.clone().add(Nv).add(fV);
+    const deg = (((sim.phi / DEG) % 360) + 360) % 360;
+    Object.assign(L, { N: F.N, f: F.Ft, r: P.R, ac: F.aC, aT: F.aT, pos: `φ = ${deg.toFixed(0)}° from bottom`, vecs: { W: Wv, N: Nv, f: fV, net }, slipping: F.slipping });
+    L.state = F.slipping ? 'warn' : (F.N < 0.25 * mg ? 'warn' : 'ok');
+    L.status = sim.msg || (F.slipping ? `Wheels slipping: traction needed exceeds μN = ${kN(P.mu * F.N)} → car loses speed.` :
+      P.drive === 'coast' ? 'Coasting: only mg and N act; mechanical energy is conserved.' : 'Engine/brakes supply traction f = mg sinφ so speed stays constant.');
+    setArrow('a', centre, up.clone().multiplyScalar(m * F.aC), 1.6 / mg);
+    setArrow('f', centre, fV, 1.6 / mg);
+  } else {
+    const F = sim.F || { ...ringForces(sim.beta, P.vSet, 0, P), f: 0 };
+    const cb = Math.cos(sim.beta), sb = Math.sin(sim.beta);
+    const radialOut = new THREE.Vector3(Math.cos(sim.theta), 0, Math.sin(sim.theta));
+    const tUp = radialOut.clone().multiplyScalar(sb).add(new THREE.Vector3(0, cb, 0));
+    const Nv = up.clone().multiplyScalar(F.N), fV = tUp.multiplyScalar(F.f);
+    const net = Wv.clone().add(Nv).add(fV);
+    Object.assign(L, { N: F.N, f: F.f, r: F.r, ac: F.ac, pos: `ring at β = ${(sim.beta / DEG).toFixed(1)}°`, vecs: { W: Wv, N: Nv, f: fV, net }, beta: sim.beta });
+    L.state = F.sliding ? 'warn' : 'ok';
+    L.status = sim.msg || (F.sliding ? (sim.sdot > 0 ? 'Sliding DOWN the wall: friction needed > μN (too slow).' : 'Sliding UP the wall: friction needed > μN (too fast).')
+      : `Holding the line. Static friction needed = ${kN(Math.abs(F.f))} ≤ μN = ${kN(P.mu * F.N)}.`);
+    setArrow('a', centre, radialOut.clone().multiplyScalar(-m * F.ac), 1.6 / mg);
+    setArrow('f', centre, fV, 1.6 / mg);
+  }
+  if (sim.crashed) L.state = 'bad';
+  if (!sim.fly) {
+    setArrow('W', centre, Wv, 1.6 / mg);
+    setArrow('N', centre, L.vecs.N, 1.6 / mg);
+    setArrow('v', centre, fwd.clone().multiplyScalar(Math.abs(speed)), 0.15);
+  }
+  live = L;
+}
+
+// ---------------- HUD / panels ----------------
+function updateHUD() {
+  const L = live;
+  $('spd').innerHTML = L.speed.toFixed(1) + '<small>m/s</small>';
+  $('kmh').textContent = (L.speed * 3.6).toFixed(0) + ' km/h';
+  $('hPos').textContent = L.pos; $('hR').textContent = L.r ? L.r.toFixed(2) + ' m' : '–';
+  $('hAc').textContent = L.ac != null ? L.ac.toFixed(1) + ' m/s² (' + (L.ac / G).toFixed(2) + ' g)' : '–';
+  $('hG').textContent = (L.N / L.mg).toFixed(2) + ' g';
+  const rows = [
+    ['Weight mg', kN(L.mg)], ['Normal reaction N', kN(L.N)],
+    [P.mode === 'vertical' ? 'Traction/brake f (along path)' : 'Friction f (up the wall)', kN(L.f)],
+    ['Friction available μN', kN(Math.max(0, P.mu * L.N))],
+    ['Net force (should = mv²/r)', L.ac != null ? kN(P.m * L.ac) : '–'],
+  ];
+  $('forces').innerHTML = rows.map(r => `<span>${r[0]}</span><span>${r[1]}</span>`).join('');
+  const st = $('status'); st.className = 's-' + L.state; st.textContent = L.status;
+}
+
+function updateCritical() {
+  let rows = [];
+  if (P.mode === 'vertical') {
+    const pr = verticalPredictions(P);
+    rows.push(['Min speed at top √(gR)', fmt(pr.vTopMin) + ' m/s']);
+    rows.push(['Min bottom speed if coasting √(5gR)', fmt(pr.vBottomMinCoast) + ' m/s']);
+    if (P.drive === 'coast') {
+      const c = pr.coast;
+      rows.push(['Prediction', c.kind === 'loop' ? `completes loop, top speed ${fmt(c.vTop)} m/s` : c.kind === 'detach' ? `leaves the wall at φ = ${fmt(c.phi / DEG, 0)}°` : `swings up to φ = ${fmt(c.phi / DEG, 0)}° and back`]);
+    } else {
+      const e = pr.engine;
+      rows.push(['μ needed to hold speed', e.possible ? fmt(e.muNeeded, 2) : 'impossible (v < √gR)']);
+      rows.push(['Prediction', !e.possible ? 'falls off near top' : e.ok ? 'completes loop at constant speed' : 'wheels slip, speed drops']);
+    }
+  } else {
+    const pr = ringPredictions(P.beta, P);
+    rows.push(['Path radius r = R cosβ', fmt(pr.r, 2) + ' m']);
+    rows.push(['Speed needing zero friction', pr.vIdeal ? fmt(pr.vIdeal) + ' m/s' : '— (needs friction)']);
+    rows.push(['Min speed (with μ)', pr.vMin === Infinity ? 'impossible: tan|β| > μ' : fmt(pr.vMin) + ' m/s']);
+    rows.push(['Max speed (with μ)', pr.vMax === Infinity ? 'no limit' : fmt(pr.vMax) + ' m/s']);
+  }
+  $('crit').innerHTML = rows.map(r => `<span>${r[0]}</span><span>${r[1]}</span>`).join('');
+}
+
+function updateTheory() {
+  const v = P.mode === 'vertical';
+  $('theory').innerHTML = `
+  <p><b>Frame:</b> everything is drawn in the ground (inertial) frame. The only real forces are <b>weight mg</b>, the <b>normal reaction N</b> of the wall (always towards the centre, can only push, so N ≥ 0) and <b>tyre friction f</b> along the wall. There is no separate “centripetal force” or “centrifugal force” on the FBD — the <i>net</i> radial force equals <code>m v²/r</code>.</p>
+  ${v ? `
+  <p><b>Vertical loop</b> (φ measured from the bottom):<br>
+  Radial (towards centre): <code>N − m g cosφ = m v²/R ⇒ N = m v²/R + m g cosφ</code><br>
+  Tangential: <code>m dv/dt = f − m g sinφ</code></p>
+  <p><b>Top (φ = 180°):</b> <code>N = m v²/R − mg ≥ 0 ⇒ v_top ≥ √(gR)</code>. Independent of mass.</p>
+  <p><b>Coasting (f = 0):</b> energy conservation <code>v² = v₀² − 2gR(1 − cosφ)</code>, so the loop needs <code>v₀ ≥ √(5gR)</code> at the bottom. For √(2gR) &lt; v₀ &lt; √(5gR) the car leaves the wall where <code>cosφ = (2gR − v₀²)/(3gR)</code> and falls as a projectile. Below √(2gR) it just swings like a pendulum.</p>
+  <p><b>Constant speed:</b> the tyres must push <code>f = m g sinφ</code> forward going up and brake going down, and static friction limits this to <code>|f| ≤ μN</code>. The hardest point is past 90°, where N is small.</p>
+  <p><b>Driver’s apparent weight</b> = N/mg: largest at the bottom <code>(1 + v²/gR)</code>, smallest at the top <code>(v²/gR − 1)</code>.</p>` : `
+  <p><b>Horizontal ring</b> at angle β below the equator, path radius <code>r = R cosβ</code>. The normal points to the sphere’s centre, tilted β above horizontal. Acceleration is horizontal, towards the vertical axis.</p>
+  <p>Horizontal: <code>N cosβ − f sinβ = m v²/r</code><br>Vertical: <code>N sinβ + f cosβ = m g</code><br>
+  ⇒ <code>N = m v² cosβ / r + m g sinβ</code>, <code>f = m g cosβ − m v² sinβ / r</code></p>
+  <p><b>Equator (β = 0, the “well of death” case):</b> the wall is vertical, N alone provides <code>m v²/r</code> and friction alone holds the weight: <code>f = mg ≤ μ m v²/r ⇒ v ≥ √(g r/μ)</code>.</p>
+  <p><b>Below the equator</b> the wall is like a banked road: at <code>v = √(g r cosβ / sinβ)</code> no friction is needed. Slower → friction acts up the wall, faster → down. Grip limit <code>|f| ≤ μN</code> gives v_min and v_max.</p>
+  <p><b>Above the equator</b> the wall overhangs; if <code>tan|β| > μ</code> no speed can hold the car up.</p>`}
+  <p><b>Simulation:</b> the equations above are integrated numerically (0.5 ms steps). If N would go negative the car is released as a projectile under gravity alone. If needed friction exceeds μN the car slides with kinetic friction μN.</p>`;
+}
+
+// ---------------- 2D free-body diagram ----------------
+const fc = $('fbd'), g2 = fc.getContext('2d');
+const cssCache = {}; const css = n => cssCache[n] || (cssCache[n] = getComputedStyle(document.documentElement).getPropertyValue(n).trim());
+function arrow2(x, y, dx, dy, color, label, dash) {
+  const L = Math.hypot(dx, dy); if (L < 3) return;
+  g2.save(); g2.strokeStyle = g2.fillStyle = color; g2.lineWidth = 5; g2.lineCap = 'round';
+  if (dash) g2.setLineDash([10, 8]);
+  const ex = x + dx, ey = y + dy, ux = dx / L, uy = dy / L, h = Math.min(22, L * 0.45);
+  g2.beginPath(); g2.moveTo(x, y); g2.lineTo(ex - ux * h * 0.6, ey - uy * h * 0.6); g2.stroke(); g2.setLineDash([]);
+  g2.beginPath(); g2.moveTo(ex, ey); g2.lineTo(ex - ux * h - uy * h * 0.5, ey - uy * h + ux * h * 0.5); g2.lineTo(ex - ux * h + uy * h * 0.5, ey - uy * h - ux * h * 0.5); g2.closePath(); g2.fill();
+  if (label) {
+    g2.font = '600 21px system-ui'; const lx = ex + ux * 16, ly = ey + uy * 16;
+    g2.textAlign = ux > 0.3 ? 'left' : ux < -0.3 ? 'right' : 'center'; g2.textBaseline = uy > 0.3 ? 'top' : uy < -0.3 ? 'bottom' : 'middle';
+    g2.lineWidth = 5; g2.strokeStyle = 'rgba(7,9,13,.85)'; g2.strokeText(label, lx, ly); g2.fillText(label, lx, ly);
+  }
+  g2.restore();
+}
+function drawFBD() {
+  const W = fc.width, H = fc.height, L = live; g2.clearRect(0, 0, W, H);
+  const cx = W / 2, cy = H / 2, sc = 95 / L.mg; // px per newton (mg -> 95px)
+  const cap = v => { const l = Math.hypot(v.x, v.y); const mx = 250; return l * sc > mx ? { x: v.x * mx / (l * sc), y: v.y * mx / (l * sc) } : v; };
+  // project 3D vectors into the FBD plane
+  let ex, ey, upAng, title, wallCurve = 1, mini;
+  if (P.mode === 'vertical' || (sim.fly && P.mode === 'vertical')) {
+    ex = new THREE.Vector3(1, 0, 0); ey = new THREE.Vector3(0, 1, 0); title = 'side view of loop plane';
+  } else {
+    const ro = new THREE.Vector3(Math.cos(sim.theta || 0), 0, Math.sin(sim.theta || 0));
+    ex = ro.clone(); ey = new THREE.Vector3(0, 1, 0); title = 'cross-section through axis';
+  }
+  $('fbdTitle').textContent = title;
+  const p2 = v => ({ x: v.dot(ex), y: -v.dot(ey) });
+  const upv = p2(tmp.up), fw = p2(tmp.fwd);
+  // wall + car block
+  g2.save(); g2.translate(cx, cy);
+  const ang = Math.atan2(upv.y, upv.x) + Math.PI / 2; // rotate so block's "up" is along up
+  if (!sim.fly) {
+    // wall arc (sphere surface) under the wheels
+    const Rpx = 380, cxw = upv.x * Rpx, cyw = upv.y * Rpx, a0 = Math.atan2(-upv.y, -upv.x);
+    g2.strokeStyle = '#6b7380'; g2.lineWidth = 6; g2.beginPath(); g2.arc(cxw, cyw, Rpx + 34, a0 - 0.5, a0 + 0.5); g2.stroke();
+    g2.strokeStyle = 'rgba(107,115,128,.35)'; g2.lineWidth = 2;
+    for (let i = -6; i <= 6; i++) { const a = a0 + i * 0.07, r1 = Rpx + 34, r2 = Rpx + 56; g2.beginPath(); g2.moveTo(cxw + Math.cos(a) * r1, cyw + Math.sin(a) * r1); g2.lineTo(cxw + Math.cos(a + 0.03) * r2, cyw + Math.sin(a + 0.03) * r2); g2.stroke(); }
+  }
+  g2.rotate(sim.fly ? (sim.fly.spin || 0) : ang);
+  g2.fillStyle = 'rgba(200,20,30,.85)'; g2.strokeStyle = '#ff8a8a'; g2.lineWidth = 2;
+  const bw = P.mode === 'vertical' ? 110 : 56, bh = 46;
+  g2.beginPath(); g2.roundRect(-bw / 2, -bh / 2 + 4, bw, bh - 8, 8); g2.fill(); g2.stroke();
+  g2.fillStyle = '#111'; if (P.mode === 'vertical') { g2.beginPath(); g2.arc(-bw / 3, bh / 2 - 2, 10, 0, 7); g2.arc(bw / 3, bh / 2 - 2, 10, 0, 7); g2.fill(); }
+  else { g2.fillRect(-bw / 2 + 4, bh / 2 - 8, bw - 8, 12); }
+  g2.restore();
+  const V = L.vecs;
+  const d = v => cap(p2(v));
+  const w = d(V.W), n = d(V.N), f = d(V.f), net = d(V.net);
+  const pct = x => (x / L.mg).toFixed(2) + ' mg';
+  arrow2(cx, cy, w.x * sc, w.y * sc, css('--cW'), 'mg');
+  if (L.N > 0) arrow2(cx, cy, n.x * sc, n.y * sc, css('--cN'), 'N = ' + pct(L.N));
+  if (Math.abs(L.f) > 0.01 * L.mg) arrow2(cx, cy, f.x * sc, f.y * sc, css('--cF'), 'f = ' + pct(Math.abs(L.f)));
+  arrow2(cx, cy, net.x * sc, net.y * sc, css('--cA'), 'ΣF', true);
+  // velocity
+  if (P.mode === 'vertical' || sim.fly && P.mode === 'vertical') {
+    arrow2(cx, cy, fw.x * 70 * Math.min(1.5, L.speed / 12), fw.y * 70 * Math.min(1.5, L.speed / 12), css('--cV'), 'v', true);
+  } else {
+    g2.strokeStyle = g2.fillStyle = css('--cV'); g2.lineWidth = 3; g2.beginPath(); g2.arc(cx, cy, 11, 0, 7); g2.stroke(); g2.beginPath(); g2.arc(cx, cy, 4, 0, 7); g2.fill();
+    g2.font = '600 18px system-ui'; g2.textAlign = 'left'; g2.fillText('v (out of page)', 16, H - 18);
+    g2.fillStyle = '#8a94a6'; g2.textAlign = 'left'; g2.fillText('← towards axis of rotation', 14, 28);
+  }
+  // mini map
+  const mx = W - 62, my = H - 62, mr = 44;
+  g2.strokeStyle = '#4a515c'; g2.lineWidth = 3; g2.beginPath(); g2.arc(mx, my, mr, 0, 7); g2.stroke();
+  let dotx, doty;
+  if (P.mode === 'vertical') { const q = sim.fly ? sim.fly.p : new THREE.Vector3(P.R * Math.sin(sim.phi), -P.R * Math.cos(sim.phi), 0); dotx = q.x / P.R; doty = -q.y / P.R; }
+  else { const b = sim.fly ? Math.asin(-sim.fly.p.y / P.R) : sim.beta; dotx = Math.cos(b); doty = Math.sin(b); g2.strokeStyle = 'rgba(255,176,32,.6)'; g2.beginPath(); g2.moveTo(mx - mr * Math.cos(b), my + mr * Math.sin(b)); g2.lineTo(mx + mr * Math.cos(b), my + mr * Math.sin(b)); g2.stroke(); }
+  g2.fillStyle = '#ff5a5a'; g2.beginPath(); g2.arc(mx + dotx * mr, my + doty * mr, 7, 0, 7); g2.fill();
+}
+
+// ---------------- camera follow ----------------
+const camTmp = new THREE.Vector3();
+function updateCamera() {
+  const { up, fwd } = tmp, cp = car.position;
+  if (view === 'chase') {
+    camTmp.copy(cp).addScaledVector(fwd, -7).addScaledVector(up, 2.6).sub(C);
+    if (camTmp.length() > P.R - 0.3) camTmp.setLength(P.R - 0.3);
+    camera.position.lerp(camTmp.add(C), 0.15); camera.up.copy(up); camera.lookAt(cp.clone().addScaledVector(fwd, 3));
+  } else if (view === 'driver') {
+    camera.position.copy(cp).addScaledVector(up, 1.15).addScaledVector(fwd, -0.15);
+    camera.up.copy(up); camera.lookAt(camera.position.clone().addScaledVector(fwd, 10).addScaledVector(up, -0.6));
+  } else { camera.up.set(0, 1, 0); controls.update(); }
+}
+
+// ---------------- main loop ----------------
+let last = performance.now(), uiTick = 0;
+function frame(now) {
+  const real = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = paused ? 0 : real * P.ts;
+  const sub = Math.ceil(dt / 0.0005);
+  for (let i = 0; i < sub; i++) stepPhysics(dt / sub);
+  placeCar(dt); computeLive(); updateCamera();
+  car.visible = view !== 'driver';
+  renderer.render(scene, camera);
+  if ((uiTick++ & 1) === 0) { updateHUD(); drawFBD(); }
+  requestAnimationFrame(frame);
+}
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+syncUI(); applyOpacity(); rebuildSphere(); buildPath(); reset(); setView();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

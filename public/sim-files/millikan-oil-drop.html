@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Millikan Oil-Drop Experiment — 3D Simulation</title>
+<style>
+:root{--bg:#0b0f17;--panel:#121826;--panel2:#171f30;--line:#263049;--text:#dbe3f4;--mut:#8a97b5;--acc:#4cc9f0;--warn:#ffb703;--pos:#ff6b6b;--neg:#5aa9ff;--ok:#5ee6a8}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{display:grid;grid-template-columns:1fr 400px;height:100vh}
+#stage{position:relative;min-width:0;overflow:hidden}
+#c3d{width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+#c3d:active{cursor:grabbing}
+#hud{position:absolute;left:12px;top:12px;background:rgba(10,14,22,.78);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-variant-numeric:tabular-nums;width:300px;pointer-events:none}
+#hud h4{margin:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);font-weight:600}
+#hud table{width:100%;border-collapse:collapse}
+#hud td{padding:1px 0}
+#hud td:last-child{text-align:right}
+.chip{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600}
+.chip.ok{background:rgba(94,230,168,.15);color:var(--ok)}
+.chip.warn{background:rgba(255,183,3,.15);color:var(--warn)}
+.chip.bad{background:rgba(255,107,107,.15);color:var(--pos)}
+#legend{position:absolute;right:12px;top:12px;background:rgba(10,14,22,.78);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:12px;pointer-events:none}
+#legend div{display:flex;align-items:center;gap:8px;margin:2px 0}
+#legend i{display:inline-block;width:18px;height:3px;border-radius:2px}
+#camhint{position:absolute;left:12px;bottom:10px;color:var(--mut);font-size:12px;pointer-events:none}
+#toast{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);background:#1d2740;border:1px solid var(--acc);color:var(--text);padding:7px 14px;border-radius:8px;opacity:0;transition:opacity .25s;pointer-events:none;max-width:80%;text-align:center}
+#toast.show{opacity:1}
+#side{overflow-y:auto;background:var(--panel);border-left:1px solid var(--line);padding:12px 12px 40px}
+#side h1{font-size:16px;margin:2px 0 2px}
+#side .sub{color:var(--mut);margin-bottom:10px;font-size:12px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.card h3{margin:0 0 8px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--acc)}
+.row{margin:7px 0}
+.row label{display:flex;justify-content:space-between;color:var(--mut);margin-bottom:2px}
+.row label b{color:var(--text);font-weight:600}
+input[type=range]{width:100%;accent-color:var(--acc);margin:0}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+button{background:#1f2a44;color:var(--text);border:1px solid #33425f;border-radius:7px;padding:5px 10px;font:inherit;cursor:pointer}
+button:hover{background:#27365a}
+button.primary{background:#14506b;border-color:#2a86a8}
+button.primary:hover{background:#19627f}
+button.active{background:#14506b;border-color:var(--acc)}
+button.danger{border-color:#7a3340}
+.seg{display:flex;gap:0}
+.seg button{border-radius:0;flex:1}
+.seg button:first-child{border-radius:7px 0 0 7px}
+.seg button:last-child{border-radius:0 7px 7px 0}
+.chk{display:flex;gap:8px;align-items:center;margin:5px 0;color:var(--text)}
+input[type=number]{width:70px;background:#0f1626;color:var(--text);border:1px solid #33425f;border-radius:6px;padding:3px 6px;font:inherit}
+.mut{color:var(--mut)}
+.kv{font-variant-numeric:tabular-nums;font-size:12px;background:#0f1626;border:1px solid var(--line);border-radius:7px;padding:6px 8px;margin-top:6px}
+table.res{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+table.res th{color:var(--mut);font-weight:600;text-align:right;padding:2px 4px;border-bottom:1px solid var(--line)}
+table.res td{text-align:right;padding:2px 4px}
+.tw{max-height:150px;overflow:auto;margin-top:6px}
+canvas#ladder{width:100%;height:210px;display:block;background:#0f1626;border:1px solid var(--line);border-radius:8px;margin-top:8px}
+details summary{cursor:pointer;color:var(--acc);font-weight:600}
+details p,details li{color:#c4cde4;font-size:12.5px}
+details ul{padding-left:18px;margin:4px 0}
+code{background:#0f1626;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:12px}
+@media (max-width:900px){
+  html,body{height:auto}
+  #app{grid-template-columns:1fr;grid-template-rows:62vh auto;height:auto}
+  #side{overflow:visible;border-left:none;border-top:1px solid var(--line)}
+  #hud{width:240px;font-size:11px}
+  #legend{display:none}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="c3d"></canvas>
+    <div id="hud"><h4>Live readout</h4><div id="hudBody"></div></div>
+    <div id="legend">
+      <div><i style="background:#ffb347"></i>Weight − buoyancy (W)</div>
+      <div><i style="background:#ff6b6b"></i>Electric force (qE)</div>
+      <div><i style="background:#a7b0c6"></i>Stokes drag</div>
+      <div><i style="background:#5ee6a8"></i>Velocity (scaled)</div>
+      <div><i style="background:#ffd666"></i>Electric field lines</div>
+    </div>
+    <div id="camhint">Drag: rotate · Wheel / pinch: zoom · Double-click: reset view</div>
+    <div id="toast"></div>
+  </div>
+
+  <aside id="side">
+    <h1>Millikan Oil-Drop Experiment</h1>
+    <div class="sub">3D simulation · charge quantisation q = n·e · all physics in SI units</div>
+
+    <div class="card">
+      <h3>Oil drop</h3>
+      <div class="row"><label>Radius r <b id="radV"></b></label><input type="range" id="rad" min="0.3" max="3" step="0.01" value="1.00"></div>
+      <div class="row"><label>Charge (number of elementary charges n) <b id="nqV"></b></label><input type="range" id="nq" min="-10" max="10" step="1" value="3"></div>
+      <div class="btns">
+        <button id="xrayM" title="Drop captures an electron: n → n−1">X-ray: +1 electron (n−1)</button>
+        <button id="xrayP" title="Drop loses an electron: n → n+1">X-ray: −1 electron (n+1)</button>
+      </div>
+      <div class="btns">
+        <button id="newDrop" class="primary">New random drop</button>
+        <button id="recentre">Recentre drop</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Electric field between the plates (gap d = 5 mm)</h3>
+      <label class="chk"><input type="checkbox" id="fieldOn" checked> Plates connected to the voltage source</label>
+      <div class="row"><label>Voltage V <b><input type="number" id="voltNum" min="0" max="3000" step="1" value="300"> V</b></label><input type="range" id="volt" min="0" max="3000" step="1" value="300"></div>
+      <div class="row"><label>Polarity of the upper plate</label>
+        <div class="seg"><button id="polPlus">Upper plate +</button><button id="polMinus" class="active">Upper plate −</button></div>
+      </div>
+      <div class="row"><label>Tilt of field from vertical <b id="tiltV"></b></label><input type="range" id="tilt" min="0" max="90" step="1" value="0"></div>
+      <div class="row"><label>Tilt azimuth <b id="azV"></b></label><input type="range" id="az" min="0" max="360" step="1" value="0"></div>
+      <div class="btns">
+        <button id="flip">Reverse polarity</button>
+        <button id="balance" class="primary" title="Sets a vertical field with qE = W (needs n ≠ 0)">Balance the drop (qE = W)</button>
+        <button id="vertField">Make field vertical</button>
+      </div>
+      <div class="kv" id="eReadout"></div>
+    </div>
+
+    <div class="card">
+      <h3>Simulation</h3>
+      <div class="row"><label>Time speed-up <b id="tscaleV"></b></label><input type="range" id="tscale" min="1" max="100" step="1" value="10"></div>
+      <label class="chk"><input type="checkbox" id="brown" checked> Brownian motion (thermal jitter of the drop)</label>
+      <label class="chk"><input type="checkbox" id="slip" checked> Air “slip” (Cunningham) correction acts in the simulation</label>
+      <div class="btns"><button id="pause">Pause</button><button id="resetView">Reset view</button></div>
+      <div class="mut" style="margin-top:6px;font-size:12px">Drop and plates are drawn at true relative positions (1 unit = 1 mm); the drop itself is drawn ~200× larger than real so you can see it.</div>
+    </div>
+
+    <div class="card">
+      <h3>Measure &amp; verify quantisation</h3>
+      <div class="row"><label>Timing window for velocity <b id="twV"></b></label><input type="range" id="tw" min="2" max="20" step="1" value="8"></div>
+      <label class="chk"><input type="checkbox" id="slipAn" checked> Apply slip correction in the analysis</label>
+      <div class="kv" id="estLine"></div>
+      <div class="btns">
+        <button id="btnFall">① Record free-fall speed (field off)</button>
+        <button id="btnField">② Record speed with field on</button>
+        <button id="btnCalc" class="primary">③ Compute q &amp; add to data</button>
+      </div>
+      <div class="kv" id="recLine"></div>
+      <div class="btns">
+        <button id="btnAuto">Auto-measure this drop</button>
+        <button id="btnAuto10" class="primary">Auto-run 10 new drops</button>
+        <button id="btnStop" class="danger">Stop auto</button>
+      </div>
+      <canvas id="ladder"></canvas>
+      <div class="kv" id="eSummary"></div>
+      <div class="tw"><table class="res"><thead><tr><th>#</th><th>r (µm)</th><th>q (10⁻¹⁹ C)</th><th>n = q/e</th><th>n (true)</th></tr></thead><tbody id="tbody"></tbody></table></div>
+      <div class="btns"><button id="btnCsv">Export CSV</button><button id="btnClear" class="danger">Clear data</button></div>
+    </div>
+
+    <div class="card">
+      <details>
+        <summary>Physics used (re-checked)</summary>
+        <ul>
+          <li><b>Forces on the drop:</b> weight <code>mg</code>, buoyancy of air <code>ρ<sub>air</sub>Vg</code> (net <code>W = (4/3)πr³(ρ−σ)g</code>), electric force <code>qE</code>, and Stokes drag <code>6πηr·v</code> opposing the velocity.</li>
+          <li><b>Terminal speed:</b> the relaxation time <code>τ = 2r²ρ/(9η) ≈ 10 µs</code>, so the drop reaches terminal velocity almost instantly; the simulation uses <code>v = (qE + W⃗)/(6πηr)</code> directly (a vector equation, so any field direction works).</li>
+          <li><b>Free fall (E = 0):</b> <code>v<sub>f</sub> = 2r²(ρ−σ)g / 9η</code> → radius <code>r = √(9ηv<sub>f</sub> / 2(ρ−σ)g)</code>.</li>
+          <li><b>Field up, drop rising at v<sub>r</sub>:</b> <code>qE = 6πηr(v<sub>f</sub> + v<sub>r</sub>)</code>. <b>Field down, drop falling faster at v<sub>d</sub>:</b> <code>qE = 6πηr(v<sub>d</sub> − v<sub>f</sub>)</code>. <b>Balanced:</b> <code>qE = W</code>. General (any direction): <code>q = [6πηr(v·Ê) + W(ŷ·Ê)] / E</code>.</li>
+          <li><b>Field:</b> <code>E = V/d</code>, pointing from the positive to the negative plate. Reversing polarity reverses E, so the force on a given charge reverses.</li>
+          <li><b>Slip correction:</b> the drop radius is comparable to the mean free path of air molecules (~68 nm), so <code>η<sub>eff</sub> = η / (1 + b/(p r))</code>, b ≈ 8.2×10⁻³ Pa·m. At r = 1 µm that is ~8 % and changes q by ~12 % (q ∝ η<sub>eff</sub><sup>3/2</sup>) — untick the analysis box to see the systematic error.</li>
+          <li><b>Brownian motion:</b> each axis does a random walk with <code>D = k<sub>B</sub>T / 6πη<sub>eff</sub>r</code>; this is why measurements scatter and why longer timing windows help.</li>
+          <li><b>Validity of Stokes’ law:</b> Reynolds number <code>Re = 2ρ<sub>air</sub>vr/η ~ 10⁻⁵ ≪ 1</code> ✓.</li>
+          <li><b>Quantisation:</b> every measured charge is an integer multiple of e = 1.602×10⁻¹⁹ C. The estimate of e is the largest value for which all measured q are close to integers, refined by least squares. Limitation: if all drops carried only multiples of some k&gt;1, e could not be separated from k·e — this is why a drop charged with a single electron (changed by X-ray) is valuable.</li>
+          <li><b>Constants:</b> oil 886 kg/m³, air 1.204 kg/m³, η = 1.81×10⁻⁵ Pa·s, g = 9.80665 m/s², T = 293 K.</li>
+        </ul>
+      </details>
+    </div>
+  </aside>
+</div>
+
+<script>
+(()=>{
+'use strict';
+/* ===================== PHYSICS-CORE-START ===================== */
+const K={e:1.602176634e-19,g:9.80665,rhoOil:886,rhoAir:1.204,eta:1.81e-5,kB:1.380649e-23,T:293,d:5e-3,A:8.2e-3/101325};
+function etaEff(r,slip){return slip?K.eta/(1+K.A/r):K.eta;}
+function dRho(){return K.rhoOil-K.rhoAir;}
+function weightEff(r){return 4/3*Math.PI*r*r*r*dRho()*K.g;}
+function fallSpeed(r,slip){return weightEff(r)/(6*Math.PI*etaEff(r,slip)*r);}
+function radiusFromFall(vf,slip){let r=Math.sqrt(9*K.eta*vf/(2*dRho()*K.g));for(let i=0;i<60;i++){r=Math.sqrt(9*etaEff(r,slip)*vf/(2*dRho()*K.g));}return r;}
+function basisFromAngles(tiltDeg,azDeg){
+  const th=tiltDeg*Math.PI/180,ph=azDeg*Math.PI/180;
+  const h=[Math.cos(ph),0,Math.sin(ph)];
+  const n=[Math.sin(th)*h[0],Math.cos(th),Math.sin(th)*h[2]];
+  const e1=[h[0]*Math.cos(th),-Math.sin(th),h[2]*Math.cos(th)];
+  const e2=[-Math.sin(ph),0,Math.cos(ph)];
+  return {n,e1,e2};
+}
+/* s=+1: plate on the +n side is positive -> E points along -n */
+function fieldVec(V,s,B){const E=V/K.d;return [-s*E*B.n[0],-s*E*B.n[1],-s*E*B.n[2]];}
+function velocityFor(r,q,Ev,slip){const k=6*Math.PI*etaEff(r,slip)*r;return [q*Ev[0]/k,(q*Ev[1]-weightEff(r))/k,q*Ev[2]/k];}
+function chargeFromMeasurement(r,v,Ev,slip){
+  const Em=Math.hypot(Ev[0],Ev[1],Ev[2]);const u=[Ev[0]/Em,Ev[1]/Em,Ev[2]/Em];
+  const k=6*Math.PI*etaEff(r,slip)*r;
+  return (k*(v[0]*u[0]+v[1]*u[1]+v[2]*u[2])+weightEff(r)*u[1])/Em;
+}
+function fitE(absq){
+  if(absq.length<3)return null;
+  const qmin=Math.min.apply(null,absq);
+  let e0=null;
+  for(let e=qmin;e>0.35e-19;e*=0.995){
+    let ok=true;
+    for(const q of absq){const m=q/e,n=Math.round(m);if(n<1||Math.abs(m-n)/n>0.08){ok=false;break;}}
+    if(ok){e0=e;break;}
+  }
+  if(e0===null)return null;
+  let e=e0,ns=[];
+  for(let it=0;it<8;it++){
+    ns=absq.map(q=>Math.max(1,Math.round(q/e)));
+    let num=0,den=0;absq.forEach((q,i)=>{num+=q*ns[i];den+=ns[i]*ns[i];});e=num/den;
+  }
+  if(new Set(ns).size<3)return null;
+  let ss=0,den2=0;absq.forEach((q,i)=>{ss+=(q-ns[i]*e)*(q-ns[i]*e);den2+=ns[i]*ns[i];});
+  return {e:e,se:Math.sqrt(ss/(absq.length-1)/den2),ns:ns};
+}
+/* ====================== PHYSICS-CORE-END ====================== */
+
+const $=id=>document.getElementById(id);
+const sup=n=>String(n).split('').map(c=>({'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'})[c]).join('');
+function sci(x,d=2){if(!Number.isFinite(x))return '—';if(x===0)return '0';let e=Math.floor(Math.log10(Math.abs(x)));let m=x/Math.pow(10,e);if(Math.abs(m.toFixed(d))>=10){m/=10;e+=1;}return m.toFixed(d)+'×10'+sup(e);}
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const mag=a=>Math.hypot(a[0],a[1],a[2]);
+function gauss(){let u=0;while(u===0)u=Math.random();const v=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+
+/* ---------- state ---------- */
+const D_MM=K.d*1e3, PLATE_HALF=6;
+const P={r:1e-6,n:3,V:300,fieldOn:true,s:-1,tilt:0,az:0,scale:10,brown:true,slip:true,slipAn:true,paused:false,Tw:8};
+let B=basisFromAngles(0,0);
+const S={pos:[0,0,0],status:'free',t:0,v:[0,0,0],trail:[],hist:[]};
+let dropId=1,lastR=P.r,twOverride=null;
+const rec={fall:null,field:null};
+const data=[];
+let fitRes=null;
+const visR=()=>0.10+0.12*(P.r*1e6);
+const currentE=()=>P.fieldOn?fieldVec(P.V,P.s,B):[0,0,0];
+const effTw=()=>twOverride!==null?twOverride:P.Tw;
+
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2800);}
+
+/* ---------- UI <-> params ---------- */
+function setPolarityButtons(){$('polPlus').classList.toggle('active',P.s>0);$('polMinus').classList.toggle('active',P.s<0);}
+function readUI(){
+  P.r=parseFloat($('rad').value)*1e-6;
+  P.n=parseInt($('nq').value,10);
+  P.V=parseFloat($('volt').value);
+  P.fieldOn=$('fieldOn').checked;
+  P.tilt=parseFloat($('tilt').value);P.az=parseFloat($('az').value);
+  P.scale=parseFloat($('tscale').value);
+  P.brown=$('brown').checked;P.slip=$('slip').checked;P.slipAn=$('slipAn').checked;
+  P.Tw=parseFloat($('tw').value);
+  B=basisFromAngles(P.tilt,P.az);
+  if(Math.abs(P.r-lastR)>1e-12){dropId++;lastR=P.r;}
+  $('radV').textContent=(P.r*1e6).toFixed(2)+' µm';
+  $('nqV').textContent='n = '+(P.n>0?'+':'')+P.n+'  (q = '+(P.n>0?'+':'')+sci(P.n*K.e,3)+' C)';
+  $('tiltV').textContent=P.tilt+'°';
+  $('azV').textContent=P.az+'°';
+  $('tscaleV').textContent='×'+P.scale;
+  $('twV').textContent=P.Tw+' s (sim. time)';
+  $('voltNum').value=P.V;
+  setPolarityButtons();
+  const E=P.fieldOn?P.V/K.d:0;
+  $('eReadout').innerHTML='E = V/d = <b>'+(E/1e3).toFixed(1)+' kV/m</b> &nbsp; direction: <b>'+(P.fieldOn&&P.V>0?(fieldDirText()):'no field')+'</b>';
+}
+function fieldDirText(){
+  const Ev=currentE();const u=Ev.map(x=>x/mag(Ev));
+  const parts=[];
+  if(Math.abs(u[1])>0.05)parts.push(u[1]>0?'up':'down');
+  if(Math.hypot(u[0],u[2])>0.05){const a=Math.atan2(u[2],u[0])*180/Math.PI;parts.push('horizontal comp. toward azimuth '+((a+360)%360).toFixed(0)+'°');}
+  const ang=Math.acos(Math.max(-1,Math.min(1,u[1])))*180/Math.PI;
+  return parts.join(' + ')+' ('+ang.toFixed(0)+'° from vertical-up)';
+}
+function invalidate(){S.hist.length=0;S.hist.push({t:S.t,p:S.pos.slice()});}
+function onParam(){readUI();invalidate();}
+function setControls(o){
+  if(o.r!==undefined)$('rad').value=(Math.round(o.r*1e8)/100).toFixed(2);
+  if(o.n!==undefined)$('nq').value=o.n;
+  if(o.V!==undefined)$('volt').value=Math.max(0,Math.min(3000,Math.round(o.V)));
+  if(o.on!==undefined)$('fieldOn').checked=o.on;
+  if(o.s!==undefined)P.s=o.s;
+  if(o.tilt!==undefined)$('tilt').value=o.tilt;
+  if(o.az!==undefined)$('az').value=o.az;
+  onParam();
+}
+['rad','nq','volt','fieldOn','tilt','az','tscale','brown','slip','slipAn','tw'].forEach(id=>$(id).addEventListener('input',onParam));
+$('voltNum').addEventListener('input',()=>{let v=parseFloat($('voltNum').value);if(!Number.isFinite(v))return;v=Math.max(0,Math.min(3000,v));$('volt').value=v;onParam();});
+$('polPlus').onclick=()=>{P.s=1;onParam();};
+$('polMinus').onclick=()=>{P.s=-1;onParam();};
+$('flip').onclick=()=>{P.s=-P.s;onParam();};
+$('xrayM').onclick=()=>{setControls({n:Math.max(-10,P.n-1)});};
+$('xrayP').onclick=()=>{setControls({n:Math.min(10,P.n+1)});};
+$('vertField').onclick=()=>{setControls({tilt:0});};
+$('balance').onclick=()=>{
+  if(P.n===0){toast('A neutral drop feels no electric force – give it a charge first.');return;}
+  const V=weightEff(P.r)*K.d/Math.abs(P.n*K.e);
+  if(V>3000){toast('Needs '+Math.round(V)+' V (> 3000 V). Use a smaller drop or larger |n|.');return;}
+  setControls({tilt:0,on:true,V:V,s:-Math.sign(P.n)});
+  toast('qE = W at V ≈ '+Math.round(V)+' V — the drop hovers (apart from Brownian jitter).');
+};
+$('pause').onclick=()=>{P.paused=!P.paused;$('pause').textContent=P.paused?'Resume':'Pause';};
+function recentre(y=0){S.pos=[0,y,0];S.status='free';S.trail.length=0;invalidate();}
+$('recentre').onclick=()=>recentre(0);
+function newRandomDrop(){
+  const r=Math.round((1.0+Math.random()*0.8)*100)/100;
+  let n=1+Math.floor(Math.random()*6);if(Math.random()<0.5)n=-n;
+  setControls({r:r*1e-6,n:n,on:false,tilt:0});
+  dropId++;rec.fall=null;rec.field=null;
+  recentre(0);
+}
+$('newDrop').onclick=()=>{stopAuto();newRandomDrop();toast('New drop: unknown charge. Field is off – time its free fall first.');};
+
+/* ---------- simulation step ---------- */
+function collide(){
+  const R=visR(),half=D_MM/2,pn=dot(S.pos,B.n);
+  if(Math.abs(pn)>=half-R){
+    const sg=Math.sign(pn),target=sg*(half-R),sh=target-pn;
+    S.pos[0]+=sh*B.n[0];S.pos[1]+=sh*B.n[1];S.pos[2]+=sh*B.n[2];
+    S.status='plate';S.plateSide=sg;return true;
+  }
+  if(Math.abs(dot(S.pos,B.e1))>PLATE_HALF||Math.abs(dot(S.pos,B.e2))>PLATE_HALF){S.status='escaped';return true;}
+  return false;
+}
+function stepSim(dtReal){
+  if(P.paused||S.status!=='free')return;
+  const q=P.n*K.e,Ev=currentE(),eta=etaEff(P.r,P.slip),k=6*Math.PI*eta*P.r;
+  const v=[q*Ev[0]/k,(q*Ev[1]-weightEff(P.r))/k,q*Ev[2]/k];
+  S.v=v;
+  const Dif=K.kB*K.T/k;
+  let rem=dtReal*P.scale;
+  while(rem>1e-9){
+    const dt=Math.min(rem,0.02);rem-=dt;
+    const sig=P.brown?Math.sqrt(2*Dif*dt):0;
+    for(let i=0;i<3;i++)S.pos[i]+=(v[i]*dt+(sig?gauss()*sig:0))*1e3;
+    S.t+=dt;
+    if(collide())break;
+  }
+  S.hist.push({t:S.t,p:S.pos.slice()});
+  const Tw=effTw();
+  while(S.hist.length>2&&S.hist[1].t<=S.t-Tw)S.hist.shift();
+  S.trail.push(S.pos.slice());if(S.trail.length>260)S.trail.shift();
+}
+function estimate(){
+  const h=S.hist,Tw=effTw();
+  if(h.length<2||S.status!=='free')return {frac:0};
+  const last=h[h.length-1],span=last.t-h[0].t;
+  if(span<Tw*0.98)return {frac:Math.max(0,span/Tw)};
+  let a=h[0];for(let i=h.length-1;i>=0;i--){if(h[i].t<=last.t-Tw){a=h[i];break;}}
+  const dt=last.t-a.t;
+  return {frac:1,v:[(last.p[0]-a.p[0])*1e-3/dt,(last.p[1]-a.p[1])*1e-3/dt,(last.p[2]-a.p[2])*1e-3/dt],dt:dt};
+}
+
+/* ---------- measurement ---------- */
+function fail(m){toast(m);return false;}
+function recordFall(quiet){
+  const est=estimate();
+  if(S.status!=='free')return fail('The drop has hit a plate or left the field of view — use “Recentre drop”.');
+  if(est.frac<1)return fail('Velocity window not full yet ('+Math.round(est.frac*100)+' %). Wait, then record.');
+  const Ev=currentE();
+  if(mag(Ev)>0&&P.n!==0)return fail('Switch the field off (or V = 0) to time the free fall.');
+  const vf=mag(est.v);
+  rec.fall={vf:vf,r:radiusFromFall(vf,P.slipAn),drop:dropId,vy:est.v[1]};
+  rec.field=null;
+  if(!quiet)toast('Free-fall speed recorded: '+(vf*1e3).toFixed(4)+' mm/s → r ≈ '+(rec.fall.r*1e6).toFixed(3)+' µm');
+  refreshRec();return true;
+}
+function recordField(quiet){
+  const est=estimate();
+  if(S.status!=='free')return fail('The drop has hit a plate or left the field of view — use “Recentre drop”.');
+  if(!rec.fall||rec.fall.drop!==dropId)return fail('First record the free-fall speed of THIS drop (step ①).');
+  if(est.frac<1)return fail('Velocity window not full yet ('+Math.round(est.frac*100)+' %).');
+  const Ev=currentE();
+  if(mag(Ev)===0)return fail('Switch the field on (V > 0) for this step.');
+  rec.field={v:est.v.slice(),Ev:Ev.slice(),V:P.V,nTrue:P.n};
+  if(!quiet)toast('Speed with field recorded: vertical '+(est.v[1]*1e3).toFixed(4)+' mm/s');
+  refreshRec();return true;
+}
+function computeQ(quiet){
+  if(!rec.fall||!rec.field)return fail('Record steps ① and ② first.');
+  const q=chargeFromMeasurement(rec.fall.r,rec.field.v,rec.field.Ev,P.slipAn);
+  data.push({rest:rec.fall.r,q:q,nTrue:rec.field.nTrue,rtrue:P.r});
+  rec.field=null;refreshRec();refreshResults();
+  if(!quiet)toast('q = '+(q/1e-19).toFixed(2)+'×10⁻¹⁹ C added to the data');
+  return true;
+}
+$('btnFall').onclick=()=>recordFall();
+$('btnField').onclick=()=>recordField();
+$('btnCalc').onclick=()=>computeQ();
+$('btnClear').onclick=()=>{data.length=0;refreshResults();};
+$('btnCsv').onclick=()=>{
+  if(!data.length){toast('No data yet.');return;}
+  const rows=['index,r_est_um,q_C,q_over_1e-19,n_est,n_true_sim'];
+  data.forEach((d,i)=>rows.push([i+1,(d.rest*1e6).toFixed(4),d.q.toExponential(4),(d.q/1e-19).toFixed(4),fitRes?Math.max(1,Math.round(Math.abs(d.q)/fitRes.e))*Math.sign(d.q):'',d.nTrue].join(',')));
+  const b=new Blob([rows.join('\n')],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='millikan_data.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+function refreshRec(){
+  let s='';
+  if(rec.fall&&rec.fall.drop===dropId)s+='① v<sub>f</sub> = '+(rec.fall.vf*1e3).toFixed(4)+' mm/s → r<sub>est</sub> = '+(rec.fall.r*1e6).toFixed(3)+' µm';else s+='① not recorded';
+  s+='<br>';
+  if(rec.field)s+='② v<sub>field</sub> (vertical) = '+(rec.field.v[1]*1e3).toFixed(4)+' mm/s at V = '+rec.field.V+' V';else s+='② not recorded';
+  $('recLine').innerHTML=s;
+}
+
+/* ---------- auto measurement (robot experimenter) ---------- */
+const auto={on:false,phase:0,left:0,fresh:false};
+function stopAuto(){auto.on=false;twOverride=null;}
+$('btnStop').onclick=()=>{stopAuto();toast('Auto-measurement stopped.');};
+$('btnAuto').onclick=()=>{if(P.n===0){toast('Neutral drop – nothing to measure. Add a charge first.');return;}auto.fresh=false;auto.left=1;auto.on=true;autoSetup();};
+$('btnAuto10').onclick=()=>{auto.fresh=true;auto.left=10;auto.on=true;autoSetup();toast('Auto-run: 10 drops. Raise “Time speed-up” to go faster.');};
+function autoSetup(){
+  if(auto.fresh)newRandomDrop();
+  const vf=fallSpeed(P.r,P.slip)*1e3;
+  twOverride=Math.min(P.Tw,3.4/vf);
+  setControls({on:false,tilt:0});
+  rec.fall=null;rec.field=null;refreshRec();
+  recentre(1.9);auto.phase=1;
+}
+function autoNext(){
+  auto.left--;
+  if(auto.left>0){autoSetup();}else{stopAuto();setControls({on:false});toast('Auto-measurement finished.');}
+}
+function autoTick(){
+  if(!auto.on)return;
+  if(S.status!=='free'){toast('Drop lost during auto-run — skipping it.');autoNext();return;}
+  const est=estimate();if(est.frac<1)return;
+  if(auto.phase===1){
+    if(!recordFall(true)){stopAuto();return;}
+    const W=weightEff(P.r),Ereq=2*W/Math.abs(P.n*K.e);
+    const V=Math.min(Ereq*K.d,3000);
+    const s=-Math.sign(P.n);
+    P.s=s;
+    setControls({on:true,V:V,tilt:0,s:s});
+    const vpred=velocityFor(P.r,P.n*K.e,currentE(),P.slip)[1]*1e3;
+    twOverride=Math.min(P.Tw,3.4/Math.max(Math.abs(vpred),1e-6));
+    recentre(vpred>0?-1.9:1.9);
+    auto.phase=2;
+  }else if(auto.phase===2){
+    if(!recordField(true)){stopAuto();return;}
+    computeQ(true);
+    autoNext();
+  }
+}
+
+/* ---------- results / quantisation ---------- */
+function refreshResults(){
+  const absq=data.map(d=>Math.abs(d.q)).filter(x=>x>0.3e-19);
+  fitRes=fitE(absq);
+  const tb=$('tbody');
+  tb.innerHTML=data.map((d,i)=>{
+    const nn=fitRes?Math.max(1,Math.round(Math.abs(d.q)/fitRes.e))*(d.q<0?-1:1):'—';
+    return '<tr><td>'+(i+1)+'</td><td>'+(d.rest*1e6).toFixed(2)+'</td><td>'+(d.q/1e-19).toFixed(2)+'</td><td>'+nn+'</td><td class="mut">'+d.nTrue+'</td></tr>';
+  }).reverse().join('');
+  if(data.length===0)$('eSummary').innerHTML='<span class="mut">No data yet. Measure a drop (steps ①②③) or use Auto-run.</span>';
+  else if(!fitRes)$('eSummary').innerHTML='<span class="mut">'+data.length+' measurement(s). Need ≥3 drops with at least 3 different charges to extract e.</span>';
+  else $('eSummary').innerHTML='Estimated elementary charge: <b>e = '+(fitRes.e/1e-19).toFixed(3)+' ± '+(fitRes.se/1e-19).toFixed(3)+'</b> ×10⁻¹⁹ C &nbsp;<span class="mut">(accepted: 1.602)</span><br><span class="mut">All '+data.length+' charges fit integer multiples of e.</span>';
+  drawLadder();
+}
+function drawLadder(){
+  const c=$('ladder'),g=c.getContext('2d'),dpr=Math.min(2,window.devicePixelRatio||1);
+  const w=c.clientWidth,h=c.clientHeight;if(!w||!h)return;
+  c.width=w*dpr;c.height=h*dpr;g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+  const L=40,R=10,T=14,Bm=24,pw=w-L-R,ph=h-T-Bm;
+  const qs=data.map(d=>Math.abs(d.q)/1e-19);
+  let ymax=Math.max(6,(qs.length?Math.max.apply(null,qs):0)*1.12);
+  if(fitRes)ymax=Math.max(ymax,3.2*fitRes.e/1e-19);
+  const Y=v=>T+ph-(v/ymax)*ph;
+  g.font='11px system-ui';g.fillStyle='#8a97b5';g.strokeStyle='#263049';g.lineWidth=1;
+  g.beginPath();g.moveTo(L,T);g.lineTo(L,T+ph);g.lineTo(L+pw,T+ph);g.stroke();
+  const step=ymax>14?4:2;
+  for(let v=0;v<=ymax;v+=step){g.fillText(String(v),6,Y(v)+4);g.strokeStyle='rgba(38,48,73,.6)';g.beginPath();g.moveTo(L,Y(v));g.lineTo(L+pw,Y(v));g.stroke();}
+  g.save();g.translate(11,T+ph/2);g.rotate(-Math.PI/2);g.fillText('|q| (10⁻¹⁹ C)',-30,0);g.restore();
+  g.fillText('measurement #',L+pw/2-30,h-6);
+  if(fitRes){
+    const e1=fitRes.e/1e-19;g.setLineDash([4,4]);
+    for(let k=1;k*e1<=ymax;k++){g.strokeStyle='rgba(255,214,102,.55)';g.beginPath();g.moveTo(L,Y(k*e1));g.lineTo(L+pw,Y(k*e1));g.stroke();g.fillStyle='#ffd666';g.fillText(k+'e',L+pw-18,Y(k*e1)-3);}
+    g.setLineDash([]);
+  }
+  const N=Math.max(10,data.length),X=i=>L+(i+0.5)/N*pw;
+  data.forEach((d,i)=>{g.fillStyle=d.q>=0?'#ff6b6b':'#5aa9ff';g.beginPath();g.arc(X(i),Y(Math.abs(d.q)/1e-19),4,0,7);g.fill();});
+  if(!data.length){g.fillStyle='#8a97b5';g.fillText('Measured charges will appear here;',L+20,T+ph/2-6);g.fillText('they cluster on the dashed “ladder” k·e.',L+20,T+ph/2+10);}
+  g.fillStyle='#ff6b6b';g.fillText('● q>0',L+8,T+10);g.fillStyle='#5aa9ff';g.fillText('● q<0',L+58,T+10);
+}
+
+/* ---------- 3D rendering (own tiny engine, no libraries) ---------- */
+const cv=$('c3d'),ctx=cv.getContext('2d');
+let W=0,H=0,DPR=1;
+const cam0={yaw:0.55,pitch:0.22,dist:30};
+const cam=Object.assign({},cam0);
+let CB=null;
+function resize(){const r=cv.getBoundingClientRect();DPR=Math.min(2,window.devicePixelRatio||1);W=r.width;H=r.height;cv.width=Math.max(1,W*DPR);cv.height=Math.max(1,H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0);drawLadder();}
+window.addEventListener('resize',resize);
+function updateCam(){
+  const cp=Math.cos(cam.pitch),sp=Math.sin(cam.pitch),cy=Math.cos(cam.yaw),sy=Math.sin(cam.yaw);
+  const eye=[cam.dist*cp*sy,cam.dist*sp,cam.dist*cp*cy];
+  const f=[-eye[0]/cam.dist,-eye[1]/cam.dist,-eye[2]/cam.dist];
+  let r=[f[1]*0-f[2]*1,f[2]*0-f[0]*0,f[0]*1-f[1]*0];/* f x up(0,1,0) = (-f2,0,f0) */
+  r=[-f[2],0,f[0]];const rl=Math.hypot(r[0],r[2])||1;r=[r[0]/rl,0,r[2]/rl];
+  const u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];
+  CB={eye,f,r,u,focal:Math.min(W,H*1.3)*1.15};
+}
+function proj(p){
+  const dx=p[0]-CB.eye[0],dy=p[1]-CB.eye[1],dz=p[2]-CB.eye[2];
+  const x=dx*CB.r[0]+dy*CB.r[1]+dz*CB.r[2],y=dx*CB.u[0]+dy*CB.u[1]+dz*CB.u[2],z=dx*CB.f[0]+dy*CB.f[1]+dz*CB.f[2];
+  const s=CB.focal/Math.max(z,0.3);
+  return [W/2+x*s,H/2-y*s,z,s];
+}
+const addv=(a,b,k=1)=>[a[0]+b[0]*k,a[1]+b[1]*k,a[2]+b[2]*k];
+function arrow2(a,b,col,w){
+  ctx.strokeStyle=col;ctx.fillStyle=col;ctx.lineWidth=w;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+  const ang=Math.atan2(b[1]-a[1],b[0]-a[0]),hl=7+w*1.6;
+  ctx.beginPath();ctx.moveTo(b[0],b[1]);
+  ctx.lineTo(b[0]-hl*Math.cos(ang-0.4),b[1]-hl*Math.sin(ang-0.4));
+  ctx.lineTo(b[0]-hl*Math.cos(ang+0.4),b[1]-hl*Math.sin(ang+0.4));ctx.closePath();ctx.fill();
+}
+function render(){
+  updateCam();
+  const gr=ctx.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#0f1624');gr.addColorStop(1,'#06090f');
+  ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+  const items=[],labels=[];
+  const half=D_MM/2;
+  /* floor grid */
+  ctx.lineWidth=1;ctx.strokeStyle='rgba(120,140,190,.13)';
+  for(let i=-12;i<=12;i+=3){
+    let a=proj([i,-8,-12]),b=proj([i,-8,12]);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+    a=proj([-12,-8,i]);b=proj([12,-8,i]);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+  }
+  const fieldActive=P.fieldOn&&P.V>0;
+  const topPos=P.s>0;
+  /* plates */
+  for(const pl of [1,-1]){
+    const c=[pl*half*B.n[0],pl*half*B.n[1],pl*half*B.n[2]];
+    const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>addv(addv(c,B.e1,a*PLATE_HALF),B.e2,b*PLATE_HALF));
+    const pos=(pl>0)===topPos;
+    const fill=!fieldActive?'rgba(150,160,185,.10)':(pos?'rgba(255,95,95,.16)':'rgba(90,150,255,.16)');
+    const edge=!fieldActive?'rgba(170,180,205,.65)':(pos?'rgba(255,120,120,.95)':'rgba(120,175,255,.95)');
+    const pc=proj(c);
+    items.push({z:pc[2],f:()=>{
+      const pts=corners.map(proj);
+      ctx.fillStyle=fill;ctx.strokeStyle=edge;ctx.lineWidth=1.6;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));ctx.closePath();ctx.fill();ctx.stroke();
+    }});
+    const lp=proj(addv(addv(addv(c,B.e1,PLATE_HALF*0.82),B.e2,PLATE_HALF*0.82),B.n,pl*0.7));
+    labels.push({x:lp[0],y:lp[1],t:fieldActive?(pos?'+':'−'):(pl>0?'upper':'lower'),c:fieldActive?(pos?'#ff7b7b':'#7db4ff'):'#8a97b5',sz:fieldActive?26:11});
+  }
+  /* field lines */
+  if(fieldActive){
+    const Eu=currentE(),Em=mag(Eu),dir=[Eu[0]/Em,Eu[1]/Em,Eu[2]/Em];
+    const alpha=Math.min(0.95,0.3+0.65*(P.V/K.d)/3e5);
+    for(const a of [-3.5,0,3.5])for(const b of [-3.5,0,3.5]){
+      const start=addv(addv(addv([0,0,0],B.e1,a),B.e2,b),dir,-(half-0.15));
+      const end=addv(start,dir,D_MM-0.3);
+      const mid=proj(addv(start,dir,D_MM/2));
+      items.push({z:mid[2]+0.2,f:()=>{
+        const A=proj(start),Bp=proj(end);
+        ctx.setLineDash([5,5]);arrow2(A,Bp,'rgba(255,214,102,'+alpha.toFixed(2)+')',1.4);ctx.setLineDash([]);
+      }});
+    }
+  }
+  /* ruler */
+  items.push({z:proj([-8.5,0,0])[2]+5,f:()=>{
+    ctx.strokeStyle='rgba(160,175,210,.55)';ctx.fillStyle='rgba(160,175,210,.8)';ctx.lineWidth=1;ctx.font='10px system-ui';
+    let a=proj([-8.5,-6,0]),b=proj([-8.5,6,0]);ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();
+    for(let y=-6;y<=6;y++){const p=proj([-8.5,y,0]),q=proj([-8.5+(y%2===0?0.7:0.4),y,0]);ctx.beginPath();ctx.moveTo(p[0],p[1]);ctx.lineTo(q[0],q[1]);ctx.stroke();if(y%2===0)ctx.fillText(String(y),p[0]-18,p[1]+3);}
+    const t=proj([-8.5,6.8,0]);ctx.fillText('mm',t[0]-8,t[1]);
+  }});
+  /* gravity arrow */
+  items.push({z:proj([9,1,0])[2]+5,f:()=>{const a=proj([9,3,0]),b=proj([9,0.5,0]);arrow2(a,b,'rgba(255,179,71,.8)',2);ctx.fillStyle='rgba(255,179,71,.9)';ctx.font='12px system-ui';ctx.fillText('g',b[0]+8,(a[1]+b[1])/2);}});
+  /* drop, trail, force arrows */
+  const dp=proj(S.pos);
+  if(S.status!=='escaped'){
+    items.push({z:dp[2]+0.05,f:()=>{
+      const tr=S.trail;if(tr.length<2)return;
+      ctx.lineWidth=1.4;
+      for(let i=1;i<tr.length;i++){const a=proj(tr[i-1]),b=proj(tr[i]);ctx.strokeStyle='rgba(94,230,168,'+(0.55*i/tr.length).toFixed(3)+')';ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke();}
+    }});
+    items.push({z:dp[2],f:()=>{
+      const pr=Math.max(3,visR()*dp[3]);
+      const gradc=P.n>0?['#ffd2c4','#ff6a55','#7a1d12']:P.n<0?['#d3e6ff','#4a90ff','#10316b']:['#fff3b0','#e4b422','#6b4e08'];
+      const g=ctx.createRadialGradient(dp[0]-pr*0.35,dp[1]-pr*0.35,pr*0.1,dp[0],dp[1],pr);
+      g.addColorStop(0,gradc[0]);g.addColorStop(0.55,gradc[1]);g.addColorStop(1,gradc[2]);
+      ctx.fillStyle=g;ctx.beginPath();ctx.arc(dp[0],dp[1],pr,0,7);ctx.fill();
+      ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=1;ctx.stroke();
+    }});
+    const Wf=weightEff(P.r),q=P.n*K.e,Ev=currentE();
+    const Fe=[q*Ev[0],q*Ev[1],q*Ev[2]];
+    const kd=6*Math.PI*etaEff(P.r,P.slip)*P.r;
+    const drag=S.status==='free'?[-kd*S.v[0],-kd*S.v[1],-kd*S.v[2]]:[0,0,0];
+    const scaleLen=(F)=>{const m=mag(F);if(m===0)return null;const L=Math.min(6,2.0*m/Wf);return [F[0]/m*L,F[1]/m*L,F[2]/m*L];};
+    const vecs=[
+      {F:[0,-Wf,0],col:'#ffb347',lab:'W'},
+      {F:Fe,col:'#ff6b6b',lab:'qE'},
+      {F:drag,col:'#a7b0c6',lab:'drag'}
+    ];
+    vecs.forEach((o,i)=>{
+      const d=scaleLen(o.F);if(!d||mag(o.F)<1e-3*Wf)return;
+      items.push({z:dp[2]-0.4-i*0.01,f:()=>{
+        const a=proj(S.pos),b=proj(addv(S.pos,d));arrow2(a,b,o.col,2.4);
+        ctx.fillStyle=o.col;ctx.font='11px system-ui';ctx.fillText(o.lab,b[0]+5,b[1]+(o.lab==='W'?12:-4));
+      }});
+    });
+    if(S.status==='free'){
+      const vmm=[S.v[0]*1e3,S.v[1]*1e3,S.v[2]*1e3],vm=mag(vmm);
+      if(vm>1e-4){const L=Math.min(5,8*vm);const d=[vmm[0]/vm*L,vmm[1]/vm*L,vmm[2]/vm*L];
+        items.push({z:dp[2]-0.45,f:()=>{const a=proj(S.pos),b=proj(addv(S.pos,d));arrow2(a,b,'#5ee6a8',2.2);ctx.fillStyle='#5ee6a8';ctx.font='11px system-ui';ctx.fillText('v',b[0]+5,b[1]+12);}});}
+    }
+  }
+  items.sort((a,b)=>b.z-a.z);
+  items.forEach(it=>it.f());
+  labels.forEach(l=>{ctx.fillStyle=l.c;ctx.font='bold '+l.sz+'px system-ui';ctx.textAlign='center';ctx.fillText(l.t,l.x,l.y);ctx.textAlign='left';});
+  if(S.status!=='free'){
+    ctx.fillStyle='rgba(255,183,3,.95)';ctx.font='600 14px system-ui';ctx.textAlign='center';
+    ctx.fillText(S.status==='plate'?'Drop stuck to a plate — press “Recentre drop”':'Drop left the plates — press “Recentre drop”',W/2,H-34);ctx.textAlign='left';
+  }
+}
+
+/* ---------- camera controls ---------- */
+const ptrs=new Map();let pinch0=0,dist0=0;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);if(ptrs.size===2){const a=[...ptrs.values()];pinch0=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);dist0=cam.dist;}});
+cv.addEventListener('pointermove',e=>{
+  if(!ptrs.has(e.pointerId))return;
+  const p=ptrs.get(e.pointerId);
+  if(ptrs.size===1){cam.yaw-=(e.clientX-p[0])*0.008;cam.pitch=Math.max(-0.35,Math.min(1.45,cam.pitch+(e.clientY-p[1])*0.008));}
+  ptrs.set(e.pointerId,[e.clientX,e.clientY]);
+  if(ptrs.size===2){const a=[...ptrs.values()];const d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);if(pinch0>0)cam.dist=Math.max(12,Math.min(70,dist0*pinch0/d));}
+});
+const endP=e=>{ptrs.delete(e.pointerId);};
+cv.addEventListener('pointerup',endP);cv.addEventListener('pointercancel',endP);
+cv.addEventListener('wheel',e=>{e.preventDefault();cam.dist=Math.max(12,Math.min(70,cam.dist*Math.exp(e.deltaY*0.001)));},{passive:false});
+const resetView=()=>Object.assign(cam,cam0);
+cv.addEventListener('dblclick',resetView);$('resetView').onclick=resetView;
+
+/* ---------- HUD ---------- */
+function updateHud(){
+  const q=P.n*K.e,Ev=currentE(),Em=mag(Ev),Wf=weightEff(P.r);
+  const Fe=[q*Ev[0],q*Ev[1],q*Ev[2]];
+  const m=4/3*Math.PI*Math.pow(P.r,3)*K.rhoOil;
+  const vt=fallSpeed(P.r,P.slip);
+  const vmag=S.status==='free'?mag(S.v):0;
+  const Re=2*K.rhoAir*Math.max(vmag,vt)*P.r/K.eta;
+  const bal=Math.abs(Fe[1]-Wf)/Wf<0.02&&Math.hypot(Fe[0],Fe[2])<0.02*Wf;
+  const chip=S.status==='free'?(bal?'<span class="chip ok">balanced: qE ≈ W</span>':'<span class="chip ok">free</span>'):(S.status==='plate'?'<span class="chip bad">stuck to plate</span>':'<span class="chip bad">escaped</span>');
+  $('hudBody').innerHTML='<table>'+
+   '<tr><td>State</td><td>'+chip+'</td></tr>'+
+   '<tr><td>Charge q</td><td>'+(P.n>0?'+':'')+P.n+' e = '+sci(q,3)+' C</td></tr>'+
+   '<tr><td>Radius / mass</td><td>'+(P.r*1e6).toFixed(2)+' µm / '+sci(m,2)+' kg</td></tr>'+
+   '<tr><td>E field</td><td>'+(Em/1e3).toFixed(1)+' kV/m ('+(P.fieldOn?P.V:0)+' V)</td></tr>'+
+   '<tr><td>W (weight−buoyancy)</td><td>'+sci(Wf,2)+' N</td></tr>'+
+   '<tr><td>Electric force qE</td><td>'+sci(mag(Fe),2)+' N</td></tr>'+
+   '<tr><td>Vertical net force</td><td>'+sci(Fe[1]-Wf,2)+' N</td></tr>'+
+   '<tr><td>Velocity v<sub>y</sub> / |v|</td><td>'+(S.v[1]*1e3).toFixed(4)+' / '+(vmag*1e3).toFixed(4)+' mm/s</td></tr>'+
+   '<tr><td>Free-fall speed v<sub>f</sub></td><td>'+(vt*1e3).toFixed(4)+' mm/s</td></tr>'+
+   '<tr><td>Reynolds number</td><td>'+sci(Re,1)+'</td></tr>'+
+   '<tr><td>η<sub>eff</sub>/η (slip)</td><td>'+(etaEff(P.r,P.slip)/K.eta).toFixed(3)+'</td></tr>'+
+   '<tr><td>Sim. time</td><td>'+S.t.toFixed(1)+' s</td></tr></table>';
+  const est=estimate();
+  let el;
+  if(S.status!=='free')el='Velocity measurement unavailable (drop not free).';
+  else if(est.frac<1)el='Velocity window filling: <b>'+Math.round(est.frac*100)+' %</b> of '+effTw().toFixed(1)+' s';
+  else el='Measured velocity (last '+est.dt.toFixed(1)+' s): v<sub>y</sub> = <b>'+(est.v[1]*1e3).toFixed(4)+' mm/s</b>, |v| = '+(mag(est.v)*1e3).toFixed(4)+' mm/s ✓ stable';
+  $('estLine').innerHTML=el;
+}
+
+/* ---------- main loop ---------- */
+let tPrev=performance.now(),hudT=0;
+function frame(now){
+  const dt=Math.min(0.05,(now-tPrev)/1000);tPrev=now;
+  stepSim(dt);autoTick();render();
+  hudT+=dt;if(hudT>0.1){hudT=0;updateHud();}
+  requestAnimationFrame(frame);
+}
+resize();readUI();invalidate();refreshRec();refreshResults();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

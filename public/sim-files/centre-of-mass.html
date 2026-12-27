@@ -1,0 +1,874 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Physics 3D Lab – COM, Wedge, Semi-cylinder</title>
+<style>
+:root{--bg:#0b111b;--panel:#121a28;--line:#243249;--tx:#e6edf7;--mut:#8da0bb;--acc:#ffb020;--acc2:#38bdf8}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#app{display:flex;flex-direction:column;height:100%}
+header{display:flex;align-items:center;gap:14px;padding:8px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+header h1{font-size:15px;margin:0;font-weight:650}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button,.btn{background:#1a2538;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font:inherit;cursor:pointer}
+nav button:hover,.btn:hover{background:#223049}
+nav button.on{background:var(--acc);color:#1b1300;border-color:var(--acc);font-weight:600}
+main{flex:1;display:flex;min-height:0}
+#stage{flex:1;position:relative;min-width:0;touch-action:none}
+canvas{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+#ov{pointer-events:none}
+#hint{position:absolute;left:10px;bottom:8px;font-size:12px;color:var(--mut);pointer-events:none;text-shadow:0 1px 2px #000}
+#nogl{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;color:#ffb4b4}
+aside{width:340px;overflow:auto;border-left:1px solid var(--line);background:var(--panel);padding:12px 14px}
+aside h2{font-size:13px;margin:14px 0 6px;color:var(--acc);text-transform:uppercase;letter-spacing:.6px}
+aside h2:first-child{margin-top:0}
+#info{color:#c3cfe2;font-size:13px}
+#info code{background:#1b2740;padding:1px 5px;border-radius:4px;color:#ffd58a}
+.ctl{margin:9px 0}
+.ctl label{display:flex;justify-content:space-between;gap:8px;color:#c3cfe2;font-size:13px}
+.ctl label b{color:var(--acc2);font-weight:600;white-space:nowrap}
+.ctl input[type=range]{width:100%;accent-color:var(--acc)}
+.ctl select{width:100%;background:#1a2538;color:var(--tx);border:1px solid var(--line);border-radius:6px;padding:6px}
+.ctl.chk label{justify-content:flex-start;align-items:center;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td,th{padding:3px 4px;border-bottom:1px solid #1d2a40;text-align:left;vertical-align:top}
+th{color:var(--mut);font-weight:500}
+td.n{font-variant-numeric:tabular-nums;color:#fff}
+.note{color:var(--mut);font-size:12px;margin-top:6px}
+footer{display:flex;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid var(--line);flex-wrap:wrap}
+#tl{flex:1;min-width:140px;accent-color:var(--acc)}
+#tlabel{font-variant-numeric:tabular-nums;color:var(--mut);min-width:96px;text-align:right}
+footer select{background:#1a2538;color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:6px}
+footer label{color:var(--mut);display:flex;align-items:center;gap:4px;font-size:13px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle}
+@media(max-width:820px){main{flex-direction:column}aside{width:100%;height:44%;border-left:0;border-top:1px solid var(--line)}#stage{min-height:260px}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>Physics 3D Lab</h1>
+    <nav id="tabs"></nav>
+  </header>
+  <main>
+    <div id="stage">
+      <canvas id="gl"></canvas><canvas id="ov"></canvas>
+      <div id="hint">drag = orbit · right-drag / shift-drag = pan · wheel / pinch = zoom</div>
+      <div id="nogl">WebGL is not available in this browser, so the 3D view cannot be drawn. Try a current Chrome, Edge, Firefox or Safari.</div>
+    </div>
+    <aside>
+      <h2>About this experiment</h2><div id="info"></div>
+      <h2>Controls</h2><div id="controls"></div>
+      <h2>Live readout</h2><div id="readout"></div>
+    </aside>
+  </main>
+  <footer>
+    <button class="btn" id="bPlay">⏸ Pause</button>
+    <button class="btn" id="bReset">⟲ Restart</button>
+    <button class="btn" id="bStep">Step ▸</button>
+    <input type="range" id="tl" min="0" max="1000" value="0">
+    <span id="tlabel">0.00 s</span>
+    <label>Speed <select id="spd"><option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+    <label><input type="checkbox" id="loop"> Loop</label>
+    <button class="btn" id="vReset">View ⌂</button>
+    <button class="btn" id="vFront">Front</button>
+    <button class="btn" id="vSide">Side</button>
+    <button class="btn" id="vTop">Top</button>
+  </footer>
+</div>
+
+<script>
+'use strict';
+const G = 9.81, D2R = Math.PI / 180;
+
+//#PHYSICS-START
+/* ---------- small vector helpers ---------- */
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mulv = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const vlen = a => Math.hypot(a[0], a[1], a[2]);
+const norm = a => { const l = vlen(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+
+/* ---------- generic: interpolate between two recorded samples ---------- */
+function sampleAt(sim, t) {
+  const n = sim.s.length, x = Math.max(0, t) / sim.dt;
+  const i0 = Math.min(n - 1, Math.floor(x)), i1 = Math.min(n - 1, i0 + 1), f = Math.min(1, x - i0);
+  const a = sim.s[i0], b = sim.s[i1], o = {};
+  for (const k in a) o[k] = (k === 'phase' || typeof a[k] !== 'number') ? a[k] : a[k] + (b[k] - a[k]) * f;
+  return o;
+}
+
+/* ---------- Scene 1 : explosion, analytic ---------- */
+function buildExplosion(P) {
+  const M = 3, a = P.ang * D2R, vx = P.v0 * Math.cos(a), vy = P.v0 * Math.sin(a);
+  const Tfl = 2 * vy / G, te = P.tpct / 100 * Tfl;
+  const P0 = [vx * te, vy * te - 0.5 * G * te * te, 0], Vc = [vx, vy - G * te, 0];
+  const el = P.elev * D2R, az = P.azi * D2R;
+  let fr = [];
+  if (P.mode === 'two') {
+    const m1 = P.frac * M, m2 = M - m1;
+    const d = [Math.cos(el) * Math.cos(az), Math.sin(el), Math.cos(el) * Math.sin(az)];
+    fr = [{ m: m1, v: add(Vc, mulv(d, P.burst * m2 / M)) }, { m: m2, v: add(Vc, mulv(d, -P.burst * m1 / M)) }];
+  } else if (P.mode === 'drop') {
+    const m1 = P.frac * M, m2 = M - m1;
+    fr = [{ m: m1, v: [0, 0, 0] }, { m: m2, v: mulv(Vc, M / m2) }];
+  } else {
+    for (let i = 0; i < 3; i++) {
+      const th = az + i * 2 * Math.PI / 3;
+      let u = [Math.cos(th), 0, Math.sin(th)];                 // ring in horizontal plane
+      u = [u[0] * Math.cos(el) - u[1] * Math.sin(el), u[0] * Math.sin(el) + u[1] * Math.cos(el), u[2]]; // tilt about z
+      fr.push({ m: M / 3, v: add(Vc, mulv(u, P.burst)) });
+    }
+  }
+  let landMax = 0;
+  fr.forEach(f => {
+    f.r = 0.42 * Math.cbrt(f.m / M);
+    const arg = Math.max(0, f.v[1] * f.v[1] + 2 * G * (P0[1] - f.r));
+    f.tl = Math.max(0, (f.v[1] + Math.sqrt(arg)) / G);
+    landMax = Math.max(landMax, f.tl);
+  });
+  const ke0 = 0.5 * M * dot(Vc, Vc);
+  const ke1 = fr.reduce((s, f) => s + 0.5 * f.m * dot(f.v, f.v), 0);
+  return { M, vx, vy, Tfl, te, P0, Vc, fr, dur: te + landMax + 1.2, ke0, ke1,
+           range: vx * Tfl, hmax: vy * vy / (2 * G) };
+}
+function idealCom(d, t) { return [d.vx * t, d.vy * t - 0.5 * G * t * t, 0]; }
+function expState(d, t) {
+  if (t < d.te) {
+    const p = idealCom(d, t);
+    return { exploded: false, com: p, vcom: [d.vx, d.vy - G * t, 0], landed: 0,
+             items: [{ m: d.M, r: 0.42, pos: p, vel: [d.vx, d.vy - G * t, 0], landed: false }] };
+  }
+  const tau = t - d.te; let landed = 0;
+  const items = d.fr.map(f => {
+    const tt = Math.min(tau, f.tl), L = tau >= f.tl;
+    const pos = [d.P0[0] + f.v[0] * tt, d.P0[1] + f.v[1] * tt - 0.5 * G * tt * tt, d.P0[2] + f.v[2] * tt];
+    if (L) { pos[1] = f.r; landed++; }
+    return { m: f.m, r: f.r, pos, vel: L ? [0, 0, 0] : [f.v[0], f.v[1] - G * tt, f.v[2]], landed: L };
+  });
+  let c = [0, 0, 0], v = [0, 0, 0];
+  items.forEach(it => { c = add(c, mulv(it.pos, it.m / d.M)); v = add(v, mulv(it.vel, it.m / d.M)); });
+  return { exploded: true, com: c, vcom: v, items, landed };
+}
+
+/* ---------- Scene 2 : block on wedge, sliding then onto floor ---------- */
+function simWedge(P, mu) {
+  const th = P.theta * D2R, sn = Math.sin(th), cs = Math.cos(th), tn = sn / cs;
+  const L = 4, b = 0.5, W = L * cs, H = L * sn, m = P.m, M = P.M, r = P.free ? m / M : 0;
+  const k = sn - mu * cs, c = cs + mu * sn;
+  let s = b / 2, u = P.v0, Xw = 0, Vw = 0, phase = 1, cx = 0, vx = 0, t = 0, still = 0;
+  const dt = 0.002, out = [];
+  let N = 0, f = 0, a = 0, A = 0;
+  for (let step = 0; step <= 7000; step++) {
+    if (phase === 1) {
+      if (u <= 1e-9 && k <= 0) { u = 0; a = 0; A = 0; N = m * G * cs; f = m * G * sn; }
+      else { N = m * G / (c + k * tn * (1 + r)); a = N * k * (1 + r) / (m * cs); A = P.free ? -N * k / M : 0; f = mu * N; }
+    } else { N = m * G; a = 0; A = 0; f = vx !== 0 ? mu * m * G : 0; }
+    if (step % 5 === 0) out.push({ t, phase, s, u, Xw, Vw, cx, vx, N, f, a });
+    if (phase === 1 && u === 0 && k <= 0) { still += dt; if (still > 3.5) break; }
+    if (phase === 2) { if (vx === 0) { still += dt; if (still > 1) break; } if (cx - (Xw + W) > 9) break; }
+    if (t > 10) break;
+    if (phase === 1) {
+      u += a * dt; if (u < 0) u = 0;
+      s += u * dt; Vw += A * dt; Xw += Vw * dt;
+      if (s >= L - b / 2) { cx = Xw + s * cs + (b / 2) * sn; vx = Vw + u * cs; phase = 2; }
+    } else {
+      if (vx > 0) { vx -= mu * G * dt; if (vx < 0) vx = 0; }
+      else if (vx < 0) { vx += mu * G * dt; if (vx > 0) vx = 0; }
+      cx += vx * dt; Xw += Vw * dt;
+    }
+    t += dt;
+  }
+  return { s: out, dt: dt * 5, dur: out[out.length - 1].t, geom: { L, b, W, H, th } };
+}
+
+/* ---------- Scene 3 : block on semi-cylinder ---------- */
+function simCyl(P, mu) {
+  const b = 0.3, R = 1.5, Rc = R + b / 2, m = P.m, M = P.M, r = P.free ? m / M : 0, dt = 0.0005;
+  let phi = P.phi0 * D2R, w = P.v0 / Rc, X = 0, Xd = 0, phase = 0, t = 0;
+  let bx = 0, by = 0, bvx = 0, bvy = 0, ang = -phi, leave = null, tLand = null, still = 0, half = b / 2;
+  const out = [];
+  const acc = (ph, om) => {
+    const s = Math.sin(ph), c = Math.cos(ph), k = s - mu * c;
+    const den = 1 + r * s * s - mu * r * s * c;
+    const N = m * (G * c - Rc * om * om) / den;
+    const pdd = (G * s + (N / m) * (r * s * c - mu * (1 + r * c * c))) / Rc;
+    return { N, pdd, Xdd: P.free ? -k * N / M : 0 };
+  };
+  for (let step = 0; step <= 24000; step++) {
+    let N = 0, isStatic = false;
+    if (phase === 0) {
+      const a = acc(phi, w); N = a.N;
+      if (N <= 0) {
+        bx = X + Rc * Math.sin(phi); by = Rc * Math.cos(phi);
+        bvx = Xd + Rc * Math.cos(phi) * w; bvy = -Rc * Math.sin(phi) * w;
+        ang = -phi; half = (b / 2) * (Math.abs(Math.cos(ang)) + Math.abs(Math.sin(ang)));
+        leave = { t, phi, x: bx, y: by }; phase = 1;
+      } else {
+        let pdd = a.pdd, Xdd = a.Xdd;
+        if (w <= 1e-9 && pdd <= 0) { w = 0; pdd = 0; Xdd = 0; isStatic = true; }
+        bx = X + Rc * Math.sin(phi); by = Rc * Math.cos(phi); ang = -phi;
+        bvx = Xd + Rc * Math.cos(phi) * w; bvy = -Rc * Math.sin(phi) * w;
+        if (step % 20 === 0) out.push({ t, phase, phi, w, X, Xd, bx, by, bvx, bvy, N, ang });
+        if (isStatic) { still += dt; if (still > 3) break; }
+        w += pdd * dt; phi += w * dt; Xd += Xdd * dt; X += Xd * dt;
+        t += dt; continue;
+      }
+    }
+    if (step % 20 === 0) out.push({ t, phase, phi, w, X, Xd, bx, by, bvx, bvy, N: 0, ang });
+    if (phase === 1) {
+      bvy -= G * dt; bx += bvx * dt; by += bvy * dt; X += Xd * dt;
+      if (by <= half) { by = half; phase = 2; tLand = t; bvx = 0; bvy = 0; }
+    } else { X += Xd * dt; if (t > tLand + 1.5) break; }
+    t += dt;
+  }
+  return { s: out, dt: dt * 20, dur: out[out.length - 1].t, leave, geom: { b, R, Rc } };
+}
+/* ---------- Scene 4 : block on the CONCAVE face of a quarter hollow cylinder ----------
+   psi = angle of block from the lowest point (measured at the axis), axis at (X, R) */
+function simHollow(P, mu) {
+  const b = 0.3, R = 2.4, r = R - b / 2, m = P.m, M = P.M, rm = P.free ? m / M : 0, dt = 0.0005;
+  let psi = P.psi0 * D2R, u = P.v0, X = 0, Xd = 0, phase = 0, t = 0, vx = 0, cx = 0, still = 0, exit = null;
+  const out = [];
+  for (let step = 0; step <= 26000; step++) {
+    let N = 0, f = 0, stat = false, ud = 0, Xdd = 0;
+    if (phase === 0) {
+      const sp = Math.sin(psi), cp = Math.cos(psi);
+      if (u <= 1e-9 && Math.tan(psi) <= mu) stat = true;
+      if (stat) { u = 0; N = m * G * cp; f = m * G * sp; }
+      else {
+        const k = sp - mu * cp;
+        N = m * (G * cp + u * u / r) / (1 + rm * k * sp);
+        f = mu * N;
+        Xdd = P.free ? -N * k / M : 0;
+        ud = G * sp - mu * N / m - Xdd * cp;
+      }
+      if (step % 20 === 0) out.push({ t, phase, stat: stat ? 1 : 0, psi, u, X, Xd, bx: X - r * sp, by: R - r * cp, bvx: Xd + u * cp, bvy: -u * sp, N, f, ang: -psi });
+      if (stat) { still += dt; if (still > 3) break; }
+      u += ud * dt; if (u < 0) u = 0;
+      psi -= u / r * dt; Xd += Xdd * dt; X += Xd * dt;
+      if (psi <= 0) { psi = 0; phase = 2; vx = Xd + u; cx = X; exit = { t, u, vx, Xd }; still = 0; }
+    } else {
+      if (step % 20 === 0) out.push({ t, phase, stat: 0, psi: 0, u: 0, X, Xd, bx: cx, by: b / 2, bvx: vx, bvy: 0, N: m * G, f: vx !== 0 ? mu * m * G : 0, ang: 0 });
+      if (vx === 0) { still += dt; if (still > 1) break; }
+      if (cx > 12) break;
+      if (vx > 0) { vx -= mu * G * dt; if (vx < 0) vx = 0; }
+      cx += vx * dt; X += Xd * dt;
+    }
+    t += dt;
+  }
+  return { s: out, dt: dt * 20, dur: out[out.length - 1].t, exit, geom: { b, R, r } };
+}
+//#PHYSICS-END
+
+/* ====================================================================
+   3D renderer (plain WebGL, no libraries)
+   ==================================================================== */
+const $ = id => document.getElementById(id);
+const hex = (h, a = 1) => { const n = parseInt(h.slice(1), 16); return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, a]; };
+const fmt = (x, d = 2) => (Math.abs(x) < 0.5 * Math.pow(10, -d) ? 0 : x).toFixed(d);
+const Z3 = [0, 0, 0];
+
+class Batch {
+  constructor() { this.d = []; }
+  clear() { this.d.length = 0; }
+  v(p, n, c) { this.d.push(p[0], p[1], p[2], n[0], n[1], n[2], c[0], c[1], c[2], c[3]); }
+  tri(a, b, c, n, col) { this.v(a, n, col); this.v(b, n, col); this.v(c, n, col); }
+  triN(a, na, b, nb, c, nc, col) { this.v(a, na, col); this.v(b, nb, col); this.v(c, nc, col); }
+  quad(a, b, c, d, n, col) { this.tri(a, b, c, n, col); this.tri(a, c, d, n, col); }
+  line(a, b, col) { this.v(a, Z3, col); this.v(b, Z3, col); }
+}
+const solid = new Batch(), edges = new Batch(), thick = new Batch(), trans = new Batch(), vecs = new Batch();
+const labels = [];
+const B = { solid, edges, thick, trans, vecs, labels };
+
+function box(c, sx, sy, sz, ang, col, edgeCol = [0, 0, 0, 0.5]) {
+  const hx = sx / 2, hy = sy / 2, hz = sz / 2, cs = Math.cos(ang), sn = Math.sin(ang);
+  const T = q => [c[0] + q[0] * cs - q[1] * sn, c[1] + q[0] * sn + q[1] * cs, c[2] + q[2]];
+  const Nn = q => [q[0] * cs - q[1] * sn, q[0] * sn + q[1] * cs, q[2]];
+  const F = [
+    [[1, 0, 0], [[hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz], [hx, -hy, hz]]],
+    [[-1, 0, 0], [[-hx, -hy, -hz], [-hx, hy, -hz], [-hx, hy, hz], [-hx, -hy, hz]]],
+    [[0, 1, 0], [[-hx, hy, -hz], [hx, hy, -hz], [hx, hy, hz], [-hx, hy, hz]]],
+    [[0, -1, 0], [[-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz], [-hx, -hy, hz]]],
+    [[0, 0, 1], [[-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]]],
+    [[0, 0, -1], [[-hx, -hy, -hz], [hx, -hy, -hz], [hx, hy, -hz], [-hx, hy, -hz]]]];
+  F.forEach(([n, q]) => solid.quad(T(q[0]), T(q[1]), T(q[2]), T(q[3]), Nn(n), col));
+  const C = []; for (const x of [-hx, hx]) for (const y of [-hy, hy]) for (const z of [-hz, hz]) C.push(T([x, y, z]));
+  const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+  E.forEach(e => edges.line(C[e[0]], C[e[1]], edgeCol));
+}
+function sphere(c, r, col, seg = 14, batch = solid) {
+  const nn = (t, p) => [Math.sin(t) * Math.cos(p), Math.cos(t), Math.sin(t) * Math.sin(p)];
+  const Pp = q => [c[0] + q[0] * r, c[1] + q[1] * r, c[2] + q[2] * r];
+  for (let i = 0; i < seg; i++) {
+    const t0 = Math.PI * i / seg, t1 = Math.PI * (i + 1) / seg;
+    for (let j = 0; j < seg * 2; j++) {
+      const p0 = Math.PI * j / seg, p1 = Math.PI * (j + 1) / seg;
+      const a = nn(t0, p0), b = nn(t0, p1), cc = nn(t1, p1), d = nn(t1, p0);
+      batch.triN(Pp(a), a, Pp(b), b, Pp(cc), cc, col);
+      batch.triN(Pp(a), a, Pp(cc), cc, Pp(d), d, col);
+    }
+  }
+}
+function disc(c, r, col, seg = 20) {
+  for (let i = 0; i < seg; i++) {
+    const a0 = 2 * Math.PI * i / seg, a1 = 2 * Math.PI * (i + 1) / seg;
+    solid.tri(c, [c[0] + r * Math.cos(a0), c[1], c[2] + r * Math.sin(a0)], [c[0] + r * Math.cos(a1), c[1], c[2] + r * Math.sin(a1)], [0, 1, 0], col);
+  }
+}
+function ribbon(p0, p1, w, col, eye, batch = thick) {
+  const d = sub(p1, p0), v = sub(p0, eye); let s = cross(d, v); const l = vlen(s);
+  if (l < 1e-9) return; s = mulv(s, w / 2 / l);
+  batch.quad(add(p0, s), add(p1, s), sub(p1, s), sub(p0, s), Z3, col);
+}
+function polyline(pts, w, col, eye, dashed = false) {
+  for (let i = 0; i + 1 < pts.length; i++) { if (dashed && (i % 2)) continue; ribbon(pts[i], pts[i + 1], w, col, eye); }
+}
+function arrow(p, v, col, w, eye) {
+  const l = vlen(v); if (l < 0.05) return;
+  const e = add(p, mulv(v, 0.8)); ribbon(p, e, w, col, eye, vecs);
+  let s = cross(v, sub(p, eye)); const sl = vlen(s); if (sl < 1e-9) return; s = mulv(s, w * 2.6 / sl);
+  vecs.tri(add(p, v), add(e, s), sub(e, s), Z3, col);
+}
+function halfCyl(X, R, z0, z1, col, rough) {
+  const seg = 48, pts = [];
+  for (let j = 0; j <= seg; j++) { const a = -Math.PI / 2 + Math.PI * j / seg; pts.push([Math.sin(a), Math.cos(a)]); }
+  for (let j = 0; j < seg; j++) {
+    const p = pts[j], q = pts[j + 1];
+    const A0 = [X + R * p[0], R * p[1], z0], B0 = [X + R * q[0], R * q[1], z0], B1 = [X + R * q[0], R * q[1], z1], A1 = [X + R * p[0], R * p[1], z1];
+    const np = [p[0], p[1], 0], nq = [q[0], q[1], 0];
+    solid.triN(A0, np, B0, nq, B1, nq, col); solid.triN(A0, np, B1, nq, A1, np, col);
+    solid.tri([X, 0, z1], A1, B1, [0, 0, 1], col); solid.tri([X, 0, z0], A0, B0, [0, 0, -1], col);
+    edges.line(A0, B0, [0, 0, 0, 0.5]); edges.line(A1, B1, [0, 0, 0, 0.5]);
+    if (rough && j % 2 === 0) edges.line([X + (R + 0.004) * p[0], (R + 0.004) * p[1], z0], [X + (R + 0.004) * p[0], (R + 0.004) * p[1], z1], [0.2, 0.1, 0.02, 0.7]);
+  }
+  edges.line([X - R, 0, z0], [X + R, 0, z0], [0, 0, 0, 0.5]); edges.line([X - R, 0, z1], [X + R, 0, z1], [0, 0, 0, 0.5]);
+}
+/* quarter hollow cylinder: X = x of the cylinder axis (top-right), concave surface faces up/right */
+function quarterHollow(X, R, z0, z1, col, rough) {
+  const T = 0.35, seg = 40, pts = [], ec = [0, 0, 0, 0.55];
+  for (let j = 0; j <= seg; j++) { const p = Math.PI / 2 * j / seg, sp = Math.sin(p), cp = Math.cos(p); pts.push([X - R * sp, R - R * cp, sp, cp]); }
+  const xo = X - R - T, ring = pts.map(p => [p[0], p[1]]).concat([[xo, R]]);
+  for (let i = 0; i + 1 < ring.length; i++) {
+    const a = ring[i], b2 = ring[i + 1];
+    solid.tri([xo, 0, z1], [a[0], a[1], z1], [b2[0], b2[1], z1], [0, 0, 1], col);
+    solid.tri([xo, 0, z0], [a[0], a[1], z0], [b2[0], b2[1], z0], [0, 0, -1], col);
+    edges.line([a[0], a[1], z0], [b2[0], b2[1], z0], ec); edges.line([a[0], a[1], z1], [b2[0], b2[1], z1], ec);
+  }
+  for (let j = 0; j < seg; j++) {
+    const p = pts[j], q = pts[j + 1];
+    const A0 = [p[0], p[1], z0], B0 = [q[0], q[1], z0], B1 = [q[0], q[1], z1], A1 = [p[0], p[1], z1], np = [p[2], p[3], 0], nq = [q[2], q[3], 0];
+    solid.triN(A0, np, B0, nq, B1, nq, col); solid.triN(A0, np, B1, nq, A1, np, col);
+    if (rough && j % 2 === 0) edges.line([p[0] + 0.004 * p[2], p[1] + 0.004 * p[3], z0], [p[0] + 0.004 * p[2], p[1] + 0.004 * p[3], z1], [0.2, 0.1, 0.02, 0.75]);
+  }
+  solid.quad([xo, 0, z0], [xo, R, z0], [xo, R, z1], [xo, 0, z1], [-1, 0, 0], col);
+  solid.quad([xo, R, z0], [X - R, R, z0], [X - R, R, z1], [xo, R, z1], [0, 1, 0], col);
+  solid.quad([xo, 0, z0], [X, 0, z0], [X, 0, z1], [xo, 0, z1], [0, -1, 0], col);
+  [z0, z1].forEach(z => { edges.line([xo, 0, z], [X, 0, z], ec); edges.line([xo, 0, z], [xo, R, z], ec); edges.line([xo, R, z], [X - R, R, z], ec); });
+  edges.line([xo, 0, z0], [xo, 0, z1], ec); edges.line([X, 0, z0], [X, 0, z1], ec); edges.line([xo, R, z0], [xo, R, z1], ec);
+}
+function wedge(Xw, W, H, z0, z1, colIn, colSide, rough, th) {
+  const sn = Math.sin(th), cs = Math.cos(th);
+  solid.tri([Xw, 0, z1], [Xw + W, 0, z1], [Xw, H, z1], [0, 0, 1], colSide);
+  solid.tri([Xw, 0, z0], [Xw + W, 0, z0], [Xw, H, z0], [0, 0, -1], colSide);
+  solid.quad([Xw, 0, z0], [Xw, H, z0], [Xw, H, z1], [Xw, 0, z1], [-1, 0, 0], colSide);
+  solid.quad([Xw, H, z0], [Xw + W, 0, z0], [Xw + W, 0, z1], [Xw, H, z1], [sn, cs, 0], colIn);
+  const ec = [0, 0, 0, 0.55];
+  [z0, z1].forEach(z => { edges.line([Xw, 0, z], [Xw + W, 0, z], ec); edges.line([Xw + W, 0, z], [Xw, H, z], ec); edges.line([Xw, H, z], [Xw, 0, z], ec); });
+  edges.line([Xw, H, z0], [Xw, H, z1], ec); edges.line([Xw + W, 0, z0], [Xw + W, 0, z1], ec);
+  if (rough) {
+    const L = Math.hypot(W, H);
+    for (let s = 0.1; s < L; s += 0.13) {
+      const x = Xw + s * cs + 0.004 * sn, y = H - s * sn + 0.004 * cs;
+      edges.line([x, y, z0], [x, y, z1], [0.18, 0.09, 0.02, 0.75]);
+    }
+  }
+}
+
+/* ---------- camera + GL ---------- */
+const cam = { yaw: 0.4, pitch: 0.3, dist: 20, target: [0, 2, 0], auto: true, fov: 40 * D2R };
+const eyePos = () => { const cp = Math.cos(cam.pitch); return [cam.target[0] + cam.dist * cp * Math.sin(cam.yaw), cam.target[1] + cam.dist * Math.sin(cam.pitch), cam.target[2] + cam.dist * cp * Math.cos(cam.yaw)]; };
+function lookAt(e, t) {
+  const z = norm(sub(e, t)), x = norm(cross([0, 1, 0], z)), y = cross(z, x);
+  return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1];
+}
+function persp(fov, asp, n, f) { const k = 1 / Math.tan(fov / 2); return [k / asp, 0, 0, 0, 0, k, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]; }
+function mul(a, b) { const o = new Array(16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) { let s = 0; for (let k = 0; k < 4; k++) s += a[k * 4 + r] * b[c * 4 + k]; o[c * 4 + r] = s; } return o; }
+
+const canvas = $('gl'), ov = $('ov'), octx = ov.getContext('2d');
+let gl = null, VP = null, cw = 1, ch = 1, uLit = null, uVP = null, buf = null;
+function initGL() {
+  gl = canvas.getContext('webgl', { antialias: true, alpha: false });
+  if (!gl) { $('nogl').style.display = 'flex'; return false; }
+  const vs = 'attribute vec3 aPos;attribute vec3 aNor;attribute vec4 aCol;uniform mat4 uVP;varying vec3 vN;varying vec4 vC;void main(){vN=aNor;vC=aCol;gl_Position=uVP*vec4(aPos,1.0);}';
+  const fs = 'precision mediump float;varying vec3 vN;varying vec4 vC;uniform float uLit;void main(){vec3 col=vC.rgb;if(uLit>0.5){vec3 n=normalize(vN);float d=max(dot(n,normalize(vec3(0.45,0.85,0.55))),0.0);float d2=max(dot(n,normalize(vec3(-0.6,0.25,-0.4))),0.0);col*=0.36+0.72*d+0.2*d2;}gl_FragColor=vec4(col,vC.a);}';
+  const mk = (t, s) => { const sh = gl.createShader(t); gl.shaderSource(sh, s); gl.compileShader(sh); if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(sh)); return sh; };
+  const pr = gl.createProgram(); gl.attachShader(pr, mk(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
+  uLit = gl.getUniformLocation(pr, 'uLit'); uVP = gl.getUniformLocation(pr, 'uVP');
+  buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  [['aPos', 3, 0], ['aNor', 3, 12], ['aCol', 4, 24]].forEach(([n, sz, off]) => { const l = gl.getAttribLocation(pr, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, sz, gl.FLOAT, false, 40, off); });
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0.043, 0.067, 0.106, 1);
+  return true;
+}
+function resize() {
+  const r = canvas.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  cw = Math.max(1, r.width); ch = Math.max(1, r.height);
+  const W = Math.round(cw * dpr), H = Math.round(ch * dpr);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; ov.width = W; ov.height = H; }
+  octx.setTransform(W / cw, 0, 0, H / ch, 0, 0);
+}
+function proj(p) {
+  const x = VP[0] * p[0] + VP[4] * p[1] + VP[8] * p[2] + VP[12], y = VP[1] * p[0] + VP[5] * p[1] + VP[9] * p[2] + VP[13], w = VP[3] * p[0] + VP[7] * p[1] + VP[11] * p[2] + VP[15];
+  if (w <= 0.01) return null; return [(x / w * 0.5 + 0.5) * cw, (1 - (y / w * 0.5 + 0.5)) * ch];
+}
+function pass(b, mode, lit, depth, write, blend) {
+  if (!b.d.length) return;
+  gl.uniform1f(uLit, lit);
+  depth ? gl.enable(gl.DEPTH_TEST) : gl.disable(gl.DEPTH_TEST);
+  gl.depthMask(write); blend ? gl.enable(gl.BLEND) : gl.disable(gl.BLEND);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(b.d), gl.DYNAMIC_DRAW);
+  gl.drawArrays(mode, 0, b.d.length / 10);
+}
+function flushLabels() {
+  octx.clearRect(0, 0, cw, ch);
+  octx.textBaseline = 'middle';
+  labels.forEach(l => {
+    const p = proj(l.p); if (!p) return;
+    const x = p[0] + (l.dx || 0), y = p[1] + (l.dy || 0);
+    if (l.kind === 'com') {
+      octx.strokeStyle = '#ffe066'; octx.lineWidth = 2; octx.beginPath(); octx.arc(p[0], p[1], 9, 0, 7); octx.moveTo(p[0] - 14, p[1]); octx.lineTo(p[0] + 14, p[1]); octx.moveTo(p[0], p[1] - 14); octx.lineTo(p[0], p[1] + 14); octx.stroke();
+      octx.font = '700 12px system-ui,sans-serif'; octx.fillStyle = '#ffe066'; octx.textAlign = 'left'; octx.fillText(l.text || 'COM', p[0] + 13, p[1] - 13);
+    } else {
+      octx.font = (l.bold ? '700 ' : '500 ') + '12px system-ui,sans-serif'; octx.textAlign = 'center';
+      const tw = octx.measureText(l.text).width + 10;
+      octx.fillStyle = 'rgba(8,12,20,.72)'; octx.fillRect(x - tw / 2, y - 9, tw, 18);
+      octx.fillStyle = l.color || '#e6edf7'; octx.fillText(l.text, x, y + 0.5);
+    }
+  });
+  labels.length = 0;
+}
+function drawFloor(f) {
+  solid.quad([f.x0, -0.01, f.z0], [f.x1, -0.01, f.z0], [f.x1, -0.01, f.z1], [f.x0, -0.01, f.z1], [0, 1, 0], hex('#16202f'));
+  const gc = [0.5, 0.62, 0.8, 0.16];
+  for (let x = Math.ceil(f.x0 / f.step) * f.step; x <= f.x1; x += f.step) edges.line([x, 0, f.z0], [x, 0, f.z1], x === 0 ? [1, 0.5, 0.4, 0.5] : gc);
+  for (let z = Math.ceil(f.z0 / f.step) * f.step; z <= f.z1; z += f.step) edges.line([f.x0, 0, z], [f.x1, 0, z], z === 0 ? [0.4, 0.6, 1, 0.45] : gc);
+}
+
+/* ====================================================================
+   Scenes
+   ==================================================================== */
+let sc = null, t = 0, playing = true, speed = 1;
+
+/* ---------- Scene 1 ---------- */
+const S1 = {
+  id: 'com', tab: '1 · COM in an explosion',
+  info: `A projectile bursts into pieces in mid-air. The explosion forces are <b>internal</b>, so the total momentum is unchanged and the centre of mass (yellow ✚) keeps tracing the <i>same parabola</i> as if nothing had happened: <code>R<sub>cm</sub> = Σ mᵢrᵢ / M</code>, <code>a<sub>cm</sub> = g</code>. Only when a piece reaches the ground does an <b>external</b> force (the ground) bend the COM away from the dashed path.`,
+  P: { v0: 14, ang: 55, tpct: 50, mode: 'two', frac: 0.35, burst: 9, elev: 25, azi: 30, vec: true },
+  controls: [
+    { k: 'v0', t: 'range', l: 'Launch speed', min: 6, max: 22, step: 0.5, u: 'm/s' },
+    { k: 'ang', t: 'range', l: 'Launch angle', min: 20, max: 80, step: 1, u: '°' },
+    { k: 'tpct', t: 'range', l: 'Explodes at (% of flight time; 50 % = top)', min: 10, max: 90, step: 1, u: '%' },
+    { k: 'mode', t: 'select', l: 'Break-up type', o: [['two', 'Two pieces – custom burst'], ['drop', 'Two pieces – piece 1 stops dead & falls'], ['three', 'Three equal pieces']] },
+    { k: 'frac', t: 'range', l: 'Mass fraction of piece 1', min: 0.1, max: 0.9, step: 0.05, show: P => P.mode !== 'three' },
+    { k: 'burst', t: 'range', l: 'Burst speed (relative)', min: 0, max: 25, step: 0.5, u: 'm/s', show: P => P.mode !== 'drop' },
+    { k: 'elev', t: 'range', l: 'Burst direction – elevation', min: -60, max: 80, step: 1, u: '°', show: P => P.mode !== 'drop' },
+    { k: 'azi', t: 'range', l: 'Burst direction – azimuth (around vertical)', min: 0, max: 360, step: 1, u: '°', show: P => P.mode !== 'drop' },
+    { k: 'vec', t: 'check', l: 'Show velocity vectors', live: true }],
+  floor: { x0: -4, x1: 46, z0: -14, z1: 14, step: 2 },
+  rebuild() { this.d = buildExplosion(this.P); this.dur = this.d.dur; },
+  frame() { const d = this.d; return { target: [d.range / 2, d.hmax / 2, 0], w: d.range + 8, h: d.hmax + 4, yaw: 0.35, pitch: 0.3 }; },
+  draw(tt, B, eye) {
+    const d = this.d, P = this.P, st = expState(d, tt);
+    const cols = ['#ff8a3d', '#38bdf8', '#a3e635'], shellC = hex('#cfd8e6');
+    const dashed = [], steps = 70;
+    for (let i = 0; i <= steps; i++) dashed.push(idealCom(d, d.Tfl * i / steps));
+    polyline(dashed, 0.07, [1, 0.88, 0.4, 0.45], eye, true);
+    const tr = []; for (let s = 0; s <= tt; s += 0.04) tr.push(expState(d, s).com); tr.push(st.com);
+    polyline(tr, 0.09, hex('#ffe066', 0.95), eye);
+    if (st.exploded) d.fr.forEach((f, i) => {
+      const pts = []; for (let s = 0; s <= Math.min(tt - d.te, f.tl); s += 0.04) pts.push(expState(d, d.te + s).items[i].pos); pts.push(st.items[i].pos);
+      polyline(pts, 0.06, hex(cols[i], 0.85), eye);
+    });
+    st.items.forEach((it, i) => {
+      sphere(it.pos, it.r, st.exploded ? hex(cols[i]) : shellC, 14);
+      disc([it.pos[0], 0.006, it.pos[2]], it.r * 1.1, [0, 0, 0, 1].map((v, j) => j < 3 ? 0.07 : 1));
+      edges.line(it.pos, [it.pos[0], 0, it.pos[2]], [1, 1, 1, 0.12]);
+      if (P.vec) arrow(it.pos, mulv(it.vel, 0.22), hex(st.exploded ? cols[i] : '#cfd8e6'), 0.07, eye);
+      if (st.exploded) labels.push({ p: add(it.pos, [0, it.r + 0.3, 0]), text: 'm' + (i + 1) + ' = ' + fmt(it.m, 2) + ' kg', color: cols[i] });
+      if (st.exploded) edges.line(st.com, it.pos, [1, 1, 1, 0.35]);
+    });
+    disc([st.com[0], 0.008, st.com[2]], 0.16, hex('#ffe066'));
+    if (P.vec) arrow(st.com, mulv(st.vcom, 0.22), hex('#ffe066'), 0.09, eye);
+    labels.push({ p: st.com, kind: 'com' });
+    if (st.exploded && tt - d.te < 0.45) { const q = (tt - d.te) / 0.45; sphere(d.P0, 0.4 + q * 2.2, [1, 0.62, 0.2, 0.55 * (1 - q)], 14, trans); }
+    labels.push({ p: [d.range / 2, 0.05, 0], text: 'ideal COM path (no explosion): dashed', color: '#ffe066', dy: 16 });
+  },
+  readout(tt) {
+    const d = this.d, st = expState(d, tt), id = idealCom(d, Math.min(tt, d.Tfl)), dev = vlen(sub(st.com, id));
+    let stage = st.exploded ? (st.landed ? 'after burst – ' + st.landed + ' piece(s) on the ground' : 'after burst (in flight)') : 'in flight (before burst)';
+    const pb = mulv(d.Vc, d.M), pa = d.fr.reduce((s, f) => add(s, mulv(f.v, f.m)), [0, 0, 0]);
+    return `<table>
+<tr><th>Time</th><td class=n>${fmt(tt)} s (burst at ${fmt(d.te)} s)</td></tr>
+<tr><th>Stage</th><td>${stage}</td></tr>
+<tr><th>COM position</th><td class=n>x ${fmt(st.com[0])}, y ${fmt(st.com[1])}, z ${fmt(st.com[2])} m</td></tr>
+<tr><th>COM velocity</th><td class=n>(${fmt(st.vcom[0])}, ${fmt(st.vcom[1])}, ${fmt(st.vcom[2])}) m/s</td></tr>
+<tr><th>COM acceleration</th><td class=n>${st.landed ? 'ground force acts' : '(0, −9.81, 0) m/s² — only gravity'}</td></tr>
+<tr><th>COM off ideal path</th><td class=n>${fmt(dev, 3)} m</td></tr>
+<tr><th>Σp just before burst</th><td class=n>(${fmt(pb[0])}, ${fmt(pb[1])}, ${fmt(pb[2])}) kg·m/s</td></tr>
+<tr><th>Σp just after burst</th><td class=n>(${fmt(pa[0])}, ${fmt(pa[1])}, ${fmt(pa[2])}) kg·m/s</td></tr>
+<tr><th>KE before → after</th><td class=n>${fmt(d.ke0)} → ${fmt(d.ke1)} J (chemical energy released: ${fmt(d.ke1 - d.ke0)} J)</td></tr></table>
+<div class=note>Momentum is conserved through the burst, kinetic energy is not.</div>`;
+  }
+};
+
+/* ---------- lanes for scenes 2 & 3 ---------- */
+function lanesFor(P, zSep) {
+  return P.cmp ? [{ mu: 0, z: -zSep }, { mu: P.mu, z: zSep }] : [{ mu: P.mu, z: 0 }];
+}
+const laneTag = mu => mu === 0 ? 'SMOOTH  μ = 0' : 'ROUGH  μ = ' + fmt(mu, 2);
+const laneCol = mu => mu === 0 ? '#4f7cff' : '#b07a43';
+function lanePatch(mu, z, hw, x0, x1) {
+  solid.quad([x0, 0.004, z - hw], [x1, 0.004, z - hw], [x1, 0.004, z + hw], [x0, 0.004, z + hw], [0, 1, 0], mu === 0 ? hex('#26486c') : hex('#4a3321'));
+  if (mu > 0) for (let x = Math.ceil(x0 * 3) / 3; x < x1; x += 0.33) edges.line([x, 0.006, z - hw], [x, 0.006, z + hw], [0.7, 0.5, 0.3, 0.25]);
+  else for (let x = Math.ceil(x0 / 2) * 2; x < x1; x += 2) edges.line([x, 0.006, z - hw], [x + 1.2, 0.006, z - hw + 0.2], [0.8, 0.9, 1, 0.35]);
+}
+const statusText = (ph, u, a, stat) => ph === 2 ? (Math.abs(u) > 1e-3 ? 'on the floor, moving' : 'stopped') : (stat ? 'at rest – static friction holds' : (a > 1e-3 ? 'sliding, speeding up' : a < -1e-3 ? 'sliding, slowing down' : 'sliding'));
+
+/* ---------- Scene 2 ---------- */
+const S2 = {
+  id: 'wedge', tab: '2 · Block on a wedge',
+  info: `A block slides down a wedge. <b>Fixed wedge:</b> <code>a = g(sinθ − μ cosθ)</code>, <code>N = mg cosθ</code>; the block only slides if <code>tanθ &gt; μ</code>. <b>Free wedge</b> (smooth floor): the wedge recoils; momentum along x is conserved, <code>N = mg / [cosθ + μ sinθ + (1+m/M)(sinθ − μ cosθ)tanθ]</code>, and the block's acceleration relative to the wedge is <code>(1+m/M)·N(sinθ − μcosθ)/(m cosθ)</code>. On a <b>frictionless floor the wedge is free</b>: it recoils <b>opposite</b> to the block's horizontal motion (purple arrow), and the <b>system COM</b> (✚) does not move sideways (when started from rest). Change the wedge mass M to see how far it gets pushed back. Lanes: smooth vs rough side by side (the floor friction acts on the block only).`,
+  P: { cmp: true, theta: 30, mu: 0.3, v0: 0, free: true, m: 1, M: 5, vec: true },
+  controls: [
+    { k: 'cmp', t: 'check', l: 'Compare smooth (μ=0) and rough side by side' },
+    { k: 'theta', t: 'range', l: 'Wedge angle θ', min: 10, max: 60, step: 1, u: '°' },
+    { k: 'mu', t: 'range', l: 'Friction coefficient μ (rough lane)', min: 0, max: 1, step: 0.01 },
+    { k: 'v0', t: 'range', l: 'Initial speed down the slope', min: 0, max: 5, step: 0.1, u: 'm/s' },
+    { k: 'free', t: 'check', l: 'Wedge free on frictionless floor (recoils opposite to block)' },
+    { k: 'm', t: 'range', l: 'Block mass m', min: 0.5, max: 5, step: 0.1, u: 'kg', show: P => P.free },
+    { k: 'M', t: 'range', l: 'Wedge mass M', min: 0.5, max: 50, step: 0.5, u: 'kg', show: P => P.free },
+    { k: 'vec', t: 'check', l: 'Show forces & velocity vectors', live: true }],
+  floor: { x0: -9, x1: 14, z0: -6, z1: 6, step: 1 },
+  rebuild() {
+    this.lanes = lanesFor(this.P, 1.3).map(l => Object.assign(l, { sim: simWedge(this.P, l.mu) }));
+    this.dur = Math.max(...this.lanes.map(l => l.sim.dur));
+  },
+  frame() { const g = this.lanes[0].sim.geom; return { target: [g.W / 2 + 1.5, g.H / 2, 0], w: g.W + 9, h: g.H + 3.5, yaw: 0.4, pitch: 0.3 }; },
+  draw(tt, B, eye) {
+    const P = this.P;
+    this.lanes.forEach((L, li) => {
+      const { W, H, b, th } = L.sim.geom, st = sampleAt(L.sim, tt), D = 1.6, z0 = L.z - D / 2, z1 = L.z + D / 2;
+      const rough = L.mu > 0, sn = Math.sin(th), cs = Math.cos(th);
+      lanePatch(L.mu, L.z, D / 2 + 0.25, -9, 14);
+      wedge(st.Xw, W, H, z0, z1, hex(rough ? '#a9743f' : '#5f8bff'), hex(rough ? '#7c5530' : '#3f66c9'), rough, th);
+      let c, ang;
+      if (st.phase === 1) { c = [st.Xw + st.s * cs + (b / 2) * sn, H - st.s * sn + (b / 2) * cs, L.z]; ang = -th; }
+      else { c = [st.cx, b / 2, L.z]; ang = 0; }
+      box(c, b, b, 0.7, ang, hex('#ffb020'));
+      if (P.free) {
+        const s0 = sampleAt(L.sim, 0), bx0 = s0.Xw + s0.s * cs + (b / 2) * sn, k = P.m + P.M;
+        const cm = [(P.m * c[0] + P.M * (st.Xw + W / 3)) / k, (P.m * c[1] + P.M * H / 3) / k, L.z], cm0 = (P.m * bx0 + P.M * (s0.Xw + W / 3)) / k;
+        edges.line([cm0, 0, L.z], [cm0, H + 1.2, L.z], [1, 0.88, 0.4, 0.6]); edges.line([cm[0], 0, L.z], cm, [1, 0.88, 0.4, 0.3]);
+        labels.push({ p: cm, kind: 'com', text: 'system COM' });
+      }
+      const tr = []; for (let s = 0; s < tt; s += 0.03) { const q = sampleAt(L.sim, s); tr.push(q.phase === 1 ? [q.Xw + q.s * cs + (b / 2) * sn, H - q.s * sn + (b / 2) * cs, L.z] : [q.cx, b / 2, L.z]); }
+      tr.push(c); polyline(tr, 0.05, hex(laneCol(L.mu), 0.9), eye);
+      if (P.vec) {
+        const sc2 = 0.8 / (P.m * G), m = P.m;
+        arrow(c, [0, -m * G * sc2, 0], hex('#ff5d5d'), 0.05, eye);
+        if (st.phase === 1) {
+          arrow(c, [st.N * sc2 * sn, st.N * sc2 * cs, 0], hex('#38bdf8'), 0.05, eye);
+          if (st.f > 1e-3) arrow(c, [-st.f * sc2 * cs, st.f * sc2 * sn, 0], hex('#fb923c'), 0.05, eye);
+          arrow(c, [(st.Vw + st.u * cs) * 0.35, -st.u * sn * 0.35, 0], hex('#a3e635'), 0.05, eye);
+        } else {
+          arrow(c, [0, st.N * sc2, 0], hex('#38bdf8'), 0.05, eye);
+          if (st.f > 1e-3) arrow(c, [-Math.sign(st.vx) * st.f * sc2, 0, 0], hex('#fb923c'), 0.05, eye);
+          arrow(c, [st.vx * 0.35, 0, 0], hex('#a3e635'), 0.05, eye);
+        }
+        if (P.free) arrow([st.Xw + W / 3, H / 3, L.z], [st.Vw * 0.35, 0, 0], hex('#c084fc'), 0.06, eye);
+      }
+      labels.push({ p: [st.Xw + 0.1, H + 0.65, L.z], text: laneTag(L.mu), color: laneCol(L.mu) === '#4f7cff' ? '#8fb0ff' : '#e0a468', bold: true });
+      if (li === 0) labels.push({ p: [st.Xw + W - 0.8, 0.3, z1], text: 'θ = ' + P.theta + '°' });
+    });
+    if (P.vec) labels.push({ p: [this.lanes[0].sim.geom.W / 2 + 1, this.lanes[0].sim.geom.H + 1.4, 0], text: 'red = weight · blue = normal · orange = friction · green = velocity' + (P.free ? ' · purple = wedge' : ''), color: '#c3cfe2' });
+  },
+  readout(tt) {
+    const cells = f => this.lanes.map(L => '<td class=n>' + f(L, sampleAt(L.sim, tt)) + '</td>').join('');
+    const head = this.lanes.map(L => '<th style="color:' + (L.mu === 0 ? '#8fb0ff' : '#e0a468') + '">' + (L.mu === 0 ? 'Smooth' : 'Rough') + '</th>').join('');
+    const th = this.P.theta * D2R;
+    return `<table><tr><th>t = ${fmt(tt)} s</th>${head}</tr>
+<tr><th>Status</th>${cells((L, s) => statusText(s.phase, s.phase === 2 ? s.vx : s.u, s.a, s.phase === 1 && s.u === 0 && s.a === 0))}</tr>
+<tr><th>Speed rel. to wedge</th>${cells((L, s) => s.phase === 1 ? fmt(s.u) + ' m/s' : '–')}</tr>
+<tr><th>Block speed (ground)</th>${cells((L, s) => s.phase === 1 ? fmt(Math.hypot(s.Vw + s.u * Math.cos(th), s.u * Math.sin(th))) + ' m/s' : fmt(Math.abs(s.vx)) + ' m/s')}</tr>
+<tr><th>Accel. along slope</th>${cells((L, s) => s.phase === 1 ? fmt(s.a) + ' m/s²' : '–')}</tr>
+<tr><th>Normal force N</th>${cells((L, s) => fmt(s.N) + ' N')}</tr>
+<tr><th>Friction force f</th>${cells((L, s) => fmt(s.f) + ' N')}</tr>
+${this.P.free ? '<tr><th>Wedge velocity</th>' + cells((L, s) => fmt(s.Vw) + ' m/s') + '</tr><tr><th>Wedge displaced</th>' + cells((L, s) => fmt(s.Xw) + ' m') + '</tr><tr><th>Σpₓ = m·v<sub>blk</sub> + M·V</th>' + cells((L, s) => fmt(this.P.m * (s.phase === 1 ? s.Vw + s.u * Math.cos(th) : s.vx) + this.P.M * s.Vw) + ' kg·m/s') + '</tr>' : ''}</table>
+<div class=note>tan θ = ${fmt(Math.tan(th), 3)}; the block ${Math.tan(th) > this.P.mu ? 'slides' : 'stays put'} on the rough lane (needs tan θ &gt; μ = ${fmt(this.P.mu, 2)}).${this.P.free ? ' Momentum in x is conserved: m·v<sub>x,block</sub> + M·V = const.' : ''}</div>`;
+  }
+};
+
+/* ---------- Scene 3 ---------- */
+const S3 = {
+  id: 'cyl', tab: '3 · Semi-cylindrical wedge',
+  info: `A block slides on the curved surface of a semi-cylinder and leaves it where the normal force drops to zero, <code>N = m(g cosφ − v²/R) = 0</code>. On a fixed <b>smooth</b> cylinder released from rest at angle φ₀ this gives <code>cosφ = (2/3)·cosφ₀</code> (φ ≈ 48.2° from the top). Friction removes energy (block leaves later); a <b>free</b> cylinder recoils (block leaves earlier). Radius shown is to the block's centre. With a free cylinder on a frictionless floor it slides back opposite to the block; vary M and watch the leave angle change.`,
+  P: { cmp: true, phi0: 15, mu: 0.2, v0: 0, free: true, m: 1, M: 3, vec: true },
+  controls: [
+    { k: 'cmp', t: 'check', l: 'Compare smooth (μ=0) and rough side by side' },
+    { k: 'phi0', t: 'range', l: 'Starting angle φ₀ from the top', min: 0.5, max: 70, step: 0.5, u: '°' },
+    { k: 'mu', t: 'range', l: 'Friction coefficient μ (rough lane)', min: 0, max: 0.6, step: 0.01 },
+    { k: 'v0', t: 'range', l: 'Initial push (tangential speed)', min: 0, max: 3, step: 0.1, u: 'm/s' },
+    { k: 'free', t: 'check', l: 'Cylinder free on frictionless floor (recoils opposite to block)' },
+    { k: 'm', t: 'range', l: 'Block mass m', min: 0.5, max: 5, step: 0.1, u: 'kg', show: P => P.free },
+    { k: 'M', t: 'range', l: 'Cylinder mass M', min: 0.5, max: 50, step: 0.5, u: 'kg', show: P => P.free },
+    { k: 'vec', t: 'check', l: 'Show forces & velocity vectors', live: true }],
+  floor: { x0: -9, x1: 14, z0: -6, z1: 6, step: 1 },
+  rebuild() {
+    this.lanes = lanesFor(this.P, 1.15).map(l => Object.assign(l, { sim: simCyl(this.P, l.mu) }));
+    this.dur = Math.max(...this.lanes.map(l => l.sim.dur));
+  },
+  frame() { return { target: [2.2, 1.5, 0], w: 11, h: 4.5, yaw: 0.35, pitch: 0.3 }; },
+  draw(tt, B, eye) {
+    const P = this.P;
+    this.lanes.forEach(L => {
+      const { b, R, Rc } = L.sim.geom, st = sampleAt(L.sim, tt), D = 1.8, z0 = L.z - D / 2, z1 = L.z + D / 2, rough = L.mu > 0;
+      lanePatch(L.mu, L.z, D / 2 + 0.25, -9, 14);
+      halfCyl(st.X, R, z0, z1, hex(rough ? '#a9743f' : '#5f8bff'), rough);
+      const c = [st.bx, st.by, L.z];
+      box(c, b, b, 0.6, st.ang, hex('#ffb020'));
+      if (P.free) {
+        const s0 = sampleAt(L.sim, 0), k = P.m + P.M, wy = 4 * R / (3 * Math.PI);
+        const cm = [(P.m * c[0] + P.M * st.X) / k, (P.m * c[1] + P.M * wy) / k, L.z], cm0 = (P.m * s0.bx + P.M * s0.X) / k;
+        edges.line([cm0, 0, L.z], [cm0, Rc + 0.7, L.z], [1, 0.88, 0.4, 0.6]); edges.line([cm[0], 0, L.z], cm, [1, 0.88, 0.4, 0.3]);
+        labels.push({ p: cm, kind: 'com', text: 'system COM' });
+      }
+      const tr = []; for (let s = 0; s < tt; s += 0.03) { const q = sampleAt(L.sim, s); tr.push([q.bx, q.by, L.z]); }
+      tr.push(c); polyline(tr, 0.04, hex(laneCol(L.mu), 0.95), eye);
+      edges.line([st.X, 0, L.z], [st.X, Rc + 0.7, L.z], [1, 1, 1, 0.25]);
+      if (st.phase === 0) {
+        edges.line([st.X, 0, L.z], c, [1, 1, 1, 0.45]);
+        const am = st.phi / 2; labels.push({ p: [st.X + (Rc + 0.45) * Math.sin(am), (Rc + 0.45) * Math.cos(am), L.z], text: 'φ = ' + fmt(st.phi / D2R, 1) + '°' });
+      }
+      if (P.vec) {
+        const m = P.m, sc2 = 0.8 / (m * G);
+        arrow(c, [0, -m * G * sc2, 0], hex('#ff5d5d'), 0.04, eye);
+        if (st.phase === 0) {
+          const sp = Math.sin(st.phi), cp = Math.cos(st.phi), f = L.mu * st.N;
+          arrow(c, [st.N * sc2 * sp, st.N * sc2 * cp, 0], hex('#38bdf8'), 0.04, eye);
+          if (f > 1e-3 && st.w > 1e-6) arrow(c, [-f * sc2 * cp, f * sc2 * sp, 0], hex('#fb923c'), 0.04, eye);
+        }
+        arrow(c, [st.bvx * 0.3, st.bvy * 0.3, 0], hex('#a3e635'), 0.04, eye);
+      }
+      if (L.sim.leave && tt >= L.sim.leave.t) {
+        const lv = L.sim.leave, lp = sampleAt(L.sim, lv.t);
+        sphere([lp.bx, lp.by, L.z], 0.06, hex('#ff5d5d'), 8);
+        labels.push({ p: [lp.bx, lp.by, L.z], text: 'leaves at φ = ' + fmt(lv.phi / D2R, 1) + '°', color: '#ff9a9a', dy: -18, bold: true });
+      }
+      labels.push({ p: [st.X, R + 1.0, L.z], text: laneTag(L.mu), color: L.mu === 0 ? '#8fb0ff' : '#e0a468', bold: true });
+    });
+  },
+  readout(tt) {
+    const cells = f => this.lanes.map(L => '<td class=n>' + f(L, sampleAt(L.sim, tt)) + '</td>').join('');
+    const head = this.lanes.map(L => '<th style="color:' + (L.mu === 0 ? '#8fb0ff' : '#e0a468') + '">' + (L.mu === 0 ? 'Smooth' : 'Rough') + '</th>').join('');
+    const Rc = this.lanes[0].sim.geom.Rc, P = this.P;
+    const theory = (!P.free && P.v0 === 0) ? fmt(Math.acos(2 / 3 * Math.cos(P.phi0 * D2R)) / D2R, 1) + '°' : '–';
+    return `<table><tr><th>t = ${fmt(tt)} s</th>${head}</tr>
+<tr><th>Status</th>${cells((L, s) => s.phase === 0 ? (s.w === 0 ? 'at rest (friction holds)' : 'on the surface') : s.phase === 1 ? 'airborne' : 'landed')}</tr>
+<tr><th>Angle φ</th>${cells((L, s) => s.phase === 0 ? fmt(s.phi / D2R, 1) + '°' : '–')}</tr>
+<tr><th>Speed on surface</th>${cells((L, s) => s.phase === 0 ? fmt(Rc * s.w) + ' m/s' : '–')}</tr>
+<tr><th>Normal force N</th>${cells((L, s) => s.phase === 0 ? fmt(s.N) + ' N' : '0 N')}</tr>
+<tr><th>Leaves surface at</th>${this.lanes.map(L => '<td class=n>' + (L.sim.leave ? fmt(L.sim.leave.phi / D2R, 1) + '°' : 'never') + '</td>').join('')}</tr>
+${P.free ? '<tr><th>Cylinder displaced</th>' + cells((L, s) => fmt(s.X) + ' m') + '</tr><tr><th>Σpₓ = m·v<sub>blk</sub> + M·V</th>' + cells((L, s) => fmt(P.m * s.bvx + P.M * s.Xd) + ' kg·m/s') + '</tr>' : ''}</table>
+<div class=note>Theory for a fixed smooth cylinder from rest: φ = arccos(⅔ cosφ₀) = ${theory}.</div>`;
+  }
+};
+
+/* ====================================================================
+   UI
+   ==================================================================== */
+/* ---------- Scene 4 ---------- */
+const S4 = {
+  id: 'hollow', tab: '4 · Concave quarter-cylinder',
+  info: `The block sits on the <b>concave (inside)</b> face of a quarter hollow cylinder and slides down toward the floor. With <i>u</i> = speed relative to the wedge and <i>r</i> = radius of the block's path: <code>N = m(g cosψ + u²/r) / [1 + (m/M)(sinψ − μcosψ) sinψ]</code> (ψ measured from the lowest point). The horizontal part of N pushes the wedge <b>backwards, opposite to the block</b> on the frictionless floor, so <code>m·vₓ(block) + M·V = const</code> and the system COM (✚) stays put when released from rest. Smooth: <code>mgΔh = ½mv² + ½MV²</code>. A heavier wedge moves less and the block leaves faster; with M→∞ the exit speed is √(2gr(1−cosψ₀)).`,
+  P: { cmp: true, psi0: 80, mu: 0.2, v0: 0, free: true, m: 1, M: 4, vec: true },
+  controls: [
+    { k: 'cmp', t: 'check', l: 'Compare smooth (μ=0) and rough side by side' },
+    { k: 'psi0', t: 'range', l: 'Release angle ψ₀ (from the lowest point)', min: 10, max: 85, step: 1, u: '°' },
+    { k: 'mu', t: 'range', l: 'Friction coefficient μ (rough lane)', min: 0, max: 1, step: 0.01 },
+    { k: 'v0', t: 'range', l: 'Initial speed down the surface', min: 0, max: 5, step: 0.1, u: 'm/s' },
+    { k: 'free', t: 'check', l: 'Wedge free on frictionless floor (recoils opposite to block)' },
+    { k: 'm', t: 'range', l: 'Block mass m', min: 0.5, max: 5, step: 0.1, u: 'kg', show: P => P.free },
+    { k: 'M', t: 'range', l: 'Wedge mass M', min: 0.5, max: 50, step: 0.5, u: 'kg', show: P => P.free },
+    { k: 'vec', t: 'check', l: 'Show forces & velocity vectors', live: true }],
+  floor: { x0: -9, x1: 16, z0: -6, z1: 6, step: 1 },
+  rebuild() {
+    this.lanes = lanesFor(this.P, 1.3).map(l => Object.assign(l, { sim: simHollow(this.P, l.mu) }));
+    this.dur = Math.max(...this.lanes.map(l => l.sim.dur));
+  },
+  frame() { return { target: [2.6, 1.3, 0], w: 12.5, h: 4.6, yaw: 0.3, pitch: 0.28 }; },
+  draw(tt, B, eye) {
+    const P = this.P;
+    this.lanes.forEach(L => {
+      const { b, R, r } = L.sim.geom, st = sampleAt(L.sim, tt), D = 1.8, z0 = L.z - D / 2, z1 = L.z + D / 2, rough = L.mu > 0;
+      lanePatch(L.mu, L.z, D / 2 + 0.25, -9, 16);
+      quarterHollow(st.X, R, z0, z1, hex(rough ? '#a9743f' : '#5f8bff'), rough);
+      const c = [st.bx, st.by, L.z];
+      box(c, b, b, 0.6, st.ang, hex('#ffb020'));
+      if (st.phase === 0) { edges.line([st.X, R, L.z], c, [1, 1, 1, 0.4]); edges.line([st.X, R, L.z], [st.X, 0, L.z], [1, 1, 1, 0.25]); }
+      if (P.free) {
+        const T = 0.35, A1 = R * R, A2 = Math.PI * R * R / 4, A3 = T * R, A = A1 - A2 + A3, kq = 4 * R / (3 * Math.PI);
+        const dx = (A1 * (-R / 2) - A2 * (-kq) + A3 * (-R - T / 2)) / A, dy = (A1 * R / 2 - A2 * (R - kq) + A3 * R / 2) / A;
+        const s0 = sampleAt(L.sim, 0), k = P.m + P.M;
+        const cm = [(P.m * c[0] + P.M * (st.X + dx)) / k, (P.m * c[1] + P.M * dy) / k, L.z], cm0 = (P.m * s0.bx + P.M * (s0.X + dx)) / k;
+        edges.line([cm0, 0, L.z], [cm0, R + 1.2, L.z], [1, 0.88, 0.4, 0.6]); edges.line([cm[0], 0, L.z], cm, [1, 0.88, 0.4, 0.3]);
+        labels.push({ p: cm, kind: 'com', text: 'system COM' });
+      }
+      const tr = []; for (let s = 0; s < tt; s += 0.03) { const q = sampleAt(L.sim, s); tr.push([q.bx, q.by, L.z]); }
+      tr.push(c); polyline(tr, 0.045, hex(laneCol(L.mu), 0.95), eye);
+      if (P.vec) {
+        const m = P.m, sc2 = 0.8 / (m * G);
+        arrow(c, [0, -m * G * sc2, 0], hex('#ff5d5d'), 0.045, eye);
+        if (st.phase === 0) {
+          const sp = Math.sin(st.psi), cp = Math.cos(st.psi);
+          arrow(c, [st.N * sc2 * sp, st.N * sc2 * cp, 0], hex('#38bdf8'), 0.045, eye);
+          if (st.f > 1e-3 && st.stat < 0.5 && st.u > 1e-3) arrow(c, [-st.f * sc2 * cp, st.f * sc2 * sp, 0], hex('#fb923c'), 0.045, eye);
+        } else {
+          arrow(c, [0, st.N * sc2, 0], hex('#38bdf8'), 0.045, eye);
+          if (st.f > 1e-3 && Math.abs(st.bvx) > 1e-3) arrow(c, [-Math.sign(st.bvx) * st.f * sc2, 0, 0], hex('#fb923c'), 0.045, eye);
+        }
+        arrow(c, [st.bvx * 0.3, st.bvy * 0.3, 0], hex('#a3e635'), 0.045, eye);
+        if (P.free) arrow([st.X - R * 0.7, R * 0.28, L.z], [st.Xd * 0.35, 0, 0], hex('#c084fc'), 0.06, eye);
+      }
+      if (st.phase === 0) labels.push({ p: [c[0], c[1] + 0.75, L.z], text: 'ψ = ' + fmt(st.psi / D2R, 1) + '°' });
+      labels.push({ p: [st.X - R * 0.5, R + 0.9, L.z], text: laneTag(L.mu), color: L.mu === 0 ? '#8fb0ff' : '#e0a468', bold: true });
+    });
+  },
+  readout(tt) {
+    const cells = f => this.lanes.map(L => '<td class=n>' + f(L, sampleAt(L.sim, tt)) + '</td>').join('');
+    const head = this.lanes.map(L => '<th style="color:' + (L.mu === 0 ? '#8fb0ff' : '#e0a468') + '">' + (L.mu === 0 ? 'Smooth' : 'Rough') + '</th>').join('');
+    const P = this.P, r = this.lanes[0].sim.geom.r;
+    const th = (!P.free && P.v0 === 0) ? fmt(Math.sqrt(2 * G * r * (1 - Math.cos(P.psi0 * D2R)))) + ' m/s' : '–';
+    return `<table><tr><th>t = ${fmt(tt)} s</th>${head}</tr>
+<tr><th>Status</th>${cells((L, s) => s.phase === 0 ? (s.stat > 0.5 ? 'at rest (friction holds)' : 'sliding on concave face') : (Math.abs(s.bvx) > 1e-3 ? 'on floor, moving' : 'stopped'))}</tr>
+<tr><th>Angle ψ</th>${cells((L, s) => s.phase === 0 ? fmt(s.psi / D2R, 1) + '°' : '–')}</tr>
+<tr><th>Speed rel. to wedge</th>${cells((L, s) => s.phase === 0 ? fmt(s.u) + ' m/s' : '–')}</tr>
+<tr><th>Block speed (ground)</th>${cells((L, s) => fmt(Math.hypot(s.bvx, s.bvy)) + ' m/s')}</tr>
+<tr><th>Normal force N</th>${cells((L, s) => fmt(s.N) + ' N')}</tr>
+<tr><th>Friction force f</th>${cells((L, s) => fmt(s.f) + ' N')}</tr>
+<tr><th>Leaves wedge with</th>${this.lanes.map(L => '<td class=n>' + (L.sim.exit ? fmt(L.sim.exit.vx) + ' m/s' : 'never') + '</td>').join('')}</tr>
+${P.free ? '<tr><th>Wedge velocity</th>' + cells((L, s) => fmt(s.Xd) + ' m/s') + '</tr><tr><th>Wedge displaced</th>' + cells((L, s) => fmt(s.X) + ' m') + '</tr><tr><th>Σpₓ = m·v<sub>blk</sub> + M·V</th>' + cells((L, s) => fmt(P.m * s.bvx + P.M * s.Xd) + ' kg·m/s') + '</tr>' : ''}</table>
+<div class=note>Fixed wedge, smooth, from rest: exit speed = √(2gr(1−cosψ₀)) = ${th}. Floor friction acts on the block only (wedge floor is frictionless).</div>`;
+  }
+};
+const scenes = [S1, S2, S3, S4];
+let lastRead = 0;
+function updateVis() { sc.controls.forEach(c => { if (c.row) c.row.style.display = (c.show && !c.show(sc.P)) ? 'none' : ''; }); }
+function applyFrame() {
+  const f = sc.frame(); cam.target = f.target.slice(); cam.yaw = f.yaw; cam.pitch = f.pitch;
+  const asp = cw / ch, vh = cam.fov, hh = 2 * Math.atan(Math.tan(vh / 2) * asp);
+  cam.dist = Math.max(f.w / (2 * Math.tan(hh / 2)), f.h / (2 * Math.tan(vh / 2))) * 1.15 + 2;
+}
+function changed(c) {
+  if (!c.live) { sc.rebuild(); t = 0; playing = true; $('bPlay').textContent = '⏸ Pause'; if (cam.auto) applyFrame(); }
+  updateVis();
+}
+function buildControls() {
+  const box = $('controls'); box.innerHTML = '';
+  sc.controls.forEach(c => {
+    const row = document.createElement('div'); row.className = 'ctl' + (c.t === 'check' ? ' chk' : ''); c.row = row;
+    if (c.t === 'range') {
+      row.innerHTML = `<label><span>${c.l}</span><b></b></label><input type="range" min="${c.min}" max="${c.max}" step="${c.step}">`;
+      const inp = row.querySelector('input'), val = row.querySelector('b'); inp.value = sc.P[c.k];
+      const show = () => { val.textContent = (+inp.value).toFixed(c.step < 0.1 ? 2 : c.step < 1 ? 1 : 0) + (c.u ? ' ' + c.u : ''); }; show();
+      inp.addEventListener('input', () => { sc.P[c.k] = +inp.value; show(); changed(c); });
+    } else if (c.t === 'select') {
+      row.innerHTML = `<label><span>${c.l}</span></label><select>${c.o.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`;
+      const s = row.querySelector('select'); s.value = sc.P[c.k];
+      s.addEventListener('change', () => { sc.P[c.k] = s.value; changed(c); });
+    } else {
+      row.innerHTML = `<label><input type="checkbox"><span>&nbsp;${c.l}</span></label>`;
+      const i = row.querySelector('input'); i.checked = !!sc.P[c.k];
+      i.addEventListener('change', () => { sc.P[c.k] = i.checked; changed(c); });
+    }
+    box.appendChild(row);
+  });
+  updateVis();
+}
+function setScene(i) {
+  sc = scenes[i]; cam.auto = true;
+  [...$('tabs').children].forEach((b, j) => b.classList.toggle('on', i === j));
+  $('info').innerHTML = sc.info; buildControls(); sc.rebuild(); t = 0; playing = true; $('bPlay').textContent = '⏸ Pause'; resize(); applyFrame();
+}
+scenes.forEach((s, i) => { const b = document.createElement('button'); b.textContent = s.tab; b.onclick = () => setScene(i); $('tabs').appendChild(b); });
+
+$('bPlay').onclick = () => { if (t >= sc.dur - 1e-6) t = 0; playing = !playing; $('bPlay').textContent = playing ? '⏸ Pause' : '▶ Play'; };
+$('bReset').onclick = () => { t = 0; playing = true; $('bPlay').textContent = '⏸ Pause'; };
+$('bStep').onclick = () => { playing = false; $('bPlay').textContent = '▶ Play'; t = Math.min(sc.dur, t + 0.05); };
+$('spd').onchange = e => { speed = +e.target.value; };
+$('tl').addEventListener('input', e => { t = +e.target.value / 1000 * sc.dur; playing = false; $('bPlay').textContent = '▶ Play'; });
+const setView = (y, p) => { cam.auto = false; cam.yaw = y; cam.pitch = p; };
+$('vReset').onclick = () => { cam.auto = true; applyFrame(); };
+$('vFront').onclick = () => setView(0, 0.08);
+$('vSide').onclick = () => setView(Math.PI / 2, 0.08);
+$('vTop').onclick = () => setView(0, 1.5);
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') { e.preventDefault(); $('bPlay').click(); }
+  if (e.key === 'r' || e.key === 'R') $('bReset').click();
+  if (e.key === 'ArrowRight') $('bStep').click();
+});
+
+/* orbit / pan / zoom */
+const ptrs = new Map(); let pinch = 0;
+canvas.addEventListener('contextmenu', e => e.preventDefault());
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button, sh: e.shiftKey }); cam.auto = false; if (ptrs.size === 2) { const p = [...ptrs.values()]; pinch = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); } });
+canvas.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (ptrs.size === 2) { const q = [...ptrs.values()]; const d = Math.hypot(q[0].x - q[1].x, q[0].y - q[1].y); if (pinch) cam.dist = Math.min(120, Math.max(3, cam.dist * pinch / d)); pinch = d; return; }
+  if (p.b === 2 || p.sh) {
+    const ey = eyePos(), f = norm(sub(cam.target, ey)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f), k = cam.dist * 0.0016;
+    cam.target = add(cam.target, add(mulv(r, -dx * k), mulv(u, dy * k)));
+  } else { cam.yaw -= dx * 0.006; cam.pitch = Math.min(1.55, Math.max(0.02, cam.pitch + dy * 0.006)); }
+});
+const up = e => { ptrs.delete(e.pointerId); pinch = 0; };
+canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+canvas.addEventListener('wheel', e => { e.preventDefault(); cam.auto = false; cam.dist = Math.min(120, Math.max(3, cam.dist * Math.exp(e.deltaY * 0.0012))); }, { passive: false });
+
+/* main loop */
+function render() {
+  resize();
+  const eye = eyePos(); VP = mul(persp(cam.fov, cw / ch, 0.1, 400), lookAt(eye, cam.target));
+  [solid, edges, thick, trans, vecs].forEach(b => b.clear()); labels.length = 0;
+  drawFloor(sc.floor); sc.draw(t, B, eye);
+  gl.viewport(0, 0, canvas.width, canvas.height); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.uniformMatrix4fv(uVP, false, new Float32Array(VP));
+  gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1, 1); pass(solid, gl.TRIANGLES, 1, true, true, false); gl.disable(gl.POLYGON_OFFSET_FILL);
+  pass(edges, gl.LINES, 0, true, false, true);
+  pass(thick, gl.TRIANGLES, 0, true, true, true);
+  pass(trans, gl.TRIANGLES, 1, true, false, true);
+  pass(vecs, gl.TRIANGLES, 0, false, false, false);
+  flushLabels();
+}
+let lastT = 0;
+function tick(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  if (playing) {
+    t += dt * speed;
+    if (t >= sc.dur) { t = sc.dur; if ($('loop').checked) t = 0; else { playing = false; $('bPlay').textContent = '▶ Play'; } }
+  }
+  render();
+  $('tlabel').textContent = fmt(t) + ' / ' + fmt(sc.dur) + ' s';
+  if (document.activeElement !== $('tl')) $('tl').value = Math.round(t / sc.dur * 1000);
+  if (now - lastRead > 90) { $('readout').innerHTML = sc.readout(t); lastRead = now; }
+  requestAnimationFrame(tick);
+}
+if (initGL()) { setScene(0); requestAnimationFrame(tick); }
+</script>
+</body>
+</html>

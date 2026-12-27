@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atomiser & Bernoulli Lab</title>
+<style>
+:root{
+  --bg:#f4f6f9;--card:#ffffff;--text:#1b2530;--muted:#5b6978;--line:#d7dee7;
+  --accent:#2563eb;--good:#15803d;--warn:#c2410c;--bad:#b91c1c;
+  --scene:#fbfcfe;--wall:#5f6f80;--glass:rgba(150,200,235,0.16);--glassEdge:rgba(70,120,160,0.85);
+  --tubeFill:rgba(255,255,255,0.35);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0e1319;--card:#161d25;--text:#e5ecf3;--muted:#95a3b2;--line:#2a3643;
+    --accent:#6aa5ff;--good:#4ade80;--warn:#fb923c;--bad:#f87171;
+    --scene:#11181f;--wall:#9fb0c1;--glass:rgba(160,210,245,0.13);--glassEdge:rgba(150,200,235,0.8);
+    --tubeFill:rgba(255,255,255,0.08);
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+header{max-width:1320px;margin:0 auto;padding:16px 20px 0}
+h1{font-size:22px;margin:0 0 2px}
+header p{margin:0;color:var(--muted);font-size:14px}
+.wrap{max-width:1320px;margin:0 auto;padding:12px 20px 40px;display:grid;gap:16px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+#scene{width:100%;aspect-ratio:900/580;display:block;background:var(--scene);border-radius:8px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+button{font:inherit;font-size:13px;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
+button:hover{border-color:var(--accent)}
+.chip{margin-left:auto;font-size:13px;font-weight:600;padding:5px 10px;border-radius:999px;border:1px solid var(--line)}
+.chip.good{color:var(--good);border-color:var(--good)}
+.chip.bad{color:var(--bad);border-color:var(--bad)}
+.chip.warn{color:var(--warn);border-color:var(--warn)}
+.chip.idle{color:var(--muted)}
+.warnline{font-size:13px;color:var(--warn);min-height:20px;margin-top:8px}
+.legend{font-size:12.5px;color:var(--muted);margin-top:4px}
+.panel h3{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0 0 8px}
+.grp{margin-bottom:16px}
+.ctl{margin-bottom:10px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:13px;margin-bottom:2px}
+.ctl output{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600;white-space:nowrap}
+.ctl input[type=range]{width:100%;margin:0}
+.ctl select{width:100%;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);font:inherit;font-size:13px}
+.hint{font-size:11.5px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stat .l{font-size:12px;color:var(--muted)}
+.stat .v{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums}
+.stat .u{font-size:12px;color:var(--muted);font-weight:400;margin-left:3px}
+.stat.wide{grid-column:1/-1}
+.stat.wide .v{font-size:15px}
+h2{font-size:15px;margin:0 0 8px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.charts canvas{width:100%;height:220px;display:block}
+details{margin-top:6px}
+summary{cursor:pointer;font-weight:600}
+.theory code{background:var(--bg);padding:1px 5px;border-radius:5px;font-size:13px}
+.theory li{margin-bottom:4px}
+@media(max-width:920px){.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Atomiser &amp; Bernoulli Lab</h1>
+  <p>Squeeze air through a narrow throat: the air speeds up, its pressure drops, and atmospheric pressure pushes liquid up the dip tube.</p>
+</header>
+
+<div class="wrap">
+  <div class="layout">
+    <section class="card">
+      <div class="toolbar">
+        <button id="bPause">⏸ Pause</button>
+        <button id="bRefill">🧴 Refill bottle</button>
+        <button id="bReset">↺ Reset all</button>
+        <button id="bCsv">⬇ Run data (CSV)</button>
+        <span id="status" class="chip idle">—</span>
+      </div>
+      <canvas id="scene"></canvas>
+      <div id="warn" class="warnline"></div>
+      <div class="legend">Blue shading inside the nozzle = lower static pressure · streak colour = air speed (blue slow → orange fast) · dashed lines compare the height <b>H</b> the liquid must be lifted with the suction head <b>h = ΔP/(ρ<sub>l</sub>g)</b> · nozzle and tube widths are drawn about 2× larger than the bottle for visibility.</div>
+    </section>
+
+    <aside class="card panel" id="panel"></aside>
+  </div>
+
+  <section class="card">
+    <h2>Live readouts <span class="hint" id="peakNote"></span></h2>
+    <div class="stats" id="stats"></div>
+  </section>
+
+  <section class="card">
+    <div class="charts">
+      <canvas id="ch1"></canvas>
+      <canvas id="ch2"></canvas>
+      <canvas id="ch3"></canvas>
+    </div>
+  </section>
+
+  <section class="card theory">
+    <details open>
+      <summary>Things to try</summary>
+      <ol>
+        <li><b>Find the threshold.</b> Set the air speed to 0, then raise it slowly. The liquid column climbs the tube; spraying starts when the dashed orange line passes the nozzle height. Compare with the "Min. v₁ to start spray" readout.</li>
+        <li><b>Throat diameter.</b> Halve D₂. Because v₂ ∝ 1/D₂², the pressure drop grows roughly as 1/D₂⁴ — a small throat is very effective.</li>
+        <li><b>Let it run dry.</b> As the bottle empties, H grows, ρ<sub>l</sub>gH rises and the spray fades out at the predicted fill level — exactly why a nearly-empty atomiser sputters. Watch the third chart.</li>
+        <li><b>Liquid density.</b> Compare perfume, water, brine and glycerin: the suction head h = ΔP/(ρ<sub>l</sub>g) shrinks as density increases.</li>
+        <li><b>Gravity.</b> Try Moon (1.62), Mars (3.71) and Earth (9.81) — the lift term ρ<sub>l</sub>gH scales directly with g.</li>
+        <li><b>Air density.</b> ΔP ∝ ρₐ: thinner air (high altitude / hot day) gives a weaker spray.</li>
+        <li><b>Nozzle height.</b> Raising the nozzle increases H. How much extra air speed do you need?</li>
+        <li><b>Squeeze bulb.</b> Switch to pulsed mode to see why real atomisers spray in bursts. Readouts show the peak values.</li>
+      </ol>
+    </details>
+    <details>
+      <summary>Physics &amp; assumptions</summary>
+      <ul>
+        <li>Continuity: <code>A₁v₁ = A₂v₂</code> so <code>v₂ = v₁(D₁/D₂)²</code>.</li>
+        <li>Bernoulli along a streamline in the air (horizontal, so no height term): <code>P₁ + ½ρₐv₁² = P₂ + ½ρₐv₂²</code>, giving <code>ΔP = P₁ − P₂ = ½ρₐ(v₂² − v₁²)</code>. Section 1 is taken at atmospheric pressure (open diffuser exit with ideal pressure recovery).</li>
+        <li>The bottle is vented, so atmospheric pressure acts on the liquid surface. Static balance: liquid rises to height <code>h = ΔP/(ρₗg)</code>. It reaches the nozzle when <code>ΔP &gt; ρₗgH</code>.</li>
+        <li>Bernoulli in the liquid (surface → tube exit): <code>ΔP − ρₗgH = ½ρₗvₗ²</code>, so <code>vₗ = C_d √(2(ΔP − ρₗgH)/ρₗ)</code>, flow <code>Qₗ = A_tube·vₗ</code>. C_d lumps friction and entry losses.</li>
+        <li>Minimum inlet speed: <code>v₁,min = √(2ρₗgH / (ρₐ((D₁/D₂)⁴ − 1)))</code>.</li>
+        <li>Quasi-steady flow, air treated as incompressible (a warning shows when Mach &gt; 0.3), no liquid inertia in pulsed mode, surface tension and viscosity ignored in the flow calculation.</li>
+        <li>Droplet size uses the empirical Nukiyama–Tanasawa air-blast correlation with typical σ and μ for each liquid — treat it as an order-of-magnitude indicator only.</li>
+        <li>Bottle: 40 mm diameter, 70 mm of usable liquid height (≈ 88 mL). Dip-tube inlet is 4 mm above the base.</li>
+      </ul>
+    </details>
+  </section>
+</div>
+
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+
+/* ---------- constants ---------- */
+const P_ATM=101325, C_SOUND=343;
+const K=2.6;                 // px per mm (vertical, bottle scale)
+const FLOOR=540, W=900, HH=580;
+const BOTTLE_D=0.040, BOTTLE_A=Math.PI/4*BOTTLE_D*BOTTLE_D;
+const FILL_MM=70, BASE_MM=2, TUBE_IN_MM=4;
+const XIN=130, XC0=330, XT0=420, XT1=480, XD1=640, XOUT=700, TUBE_X=450;
+
+const LIQ={
+  water:   {name:'Water',                 rho:998,  mu:1.0,  sig:72, col:'rgba(70,160,255,0.50)',  ink:'#3b95ff'},
+  ethanol: {name:'Ethanol',               rho:789,  mu:1.2,  sig:22, col:'rgba(150,130,255,0.45)', ink:'#8b78ff'},
+  perfume: {name:'Perfume (~80% ethanol)',rho:850,  mu:2.0,  sig:25, col:'rgba(255,130,185,0.50)', ink:'#f0629f'},
+  oil:     {name:'Vegetable oil',         rho:915,  mu:50,   sig:33, col:'rgba(235,185,35,0.60)',  ink:'#d9a514'},
+  brine:   {name:'Saturated brine',       rho:1200, mu:1.9,  sig:82, col:'rgba(50,200,175,0.50)',  ink:'#1fb79c'},
+  glycerin:{name:'Glycerin',              rho:1260, mu:1400, sig:63, col:'rgba(255,205,120,0.50)', ink:'#e0a64a'}
+};
+const DEF={v1:4,D1:8,D2:2.5,rhoA:1.2,pump:'steady',liquid:'water',rhoL:998,dTube:1.5,Cd:0.6,Ht:125,fill:80,g:9.81,speed:2};
+const S=Object.assign({},DEF,{props:LIQ.water,paused:false});
+
+/* ---------- controls ---------- */
+const CONTROLS=[
+ {title:'Air stream (venturi)',items:[
+  {k:'v1',label:'Inlet air speed v₁',unit:'m/s',min:0,max:15,step:0.1,dec:1},
+  {k:'D1',label:'Inlet diameter D₁',unit:'mm',min:4,max:14,step:0.1,dec:1},
+  {k:'D2',label:'Throat diameter D₂',unit:'mm',min:1,max:14,step:0.1,dec:1},
+  {k:'rhoA',label:'Air density ρₐ',unit:'kg/m³',min:0.6,max:1.5,step:0.01,dec:2,hint:'Sea level 15 °C ≈ 1.22 · hot day ≈ 1.1 · high altitude ≈ 0.8'},
+  {k:'pump',label:'Air supply',type:'select',options:[['steady','Steady flow'],['pulsed','Pulsed squeeze bulb (1.2 Hz)']]}]},
+ {title:'Liquid & dip tube',items:[
+  {k:'liquid',label:'Liquid',type:'select',options:Object.entries(LIQ).map(([k,v])=>[k,v.name]).concat([['custom','Custom (set density)']])},
+  {k:'rhoL',label:'Liquid density ρₗ',unit:'kg/m³',min:700,max:1400,step:1,dec:0},
+  {k:'dTube',label:'Dip-tube diameter',unit:'mm',min:0.5,max:4,step:0.1,dec:1},
+  {k:'Cd',label:'Discharge coefficient C_d',unit:'',min:0.3,max:1,step:0.01,dec:2},
+  {k:'Ht',label:'Nozzle height above bottle base',unit:'mm',min:110,max:170,step:1,dec:0},
+  {k:'fill',label:'Liquid level (fill)',unit:'%',min:0,max:100,step:1,dec:0}]},
+ {title:'Environment & time',items:[
+  {k:'g',label:'Gravity g',unit:'m/s²',min:1,max:20,step:0.01,dec:2,hint:'Earth 9.81 · Mars 3.71 · Moon 1.62'},
+  {k:'speed',label:'Simulation speed',type:'select',options:[[1,'×1 (real time)'],[2,'×2'],[3,'×3'],[5,'×5'],[10,'×10']]}]}
+];
+const ALL=CONTROLS.flatMap(g=>g.items);
+const panel=$('panel');
+CONTROLS.forEach(g=>{
+  const grp=document.createElement('div');grp.className='grp';
+  grp.innerHTML='<h3>'+g.title+'</h3>';
+  g.items.forEach(it=>{
+    const d=document.createElement('div');d.className='ctl';
+    if(it.type==='select'){
+      d.innerHTML='<label for="c_'+it.k+'">'+it.label+'</label><select id="c_'+it.k+'">'+
+        it.options.map(o=>'<option value="'+o[0]+'">'+o[1]+'</option>').join('')+'</select>';
+    }else{
+      d.innerHTML='<label for="c_'+it.k+'"><span>'+it.label+'</span><output id="o_'+it.k+'"></output></label>'+
+        '<input type="range" id="c_'+it.k+'" min="'+it.min+'" max="'+it.max+'" step="'+it.step+'">'+
+        (it.hint?'<div class="hint">'+it.hint+'</div>':'');
+    }
+    grp.appendChild(d);
+  });
+  panel.appendChild(grp);
+});
+ALL.forEach(it=>{
+  const el=$('c_'+it.k);
+  el.addEventListener('input',()=>setVal(it.k,el.value));
+});
+function setVal(k,v){
+  if(k==='liquid'){
+    S.liquid=v;
+    if(LIQ[v]){S.props=LIQ[v];S.rhoL=LIQ[v].rho;}
+  }else if(k==='rhoL'){S.rhoL=+v;S.liquid='custom';}
+  else if(k==='pump'){S.pump=v;}
+  else{S[k]=+v;}
+  if(S.D2>S.D1){ if(k==='D1')S.D2=S.D1; else if(k==='D2')S.D2=S.D1; }
+  syncUI();
+}
+function syncUI(){
+  ALL.forEach(it=>{
+    const el=$('c_'+it.k);
+    if(it.type==='select'){ el.value=String(S[it.k]); }
+    else{
+      if(document.activeElement!==el) el.value=S[it.k];
+      $('o_'+it.k).textContent=(+S[it.k]).toFixed(it.dec)+(it.unit?' '+it.unit:'');
+    }
+  });
+}
+
+/* ---------- readout cards ---------- */
+const READ=[
+ ['ratio','Area ratio A₁/A₂',''],
+ ['v2','Throat air speed v₂','m/s'],
+ ['mach','Throat Mach number',''],
+ ['dP','Pressure drop ΔP = P₁ − P₂','Pa'],
+ ['P2','Throat pressure P₂ (absolute)','kPa'],
+ ['lift','Lift needed ρₗ·g·H','Pa'],
+ ['margin','Suction margin ΔP − ρₗgH','Pa'],
+ ['hrise','Suction head h = ΔP/(ρₗg)','mm'],
+ ['H','Height to lift H','mm'],
+ ['v1crit','Min. v₁ to start spray','m/s'],
+ ['vL','Liquid speed in tube vₗ','m/s'],
+ ['QL','Liquid flow rate','mL/s'],
+ ['Qa','Air flow rate','L/min'],
+ ['d32','Droplet size (rough)','µm'],
+ ['vol','Liquid left','mL'],
+ ['bern','Bernoulli check — total pressure p + ½ρv² at each section','wide']
+];
+const statsEl=$('stats');
+READ.forEach(r=>{
+  const d=document.createElement('div');d.className='stat'+(r[2]==='wide'?' wide':'');
+  d.innerHTML='<div class="l">'+r[1]+'</div><div class="v" id="r_'+r[0]+'">–</div>';
+  statsEl.appendChild(d);
+});
+function fmt(x,d){ if(!isFinite(x))return '—'; return x.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}); }
+function setR(id,val,unit){ $('r_'+id).innerHTML=val+(unit?'<span class="u">'+unit+'</span>':''); }
+
+/* ---------- theme ---------- */
+let T={};
+function readTheme(){
+  const s=getComputedStyle(document.documentElement),g=n=>s.getPropertyValue(n).trim();
+  T={text:g('--text'),muted:g('--muted'),line:g('--line'),accent:g('--accent'),good:g('--good'),warn:g('--warn'),
+     bad:g('--bad'),wall:g('--wall'),glass:g('--glass'),glassEdge:g('--glassEdge'),tubeFill:g('--tubeFill'),card:g('--card')};
+}
+readTheme();
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',readTheme);
+
+/* ---------- canvases ---------- */
+const cv=$('scene'),cx=cv.getContext('2d'),ch1=$('ch1'),ch2=$('ch2'),ch3=$('ch3');
+function fit(){
+  const dpr=window.devicePixelRatio||1;
+  [cv,ch1,ch2,ch3].forEach(c=>{
+    c.width=Math.max(1,Math.round(c.clientWidth*dpr));
+    c.height=Math.max(1,Math.round(c.clientHeight*dpr));
+  });
+}
+window.addEventListener('resize',fit);
+
+/* ---------- geometry ---------- */
+const smooth=s=>s*s*(3-2*s);
+function geom(){
+  const h1=S.D1*2.5,h2=Math.min(S.D2,S.D1)*2.5,yt=FLOOR-S.Ht*K;
+  return {h1,h2,yt,yc:yt-h2,tw:Math.max(3,S.dTube*5)};
+}
+function halfAt(x,G){
+  if(x<=XC0)return G.h1;
+  if(x<=XT0)return G.h1+(G.h2-G.h1)*smooth((x-XC0)/(XT0-XC0));
+  if(x<=XT1)return G.h2;
+  if(x<=XD1)return G.h2+(G.h1-G.h2)*smooth((x-XT1)/(XD1-XT1));
+  return G.h1;
+}
+
+/* ---------- physics ---------- */
+function physics(v1e){
+  const D1=S.D1/1000,D2=Math.min(S.D2,S.D1)/1000;
+  const r=(D1/D2)**2, v2=v1e*r;
+  const dPraw=0.5*S.rhoA*(v2*v2-v1e*v1e);
+  const capped=dPraw>0.9*P_ATM;
+  const dP=Math.min(dPraw,0.9*P_ATM);
+  const hL=BASE_MM+S.fill/100*FILL_MM;            // mm
+  const Hm=(S.Ht-hL)/1000;                         // m
+  const lift=S.rhoL*S.g*Hm;
+  const hRise=dP/(S.rhoL*S.g)*1000;                // mm
+  const covered=S.fill>3;
+  const margin=dP-lift;
+  const At=Math.PI/4*(S.dTube/1000)**2;
+  const vL=(covered&&margin>0)?S.Cd*Math.sqrt(2*margin/S.rhoL):0;
+  const QL=At*vL;
+  const Qa=Math.PI/4*D1*D1*v1e;
+  const denom=S.rhoA*(r*r-1);
+  const v1crit=denom>0?Math.sqrt(2*lift/denom):Infinity;
+  let d32=NaN;
+  if(QL>0&&Qa>0){
+    const vrel=Math.max(3,v2-vL),sig=S.props.sig,rg=S.rhoL/1000,mup=S.props.mu/100;
+    d32=585/vrel*Math.sqrt(sig/rg)+597*Math.pow(mup/Math.sqrt(sig*rg),0.45)*Math.pow(1000*QL/Qa,1.5);
+  }
+  return {v1e,r,v2,dP,dPraw,capped,hL,H:Hm*1000,lift,hRise,covered,margin,vL,QL,QLmL:QL*1e6,
+          Qa,QaLmin:Qa*60000,v1crit,mach:v2/C_SOUND,d32};
+}
+
+/* ---------- state ---------- */
+let tReal=0,simT=0,last=performance.now(),env=1,frameN=0,readAcc=0,logAcc=0,qSum=0,tubeLvl=null,spawnAcc=0,dropAcc=0;
+const parts=[],drops=[];
+let hist=[];
+function snapshot(){
+  const G=geom();
+  const v1e=S.pump==='pulsed'?S.v1*env:S.v1;
+  return {G,Pn:physics(v1e),Pr:physics(S.v1)};
+}
+
+function step(dt){
+  tReal+=dt;
+  env=S.pump==='pulsed'?Math.pow(Math.max(0,Math.sin(2*Math.PI*1.2*tReal)),1.5):1;
+  const {G,Pn,Pr}=snapshot();
+  const v1e=Pn.v1e;
+  const dts=dt*S.speed;
+  simT+=dts;
+  S.fill=Math.max(0,S.fill-Pn.QL*dts/(BOTTLE_A*FILL_MM/1000)*100);
+  qSum+=Pn.QL*dts;
+  logAcc+=dts;
+  if(logAcc>=0.25){
+    hist.push({t:simT,v1:S.v1,v2:Pr.v2,dP:Pr.dP,H:Pr.H,lift:Pr.lift,Q:qSum/logAcc*1e6,fill:S.fill,vol:S.fill/100*BOTTLE_A*FILL_MM/1000*1e6});
+    if(hist.length>20000)hist.shift();
+    logAcc=0;qSum=0;
+  }
+  /* liquid column in tube */
+  const sY=FLOOR-(BASE_MM+S.fill/100*FILL_MM)*K,yb=FLOOR-TUBE_IN_MM*K;
+  const target=!Pn.covered?yb:Math.max(G.yt,sY-Pn.hRise*K);
+  tubeLvl=tubeLvl===null?target:tubeLvl+(target-tubeLvl)*Math.min(1,dt*7);
+  /* air particles */
+  spawnAcc+=8*v1e*dt;
+  while(spawnAcc>=1){spawnAcc-=1;if(parts.length<600)parts.push({x:XIN+2,eta:(Math.random()*2-1)*0.92});}
+  if(spawnAcc>5)spawnAcc=0;
+  for(let i=parts.length-1;i>=0;i--){
+    const p=parts[i],h=halfAt(p.x,G),v=v1e*(G.h1/h)**2;
+    p.x+=v*14*dt;
+    if(p.x>XOUT)parts.splice(i,1);
+  }
+  /* droplets */
+  if(Pn.QL>0){
+    dropAcc+=Math.min(300,Pn.QLmL*90)*dt;
+    const base=isFinite(Pn.d32)?Pn.d32:100;
+    while(dropAcc>=1){
+      dropAcc-=1;
+      if(drops.length<700)drops.push({x:TUBE_X+(Math.random()-0.5)*6,eta:0.85,free:false,vx:0,vy:0,life:0,age:0,
+        r:Math.max(0.8,Math.min(3.4,0.9+base/200*1.6))*(0.7+Math.random()*0.6)});
+    }
+    if(dropAcc>5)dropAcc=0;
+  }
+  const gpx=S.g/9.81*160;
+  for(let i=drops.length-1;i>=0;i--){
+    const d=drops[i];d.age+=dt;
+    if(!d.free){
+      const h=halfAt(d.x,G),v=v1e*(G.h1/h)**2;
+      d.vx=v*14*0.95;d.x+=d.vx*dt;
+      d.eta=Math.max(-0.9,Math.min(0.9,d.eta+(Math.random()-0.5)*dt*4));
+      d.y=G.yc+d.eta*halfAt(d.x,G);
+      if(d.x>=XOUT){d.free=true;d.vy=d.vx*(d.eta*0.28+(Math.random()-0.5)*0.12);}
+      if(d.age>4)drops.splice(i,1);
+    }else{
+      d.vx*=Math.exp(-1.1*dt);
+      d.vy=d.vy*Math.exp(-0.6*dt)+gpx*dt;
+      d.x+=d.vx*dt;d.y+=d.vy*dt;d.life+=dt;
+      if(d.life>1.7||d.y>FLOOR||d.x>892)drops.splice(i,1);
+    }
+  }
+}
+
+/* ---------- scene drawing ---------- */
+const bottleP=(()=>{
+  const p=new Path2D(),xL=398,xR=502,bot=FLOOR,r=16,nL=428,nR=472,nTop=292;
+  p.moveTo(nL,nTop);p.lineTo(nL,312);
+  p.bezierCurveTo(nL,328,xL,322,xL,344);
+  p.lineTo(xL,bot-r);p.quadraticCurveTo(xL,bot,xL+r,bot);
+  p.lineTo(xR-r,bot);p.quadraticCurveTo(xR,bot,xR,bot-r);
+  p.lineTo(xR,344);p.bezierCurveTo(xR,322,nR,328,nR,312);
+  p.lineTo(nR,nTop);p.closePath();return p;
+})();
+function txt(s,x,y,o){
+  o=o||{};
+  cx.font=(o.b?'600 ':'')+(o.s||13)+'px system-ui,-apple-system,Segoe UI,sans-serif';
+  cx.fillStyle=o.c||T.text;cx.textAlign=o.a||'left';cx.textBaseline='alphabetic';
+  cx.fillText(s,x,y);
+}
+function arrow(x1,y1,x2,y2,col){
+  cx.strokeStyle=col;cx.fillStyle=col;cx.lineWidth=1.6;
+  cx.beginPath();cx.moveTo(x1,y1);cx.lineTo(x2,y2);cx.stroke();
+  const a=Math.atan2(y2-y1,x2-x1);
+  cx.beginPath();cx.moveTo(x2,y2);
+  cx.lineTo(x2-7*Math.cos(a-0.45),y2-7*Math.sin(a-0.45));
+  cx.lineTo(x2-7*Math.cos(a+0.45),y2-7*Math.sin(a+0.45));cx.closePath();cx.fill();
+}
+function drawScene(snap){
+  const {G,Pn,Pr}=snap,c=cx;
+  c.setTransform(cv.width/W,0,0,cv.height/HH,0,0);
+  c.clearRect(0,0,W,HH);
+  const props=S.props,sY=FLOOR-(BASE_MM+S.fill/100*FILL_MM)*K,innerFloor=FLOOR-BASE_MM*K,yb=FLOOR-TUBE_IN_MM*K;
+
+  txt('Faster air → lower pressure (Bernoulli)',20,26,{c:T.muted,s:13});
+  c.strokeStyle=T.line;c.lineWidth=2;c.beginPath();c.moveTo(20,FLOOR+1);c.lineTo(880,FLOOR+1);c.stroke();
+
+  /* squeeze bulb */
+  const rx=48*(1-0.25*(S.pump==='pulsed'?env:0)),ry=(G.h1+24)*(1-0.22*(S.pump==='pulsed'?env:0));
+  const bcx=XIN-rx+12;
+  const grad=c.createLinearGradient(0,G.yc-ry,0,G.yc+ry);
+  grad.addColorStop(0,'#e58a7c');grad.addColorStop(1,'#b84f43');
+  c.fillStyle=grad;c.strokeStyle='#8f3b32';c.lineWidth=2;
+  c.beginPath();c.ellipse(bcx,G.yc,rx,ry,0,0,Math.PI*2);c.fill();c.stroke();
+  txt('air in',bcx,G.yc+4,{a:'center',c:'#fff',s:12,b:true});
+
+  /* nozzle interior: pressure shading */
+  for(let x=XIN;x<XOUT;x+=3){
+    const h=halfAt(x,G),v=Pn.v1e*(G.h1/h)**2,p=0.5*S.rhoA*(Pn.v1e*Pn.v1e-v*v);
+    const a=Math.min(0.85,Math.max(0,-p)/2500);
+    c.fillStyle='rgba(37,99,235,'+a.toFixed(3)+')';
+    c.fillRect(x,G.yc-h,3.3,2*h);
+  }
+  /* air streaks */
+  c.lineCap='round';
+  for(const p of parts){
+    const h=halfAt(p.x,G),v=Pn.v1e*(G.h1/h)**2,y=G.yc+p.eta*h;
+    const len=Math.max(2,Math.min(16,v*14*0.04));
+    c.strokeStyle='hsla('+(205-190*Math.min(1,v/60))+',90%,55%,0.9)';
+    c.lineWidth=1.8;c.beginPath();c.moveTo(p.x-len,y);c.lineTo(p.x,y);c.stroke();
+  }
+  c.lineCap='butt';
+  /* nozzle walls (gap where dip tube enters) */
+  c.strokeStyle=T.wall;c.lineWidth=3;c.lineJoin='round';
+  for(const sign of [-1,1]){
+    c.beginPath();let pen=false;
+    for(let x=XIN;x<=XOUT;x+=2){
+      if(sign===1&&Math.abs(x-TUBE_X)<G.tw/2){pen=false;continue;}
+      const y=G.yc+sign*halfAt(x,G);
+      if(!pen){c.moveTo(x,y);pen=true;}else c.lineTo(x,y);
+    }
+    c.stroke();
+  }
+
+  /* bottle liquid */
+  if(S.fill>0.3){
+    c.save();c.clip(bottleP);
+    c.fillStyle=props.col;c.beginPath();c.moveTo(385,innerFloor);
+    const amp=Pn.QL>0?1.6:0.7;
+    for(let x=385;x<=515;x+=4)c.lineTo(x,sY+Math.sin(x*0.12+tReal*3)*amp);
+    c.lineTo(515,innerFloor);c.closePath();c.fill();
+    c.strokeStyle=props.ink;c.globalAlpha=0.8;c.lineWidth=1.5;c.beginPath();
+    for(let x=385;x<=515;x+=4){const y=sY+Math.sin(x*0.12+tReal*3)*amp;if(x===385)c.moveTo(x,y);else c.lineTo(x,y);}
+    c.stroke();c.globalAlpha=1;c.restore();
+  }
+  /* glass (semi-transparent) */
+  c.fillStyle=T.glass;c.fill(bottleP);
+  c.save();c.clip(bottleP);
+  const gl=c.createLinearGradient(398,0,438,0);
+  gl.addColorStop(0,'rgba(255,255,255,0.38)');gl.addColorStop(1,'rgba(255,255,255,0)');
+  c.fillStyle=gl;c.fillRect(398,330,40,210);
+  c.fillStyle='rgba(255,255,255,0.18)';c.fillRect(486,350,6,170);
+  c.restore();
+  c.strokeStyle=T.glassEdge;c.lineWidth=2.2;c.stroke(bottleP);
+  /* atmospheric pressure on surface */
+  if(sY>360){
+    for(const ax of [418,482])arrow(ax,sY-24,ax,sY-8,T.muted);
+    txt('P_atm (vented)',450,sY-30,{a:'center',c:T.muted,s:11.5});
+  }
+  txt('liquid',S.fill>12?422:420,Math.min(innerFloor-10,sY+22),{c:props.ink,s:12,b:true});
+  /* cap */
+  c.fillStyle='rgba(115,130,150,0.55)';c.strokeStyle=T.wall;c.lineWidth=2;
+  c.beginPath();c.roundRect(418,262,64,32,6);c.fill();c.stroke();
+  /* dip tube */
+  const x0=TUBE_X-G.tw/2;
+  c.fillStyle=T.tubeFill;c.fillRect(x0,G.yt,G.tw,yb-G.yt);
+  c.globalAlpha=0.9;c.fillStyle=props.ink;c.fillRect(x0,tubeLvl,G.tw,yb-tubeLvl);c.globalAlpha=1;
+  if(Pn.vL>0){
+    c.strokeStyle='rgba(255,255,255,0.85)';c.lineWidth=1.4;
+    const off=(tReal*Pn.vL*140)%14;
+    for(let y=yb-off;y>G.yt;y-=14){
+      if(y<tubeLvl)continue;
+      c.beginPath();c.moveTo(TUBE_X,y);c.lineTo(TUBE_X,y-5);c.stroke();
+    }
+  }
+  c.strokeStyle=T.wall;c.lineWidth=1.8;c.beginPath();
+  c.moveTo(x0,G.yt);c.lineTo(x0,yb);c.moveTo(x0+G.tw,G.yt);c.lineTo(x0+G.tw,yb);c.stroke();
+
+  /* droplets */
+  for(const d of drops){
+    c.globalAlpha=d.free?Math.max(0,1-d.life/1.7)*0.9:0.9;
+    c.fillStyle=props.ink;c.beginPath();c.arc(d.x,d.y,d.r,0,Math.PI*2);c.fill();
+  }
+  c.globalAlpha=1;
+
+  /* dimension H */
+  const dx=372;
+  c.setLineDash([4,4]);c.strokeStyle=T.muted;c.lineWidth=1;
+  c.beginPath();c.moveTo(dx,G.yt);c.lineTo(x0,G.yt);c.moveTo(dx,sY);c.lineTo(398,sY);c.stroke();
+  c.setLineDash([]);
+  if(sY-G.yt>14){arrow(dx,(sY+G.yt)/2,dx,G.yt+1,T.muted);arrow(dx,(sY+G.yt)/2,dx,sY-1,T.muted);}
+  txt('H = '+fmt(Pr.H,0)+' mm',dx-8,(sY+G.yt)/2+4,{a:'right',s:12.5,b:true});
+  /* suction head h */
+  let yH=sY-Pr.hRise*K,clamped=false;
+  if(yH<12){yH=12;clamped=true;}
+  c.setLineDash([6,4]);c.strokeStyle=T.warn;c.lineWidth=1.6;
+  c.beginPath();c.moveTo(TUBE_X+8,yH);c.lineTo(600,yH);c.stroke();c.setLineDash([]);
+  txt('h = '+fmt(Pr.hRise,0)+' mm'+(clamped?' ↑':''),606,yH+4,{c:T.warn,s:12.5,b:true});
+
+  /* labels */
+  txt('P₁ = P_atm,  v₁ = '+fmt(Pn.v1e,1)+' m/s',XIN+90,G.yc-G.h1-12,{s:12.5});
+  const thy=G.yc-G.h1-12;
+  txt('Throat: v₂ = '+fmt(Pn.v2,1)+' m/s',TUBE_X+40,thy-16,{a:'center',s:12.5,b:true});
+  txt('P₂ = '+fmt((P_ATM-Pn.dP)/1000,2)+' kPa',TUBE_X+40,thy,{a:'center',s:12.5,c:T.accent,b:true});
+  txt('dip tube',TUBE_X+G.tw/2+6,Math.min(sY-40,(G.yt+262)/2+6),{c:T.muted,s:11.5});
+  if(Pn.QL>0)txt('spray →',XOUT+30,G.yc-40,{c:S.props.ink,s:13,b:true});
+}
+
+/* ---------- charts ---------- */
+function prep(cn){
+  const c=cn.getContext('2d'),dpr=cn.width/cn.clientWidth;
+  c.setTransform(dpr,0,0,dpr,0,0);
+  const w=cn.clientWidth,h=cn.clientHeight;
+  c.clearRect(0,0,w,h);return {c,w,h};
+}
+function ctext(c,s,x,y,col,al,sz,bold){
+  c.font=(bold?'600 ':'')+(sz||11)+'px system-ui,sans-serif';c.fillStyle=col;c.textAlign=al||'left';c.textBaseline='alphabetic';c.fillText(s,x,y);
+}
+function axes(c,L,Tp,pw,ph,title){
+  c.strokeStyle=T.line;c.lineWidth=1;c.strokeRect(L,Tp,pw,ph);
+  ctext(c,title,L,14,T.text,'left',12,true);
+}
+function chartPressure(snap){
+  const {c,w,h}=prep(ch1),{G,Pn}=snap;
+  const L=54,R=10,Tp=24,B=34,pw=w-L-R,ph=h-Tp-B;
+  const lift=snap.Pr.lift;
+  const ymin=-Math.max(1500,lift*1.3,Pn.dP*1.15),ymax=-ymin*0.1;
+  const X=x=>L+(x-XIN)/(XOUT-XIN)*pw,Y=y=>Tp+(ymax-y)/(ymax-ymin)*ph;
+  axes(c,L,Tp,pw,ph,'Gauge pressure along the nozzle');
+  c.fillStyle='rgba(120,140,160,0.12)';c.fillRect(X(XT0),Tp,X(XT1)-X(XT0),ph);
+  ctext(c,'throat',(X(XT0)+X(XT1))/2,Tp+ph-6,T.muted,'center',10.5);
+  c.strokeStyle=T.muted;c.setLineDash([2,3]);c.beginPath();c.moveTo(L,Y(0));c.lineTo(L+pw,Y(0));c.stroke();c.setLineDash([]);
+  ctext(c,'P_atm',L-6,Y(0)+4,T.muted,'right');
+  const pts=[];
+  for(let x=XIN;x<=XOUT;x+=3){
+    const v=Pn.v1e*(G.h1/halfAt(x,G))**2;
+    pts.push([x,Math.max(ymin,0.5*S.rhoA*(Pn.v1e*Pn.v1e-v*v))]);
+  }
+  /* region where suction beats lift */
+  const yl=Y(-lift);
+  c.fillStyle='rgba(34,197,94,0.25)';
+  const below=pts.filter(p=>p[1]<-lift);
+  if(below.length>1){
+    c.beginPath();c.moveTo(X(below[0][0]),yl);
+    below.forEach(p=>c.lineTo(X(p[0]),Y(p[1])));
+    c.lineTo(X(below[below.length-1][0]),yl);c.closePath();c.fill();
+  }
+  c.strokeStyle=T.warn;c.setLineDash([6,4]);c.lineWidth=1.6;c.beginPath();c.moveTo(L,yl);c.lineTo(L+pw,yl);c.stroke();c.setLineDash([]);
+  ctext(c,'−ρₗgH = −'+fmt(lift,0)+' Pa',L+pw-4,Math.min(Tp+ph-4,yl-5),T.warn,'right',11,true);
+  c.strokeStyle=T.accent;c.lineWidth=2.2;c.beginPath();
+  pts.forEach((p,i)=>{if(i)c.lineTo(X(p[0]),Y(p[1]));else c.moveTo(X(p[0]),Y(p[1]));});c.stroke();
+  ctext(c,fmt(ymin,0)+' Pa',L-6,Tp+ph,T.muted,'right');
+  ctext(c,'position along nozzle →',L+pw/2,h-6,T.muted,'center');
+  ctext(c,'green = suction exceeds lift',L+6,Tp+13,T.good,'left',10.5);
+}
+function chartDP(snap){
+  const {c,w,h}=prep(ch2),{Pr}=snap;
+  const L=54,R=10,Tp=24,B=34,pw=w-L-R,ph=h-Tp-B,vmax=15;
+  const k=0.5*S.rhoA*(Pr.r*Pr.r-1);
+  const ymax=Math.max(Pr.lift*1.8,Pr.dP*1.2,1500);
+  const X=v=>L+v/vmax*pw,Y=y=>Tp+(1-y/ymax)*ph;
+  axes(c,L,Tp,pw,ph,'ΔP versus inlet air speed (ΔP ∝ v₁²)');
+  const yl=Y(Pr.lift);
+  c.fillStyle='rgba(34,197,94,0.15)';
+  if(isFinite(Pr.v1crit)&&Pr.v1crit<vmax)c.fillRect(X(Pr.v1crit),Tp,X(vmax)-X(Pr.v1crit),ph);
+  c.strokeStyle=T.warn;c.setLineDash([6,4]);c.lineWidth=1.6;c.beginPath();c.moveTo(L,yl);c.lineTo(L+pw,yl);c.stroke();c.setLineDash([]);
+  ctext(c,'ρₗgH = '+fmt(Pr.lift,0)+' Pa',L+4,Math.max(Tp+12,yl-5),T.warn,'left',11,true);
+  c.save();c.beginPath();c.rect(L,Tp,pw,ph);c.clip();
+  c.strokeStyle=T.accent;c.lineWidth=2.2;c.beginPath();
+  for(let i=0;i<=120;i++){const v=i/120*vmax,y=Math.min(0.9*P_ATM,k*v*v);if(i)c.lineTo(X(v),Y(y));else c.moveTo(X(v),Y(y));}
+  c.stroke();c.restore();
+  if(isFinite(Pr.v1crit)&&Pr.v1crit<vmax){
+    c.strokeStyle=T.good;c.setLineDash([3,3]);c.beginPath();c.moveTo(X(Pr.v1crit),Tp+ph);c.lineTo(X(Pr.v1crit),yl);c.stroke();c.setLineDash([]);
+    ctext(c,'v₁,min = '+fmt(Pr.v1crit,1)+' m/s',X(Pr.v1crit)+4,Tp+ph-6,T.good,'left',11,true);
+  }
+  c.fillStyle=Pr.margin>0?T.good:T.bad;c.beginPath();c.arc(X(S.v1),Math.max(Tp,Y(Pr.dP)),5.5,0,Math.PI*2);c.fill();
+  ctext(c,'0',L-6,Tp+ph,T.muted,'right');ctext(c,fmt(ymax,0)+' Pa',L-6,Tp+10,T.muted,'right');
+  ctext(c,'0',L,h-18,T.muted,'center');ctext(c,vmax+' m/s',L+pw,h-18,T.muted,'right');
+  ctext(c,'inlet air speed v₁ →',L+pw/2,h-6,T.muted,'center');
+}
+function chartHist(){
+  const {c,w,h}=prep(ch3);
+  const L=54,R=44,Tp=24,B=34,pw=w-L-R,ph=h-Tp-B;
+  axes(c,L,Tp,pw,ph,'Liquid flow & level over time');
+  if(hist.length<2){ctext(c,'run the simulation to build history',L+pw/2,Tp+ph/2,T.muted,'center',12);return;}
+  const tEnd=Math.max(30,simT),tStart=Math.max(0,tEnd-120);
+  const data=hist.filter(r=>r.t>=tStart);
+  const qmax=Math.max(1,...data.map(r=>r.Q))*1.15;
+  const X=t=>L+(t-tStart)/(tEnd-tStart)*pw;
+  c.strokeStyle=T.muted;c.setLineDash([4,3]);c.lineWidth=1.4;c.beginPath();
+  data.forEach((r,i)=>{const y=Tp+(1-r.fill/100)*ph;if(i)c.lineTo(X(r.t),y);else c.moveTo(X(r.t),y);});c.stroke();c.setLineDash([]);
+  c.strokeStyle=T.accent;c.lineWidth=2.2;c.beginPath();
+  data.forEach((r,i)=>{const y=Tp+(1-r.Q/qmax)*ph;if(i)c.lineTo(X(r.t),y);else c.moveTo(X(r.t),y);});c.stroke();
+  ctext(c,fmt(qmax,1)+' mL/s',L-6,Tp+10,T.accent,'right');ctext(c,'0',L-6,Tp+ph,T.accent,'right');
+  ctext(c,'100 %',L+pw+6,Tp+10,T.muted,'left');ctext(c,'0 %',L+pw+6,Tp+ph,T.muted,'left');
+  ctext(c,'— flow rate   - - fill level',L+6,Tp+13,T.text,'left',10.5);
+  ctext(c,'simulated time (s)  '+fmt(tStart,0)+' → '+fmt(tEnd,0),L+pw/2,h-6,T.muted,'center');
+}
+
+/* ---------- readouts ---------- */
+function updateReadouts(snap){
+  const {Pr}=snap;
+  setR('ratio',fmt(Pr.r,1),'');
+  setR('v2',fmt(Pr.v2,1),'m/s');
+  setR('mach',fmt(Pr.mach,2),'');
+  setR('dP',fmt(Pr.dP,0),'Pa');
+  setR('P2',fmt((P_ATM-Pr.dP)/1000,2),'kPa');
+  setR('lift',fmt(Pr.lift,0),'Pa');
+  setR('margin',(Pr.margin>0?'+':'')+fmt(Pr.margin,0),'Pa');
+  setR('hrise',fmt(Pr.hRise,0),'mm');
+  setR('H',fmt(Pr.H,0),'mm');
+  setR('v1crit',isFinite(Pr.v1crit)?fmt(Pr.v1crit,2):'—','m/s');
+  setR('vL',fmt(Pr.vL,2),'m/s');
+  setR('QL',fmt(Pr.QLmL,2),'mL/s');
+  setR('Qa',fmt(Pr.QaLmin,1),'L/min');
+  setR('d32',isFinite(Pr.d32)?fmt(Pr.d32,0):'—','µm');
+  setR('vol',fmt(S.fill/100*BOTTLE_A*FILL_MM/1000*1e6,1),'mL');
+  const t1=P_ATM+0.5*S.rhoA*Pr.v1e*Pr.v1e,t2=(P_ATM-Pr.dPraw)+0.5*S.rhoA*Pr.v2*Pr.v2;
+  setR('bern','Section 1: '+fmt(t1,0)+' Pa &nbsp;|&nbsp; Throat: '+fmt(t2,0)+' Pa &nbsp;→&nbsp; '+(Math.abs(t1-t2)<1?'equal ✓':'differs'),'');
+  $('peakNote').textContent=S.pump==='pulsed'?'(values shown at peak squeeze, v₁ = '+fmt(S.v1,1)+' m/s)':'';
+  /* status */
+  let msg,cls;
+  if(Pr.v1e<0.05){msg='No air flow — raise v₁';cls='idle';}
+  else if(!Pr.covered){msg='Bottle empty — dip tube uncovered';cls='bad';}
+  else if(Pr.margin>0){msg='Spraying — ΔP exceeds ρₗgH';cls='good';}
+  else{msg='Not spraying — liquid rises '+fmt(Pr.hRise,0)+' mm, needs '+fmt(Pr.H,0)+' mm';cls='warn';}
+  const st=$('status');st.textContent=msg;st.className='chip '+cls;
+  /* warnings */
+  const w=[];
+  if(Pr.mach>0.3)w.push('Throat Mach number is above 0.3, so air compressibility matters and incompressible Bernoulli is only approximate.');
+  if(Pr.capped)w.push('ΔP is capped at 0.9 atm — absolute pressure cannot fall below zero.');
+  if(S.D2>=S.D1-0.05)w.push('D₂ = D₁: no constriction, so there is no pressure drop. Reduce the throat diameter.');
+  $('warn').textContent=w.join(' ');
+}
+
+/* ---------- buttons ---------- */
+$('bPause').onclick=()=>{S.paused=!S.paused;$('bPause').textContent=S.paused?'▶ Resume':'⏸ Pause';};
+$('bRefill').onclick=()=>{S.fill=100;syncUI();};
+$('bReset').onclick=()=>{
+  Object.assign(S,DEF,{props:LIQ.water});
+  parts.length=0;drops.length=0;hist=[];simT=0;logAcc=0;qSum=0;tubeLvl=null;syncUI();
+};
+$('bCsv').onclick=()=>{
+  const head='time_s,v1_set_mps,v2_mps,dP_Pa,H_mm,lift_rho_g_H_Pa,liquid_flow_mL_s,fill_pct,volume_mL';
+  const rows=hist.map(r=>[r.t,r.v1,r.v2,r.dP,r.H,r.lift,r.Q,r.fill,r.vol].map(x=>(+x).toFixed(4)).join(','));
+  const blob=new Blob([head+'\n'+rows.join('\n')],{type:'text/csv'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='atomiser_run.csv';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+window.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&!/INPUT|SELECT|BUTTON/.test(document.activeElement.tagName)){e.preventDefault();$('bPause').click();}
+});
+
+/* ---------- main loop ---------- */
+function frame(ts){
+  const dt=Math.min(0.05,(ts-last)/1000);last=ts;
+  if(!S.paused)step(dt);
+  frameN++;
+  const snap=snapshot();
+  drawScene(snap);
+  readAcc+=dt;
+  if(readAcc>0.12||frameN<3){readAcc=0;updateReadouts(snap);}
+  if(frameN%3===0){chartPressure(snap);chartDP(snap);chartHist();}
+  requestAnimationFrame(frame);
+}
+syncUI();fit();
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

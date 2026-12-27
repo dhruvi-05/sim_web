@@ -1,0 +1,1335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conductor Cavity Lab</title>
+<style>
+:root{
+  --bg:#0b0e13; --panel:#141922; --panel2:#1a202b; --line:#273040; --text:#e7eaf0; --muted:#97a1b3;
+  --accent:#ffb547; --pos:#ff5a4e; --neg:#4f8dff; --ok:#4fd18b; --bad:#ff7b6b;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#stage{position:fixed;left:0;top:0;right:360px;bottom:0}
+#gl,#ov{position:absolute;inset:0;width:100%;height:100%;display:block}
+#gl{touch-action:none;cursor:grab}
+#gl.dragging{cursor:grabbing}
+#ov{pointer-events:none}
+#panel{position:fixed;right:0;top:0;bottom:0;width:360px;background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain}
+#panel header{padding:16px 16px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:2}
+#panel h1{font-size:16px;margin:0 0 2px;letter-spacing:.2px}
+#panel header p{margin:0;color:var(--muted);font-size:12px}
+section{padding:12px 16px;border-bottom:1px solid var(--line)}
+section h2{font-size:11px;text-transform:uppercase;letter-spacing:1.2px;color:var(--accent);margin:0 0 8px;font-weight:650;display:flex;align-items:center;justify-content:space-between}
+.row{display:grid;grid-template-columns:112px 1fr 62px;align-items:center;gap:8px;margin:5px 0}
+.row label{color:var(--muted);font-size:12px}
+.row .val{font-variant-numeric:tabular-nums;text-align:right;font-size:12px}
+.row.dis{opacity:.45;pointer-events:none}
+input[type=range]{width:100%;accent-color:var(--accent);height:18px;margin:0}
+select{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:inherit}
+.row2{display:grid;grid-template-columns:112px 1fr;align-items:center;gap:8px;margin:6px 0}
+.row2 label{color:var(--muted);font-size:12px}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer}
+button:hover{border-color:#3b475c}
+button.on{background:#3a2c12;border-color:var(--accent);color:#ffd690}
+.seg{display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{flex:1;border:0;border-radius:0;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.tabs{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
+.tabs button{min-width:38px}
+.chk{display:flex;align-items:center;gap:8px;margin:4px 0;color:var(--text);font-size:12.5px;cursor:pointer;user-select:none}
+.chk input{accent-color:var(--accent);width:15px;height:15px;margin:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
+.earth{display:flex;align-items:center;justify-content:space-between;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px}
+.earth b{font-size:13px}
+.earth small{display:block;color:var(--muted);font-size:11px}
+.sw{position:relative;width:44px;height:24px;flex:none}
+.sw input{opacity:0;width:100%;height:100%;margin:0;cursor:pointer;position:absolute;z-index:1}
+.sw span{position:absolute;inset:0;background:#2b3342;border-radius:12px;transition:.2s}
+.sw span:after{content:"";position:absolute;left:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#cfd5df;transition:.2s}
+.sw input:checked+span{background:#2f7d4f}
+.sw input:checked+span:after{left:23px;background:#fff}
+table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+td,th{padding:4px 4px;border-bottom:1px solid #212836;text-align:right}
+th{color:var(--muted);font-weight:500;font-size:11px}
+td:first-child,th:first-child{text-align:left}
+.pos{color:#ff8a80}.neg{color:#86b2ff}
+.chkline{display:flex;gap:8px;align-items:flex-start;margin:6px 0;font-size:12px}
+.chkline .ic{flex:none;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700}
+.chkline .ic.ok{background:#173d29;color:var(--ok)}
+.chkline .ic.bad{background:#3d1b17;color:var(--bad)}
+.chkline .ic.info{background:#1d2a40;color:#8fb4ff}
+.chkline div small{display:block;color:var(--muted);font-size:11px}
+details{padding:10px 16px 14px;border-bottom:1px solid var(--line)}
+details summary{cursor:pointer;color:var(--accent);font-size:11px;text-transform:uppercase;letter-spacing:1.2px;font-weight:650}
+details ol{padding-left:18px;margin:10px 0 0}
+details li{margin-bottom:9px;color:#cdd3de;font-size:12.5px}
+details li b{color:var(--text)}
+.formula{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px;color:#ffd690}
+#legend{position:absolute;left:14px;bottom:14px;background:rgba(15,19,26,.86);border:1px solid var(--line);border-radius:9px;padding:9px 11px;width:250px;pointer-events:none}
+#legend .t{font-size:11px;color:var(--muted);margin-bottom:5px}
+#legend .bar{height:10px;border-radius:3px;background:linear-gradient(90deg,#59f2ff,#1a52f2 30%,#cccccc 50%,#db1f1a 70%,#ffc740)}
+#legend .ticks{display:flex;justify-content:space-between;font-size:10.5px;color:#c9cfda;margin-top:3px;font-variant-numeric:tabular-nums}
+#legend .note{font-size:10.5px;color:var(--muted);margin-top:5px}
+#chip{position:absolute;top:14px;left:50%;transform:translateX(-50%);background:#3a2c12;color:#ffd690;border:1px solid var(--accent);border-radius:20px;padding:4px 12px;font-size:12px;display:none}
+#toast{position:absolute;top:50px;left:50%;transform:translateX(-50%);background:#3d1b17;color:#ffb3a8;border:1px solid #7a3328;border-radius:8px;padding:7px 12px;font-size:12px;display:none;max-width:90%;text-align:center}
+#flowmsg{position:absolute;top:14px;left:14px;background:rgba(15,19,26,.86);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;display:none}
+#tip{position:absolute;pointer-events:none;background:rgba(10,13,18,.94);border:1px solid #33405a;border-radius:8px;padding:7px 9px;font-size:12px;display:none;max-width:270px;z-index:3}
+#tip b{color:#ffd690}
+#hint{position:absolute;right:14px;bottom:14px;color:#7f8aa0;font-size:11px;text-align:right;pointer-events:none}
+#toggleP{display:none}
+#err{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:30px;color:#ffb3a8}
+@media (max-width:760px){
+  #stage{right:0;bottom:46vh}
+  #panel{top:auto;height:46vh;width:100%;border-left:0;border-top:1px solid var(--line)}
+  #legend{width:170px;left:6px;bottom:6px;padding:5px 7px}
+  #legend .t,#legend .note{font-size:9.5px}#legend .ticks{font-size:9px}
+  #hint{display:none}
+  .row{grid-template-columns:100px 1fr 56px}
+  .row2{grid-template-columns:100px 1fr}
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="gl"></canvas>
+  <canvas id="ov"></canvas>
+  <div id="legend">
+    <div class="t">Surface charge density σ (μC/m²) · <span id="lgmode">log scale</span></div>
+    <div class="bar"></div>
+    <div class="ticks"><span id="lt0"></span><span id="lt1"></span><span>0</span><span id="lt3"></span><span id="lt4"></span></div>
+    <div class="note" id="lgnote">Field lines: 1 line ≈ 0.25 nC</div>
+  </div>
+  <div id="chip">Solving…</div>
+  <div id="toast"></div>
+  <div id="flowmsg"></div>
+  <div id="tip"></div>
+  <div id="hint">Drag: rotate · Wheel/pinch: zoom<br>Drag a charge to move it · Hover a surface to read σ</div>
+  <div id="err"></div>
+</div>
+<aside id="panel">
+  <header>
+    <h1>Conductor with cavities</h1>
+    <p>Electrostatic induction · live boundary-element solver</p>
+  </header>
+  <div id="ui"></div>
+</aside>
+
+<script>
+(() => {
+'use strict';
+// ============================================================================
+// Units: lengths in cm, charges in nC. Internally potentials are Σq/r (nC/cm).
+// ============================================================================
+const KV = 898.755;          // (nC/cm)   -> volts          (k·1e-9/1e-2)
+const KE = 89875.5;          // (nC/cm^2) -> V/m            (k·1e-9/1e-4)
+const SIGU = 10;             // (nC/cm^2) -> μC/m^2
+const E_PER_SIG = 1e-6 / 8.8541878128e-12 / 1000; // σ in μC/m² -> E = σ/ε0 in kV/m
+const LPN = 4;               // field lines per nC
+const DPN = 30;              // charge dots per nC
+const KC = 10, KF = 40;      // geodesic frequency: solver mesh (1002 nodes), render mesh (16002 verts)
+const WALL = 0.5;            // minimum metal thickness (cm)
+const QFRAC = 0.8;           // charge must stay within 80% of the way to a cavity wall
+
+// ---------------------------------------------------------------- vectors
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+const scl=(a,s)=>[a[0]*s,a[1]*s,a[2]*s];
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len=a=>Math.hypot(a[0],a[1],a[2]);
+const nrm=a=>{const l=len(a)||1;return [a[0]/l,a[1]/l,a[2]/l];};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function mulberry(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+
+// ---------------------------------------------------------------- geodesic sphere
+function geodesic(k){
+  const t=(1+Math.sqrt(5))/2;
+  const V=[[-1,t,0],[1,t,0],[-1,-t,0],[1,-t,0],[0,-1,t],[0,1,t],[0,-1,-t],[0,1,-t],[t,0,-1],[t,0,1],[-t,0,-1],[-t,0,1]].map(nrm);
+  let F=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]];
+  F=F.map(f=>{const a=V[f[0]],b=V[f[1]],c=V[f[2]];return dot(cross(sub(b,a),sub(c,a)),a)>0?f:[f[0],f[2],f[1]];});
+  const dirs=[],map=new Map(),grids=[],tris=[],W=k+1;
+  for(let fi=0;fi<20;fi++){
+    const A=V[F[fi][0]],B=V[F[fi][1]],C=V[F[fi][2]];
+    const g=new Int32Array(W*W).fill(-1);
+    for(let i=0;i<=k;i++)for(let j=0;j<=k-i;j++){
+      const p=nrm([A[0]+(B[0]-A[0])*i/k+(C[0]-A[0])*j/k,A[1]+(B[1]-A[1])*i/k+(C[1]-A[1])*j/k,A[2]+(B[2]-A[2])*i/k+(C[2]-A[2])*j/k]);
+      const key=Math.round(p[0]*1e5)+','+Math.round(p[1]*1e5)+','+Math.round(p[2]*1e5);
+      let id=map.get(key);
+      if(id===undefined){id=dirs.length/3;dirs.push(p[0],p[1],p[2]);map.set(key,id);}
+      g[i*W+j]=id;
+    }
+    for(let i=0;i<k;i++)for(let j=0;j<k-i;j++){
+      tris.push(g[i*W+j],g[(i+1)*W+j],g[i*W+j+1]);
+      if(i+j<k-1)tris.push(g[(i+1)*W+j],g[(i+1)*W+j+1],g[i*W+j+1]);
+    }
+    grids.push(g);
+  }
+  return {k,n:dirs.length/3,dir:new Float64Array(dirs),tris:new Uint32Array(tris),grids};
+}
+// fine-vertex -> coarse-node linear interpolation weights (exact nesting in face parameter space)
+function buildInterp(fine,coarse){
+  const m=fine.k/coarse.k,kc=coarse.k,Wc=kc+1,Wf=fine.k+1;
+  const idx=new Int32Array(fine.n*3).fill(-1),w=new Float32Array(fine.n*3),done=new Uint8Array(fine.n);
+  for(let f=0;f<20;f++){
+    const gf=fine.grids[f],gc=coarse.grids[f];
+    const at=(a,b)=>(a<0||b<0||a+b>kc)?-1:gc[a*Wc+b];
+    for(let i=0;i<=fine.k;i++)for(let j=0;j<=fine.k-i;j++){
+      const v=gf[i*Wf+j]; if(done[v])continue; done[v]=1;
+      const u=i/m,vv=j/m,iu=Math.floor(u+1e-9),iv=Math.floor(vv+1e-9),fu=u-iu,fv=vv-iv;
+      let I,Wt;
+      if(fu+fv<=1+1e-9){I=[at(iu,iv),fu>1e-9?at(iu+1,iv):-1,fv>1e-9?at(iu,iv+1):-1];Wt=[1-fu-fv,fu,fv];}
+      else{I=[at(iu+1,iv+1),at(iu,iv+1),at(iu+1,iv)];Wt=[fu+fv-1,1-fu,1-fv];}
+      for(let q=0;q<3;q++){idx[v*3+q]=I[q];w[v*3+q]=I[q]<0?0:Wt[q];}
+    }
+  }
+  return {idx,w};
+}
+const GC=geodesic(KC), GF=geodesic(KF), INTERP=buildInterp(GF,GC);
+
+// ---------------------------------------------------------------- shapes (star-shaped, radial)
+const SHAPES={sphere:'Sphere',ellipsoid:'Ellipsoid',cube:'Rounded cube',cylinder:'Cylinder',pear:'Pear (pointed end)'};
+const effS=sh=>sh.type==='sphere'?1:sh.s;
+function rBase(type,ux,uy,uz,R){
+  switch(type){
+    case 'cube':{const a=ux*ux,b=uy*uy,c=uz*uz;return R/Math.pow(a*a*a*a+b*b*b*b+c*c*c*c,1/8);}
+    case 'cylinder':{const rr=ux*ux+uz*uz,y2=uy*uy;return R/Math.pow(rr*rr*rr*rr*rr+y2*y2*y2*y2*y2,1/10);}
+    case 'pear':{const y=Math.max(uy,0);return R*(1+0.8*y*y*y*y*y*y);}
+    default:return R;
+  }
+}
+function relPoint(sh,ux,uy,uz){const r=rBase(sh.type,ux,uy,uz,sh.R);return [r*ux,r*uy*effS(sh),r*uz];}
+// |p-c| relative to the boundary along the same ray: <1 inside, 1 on surface
+function rfrac(sh,c,p){
+  const s=effS(sh);const dx=p[0]-c[0],dy=(p[1]-c[1])/s,dz=p[2]-c[2];const d=Math.hypot(dx,dy,dz);
+  if(d<1e-12)return 0;return d/rBase(sh.type,dx/d,dy/d,dz/d,sh.R);
+}
+// approximate signed distance (cm) to a surface along the radial ray (positive outside)
+function rdist(sh,c,p){
+  const s=effS(sh);const dx=p[0]-c[0],dy=(p[1]-c[1])/s,dz=p[2]-c[2];const d=Math.hypot(dx,dy,dz);
+  if(d<1e-12)return -rBase(sh.type,0,1,0,sh.R);
+  const ux=dx/d,uy=dy/d,uz=dz/d;const r=rBase(sh.type,ux,uy,uz,sh.R);
+  const sp=Math.hypot(ux,uy*s,uz);return (d-r)*sp;
+}
+// scale an offset so it stays at most f of the way to the boundary
+function clampInside(sh,o,f){
+  const fr=rfrac(sh,[0,0,0],o);if(fr<=f)return o;return scl(o,f/fr);
+}
+
+// ---------------------------------------------------------------- dense linear algebra
+function cholesky(A,n){
+  for(let j=0;j<n;j++){
+    const rj=j*n;let s=A[rj+j];
+    for(let k=0;k<j;k++){const v=A[rj+k];s-=v*v;}
+    if(!(s>0))return false;
+    const d=Math.sqrt(s);A[rj+j]=d;
+    for(let i=j+1;i<n;i++){const ri=i*n;let t=A[ri+j];for(let k=0;k<j;k++)t-=A[ri+k]*A[rj+k];A[ri+j]=t/d;}
+  }
+  return true;
+}
+function cholSolve(L,n,b){
+  const y=new Float64Array(b);
+  for(let i=0;i<n;i++){const ri=i*n;let s=y[i];for(let k=0;k<i;k++)s-=L[ri+k]*y[k];y[i]=s/L[ri+i];}
+  for(let i=n-1;i>=0;i--){let s=y[i];for(let k=i+1;k<n;k++)s-=L[k*n+i]*y[k];y[i]=s/L[i*n+i];}
+  return y;
+}
+function triAreas(P,T,out){
+  let tot=0;
+  for(let t=0;t<T.length;t+=3){
+    const a=T[t]*3,b=T[t+1]*3,c=T[t+2]*3;
+    const ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2];
+    const ar=0.5*Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);tot+=ar;
+    if(out){out[T[t]]+=ar/3;out[T[t+1]]+=ar/3;out[T[t+2]]+=ar/3;}
+  }
+  return tot;
+}
+
+// ---------------------------------------------------------------- per-shape precomputation (cached)
+const cache=new Map();
+function shapeKey(sh){return sh.type+'|'+sh.R.toFixed(3)+'|'+effS(sh).toFixed(3);}
+function shapeData(sh){
+  const key=shapeKey(sh);
+  if(cache.has(key)){const d=cache.get(key);cache.delete(key);cache.set(key,d);return d;}
+  const n=GC.n,cp=new Float64Array(3*n);
+  for(let i=0;i<n;i++){const p=relPoint(sh,GC.dir[3*i],GC.dir[3*i+1],GC.dir[3*i+2]);cp[3*i]=p[0];cp[3*i+1]=p[1];cp[3*i+2]=p[2];}
+  const area=new Float64Array(n);const totA=triAreas(cp,GC.tris,area);
+  let L,boost=1;
+  for(;;){
+    L=new Float64Array(n*n);
+    for(let i=0;i<n;i++){
+      const xi=cp[3*i],yi=cp[3*i+1],zi=cp[3*i+2],ri=i*n;
+      for(let j=0;j<i;j++){const dx=xi-cp[3*j],dy=yi-cp[3*j+1],dz=zi-cp[3*j+2];L[ri+j]=1/Math.sqrt(dx*dx+dy*dy+dz*dz);}
+      L[ri+i]=boost*2*Math.sqrt(Math.PI/area[i]); // potential at centre of a uniformly charged disc of equal area
+    }
+    if(cholesky(L,n))break; boost*=1.03; if(boost>1.5)break;
+  }
+  const u=cholSolve(L,n,new Float64Array(n).fill(1));let Su=0;for(let i=0;i<n;i++)Su+=u[i];
+  const nf=GF.n,fp=new Float32Array(3*nf);
+  for(let i=0;i<nf;i++){const p=relPoint(sh,GF.dir[3*i],GF.dir[3*i+1],GF.dir[3*i+2]);fp[3*i]=p[0];fp[3*i+1]=p[1];fp[3*i+2]=p[2];}
+  const fn=new Float32Array(3*nf),T=GF.tris;
+  const ftri=new Float64Array(T.length/3);
+  for(let t=0;t<T.length;t+=3){
+    const a=T[t]*3,b=T[t+1]*3,c=T[t+2]*3;
+    const ux=fp[b]-fp[a],uy=fp[b+1]-fp[a+1],uz=fp[b+2]-fp[a+2],vx=fp[c]-fp[a],vy=fp[c+1]-fp[a+1],vz=fp[c+2]-fp[a+2];
+    const nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;ftri[t/3]=0.5*Math.hypot(nx,ny,nz);
+    for(const v of [a,b,c]){fn[v]+=nx;fn[v+1]+=ny;fn[v+2]+=nz;}
+  }
+  for(let i=0;i<nf;i++){const l=Math.hypot(fn[3*i],fn[3*i+1],fn[3*i+2])||1;fn[3*i]/=l;fn[3*i+1]/=l;fn[3*i+2]/=l;}
+  let maxR=0;for(let i=0;i<n;i++)maxR=Math.max(maxR,Math.hypot(cp[3*i],cp[3*i+1],cp[3*i+2]));
+  const d={key,cp,area,L,u,Su,fp,fn,ftri,maxR,spacing:Math.sqrt(totA/n),totA};
+  cache.set(key,d);if(cache.size>7)cache.delete(cache.keys().next().value);
+  return d;
+}
+
+// earthed large sheet = conducting plane x = X, handled exactly by the method of images
+function sheetX(){return state.sheet.on?state.outer.R+state.sheet.gap:null;}
+// unit normal of the sheet (horizontal), pointing from the sphere towards the sheet; t = horizontal tangent
+function sheetN(){const a=state.sheet.az*Math.PI/180;return [Math.cos(a),0,Math.sin(a)];}
+function sheetT(){const n=sheetN();return [-n[2],0,n[0]];}
+const imgCache=new Map();
+function outerData(sh){
+  const base=shapeData(sh),X=sheetX();if(X===null)return base;
+  const key=base.key+'|img|'+X.toFixed(3)+'|'+state.sheet.az;const N=sheetN();
+  if(imgCache.has(key))return imgCache.get(key);
+  const n=GC.n,cp=base.cp,area=base.area,L=new Float64Array(n*n);
+  for(let i=0;i<n;i++){
+    const xi=cp[3*i],yi=cp[3*i+1],zi=cp[3*i+2],ri=i*n;
+    for(let j=0;j<i;j++){
+      const dx=xi-cp[3*j],dy=yi-cp[3*j+1],dz=zi-cp[3*j+2];
+      const hj=cp[3*j]*N[0]+cp[3*j+2]*N[2]-X,mx=xi-(cp[3*j]-2*hj*N[0]),mz=zi-(cp[3*j+2]-2*hj*N[2]);
+      L[ri+j]=1/Math.sqrt(dx*dx+dy*dy+dz*dz)-1/Math.sqrt(mx*mx+dy*dy+mz*mz);
+    }
+    L[ri+i]=2*Math.sqrt(Math.PI/area[i])-1/(2*(X-(xi*N[0]+zi*N[2])));
+  }
+  cholesky(L,n);
+  const u=cholSolve(L,n,new Float64Array(n).fill(1));let Su=0;for(let i=0;i<n;i++)Su+=u[i];
+  const d=Object.assign({},base,{key,L,u,Su});
+  imgCache.set(key,d);if(imgCache.size>3)imgCache.delete(imgCache.keys().next().value);
+  return d;
+}
+function mirror(p,X){const n=sheetN(),h=dot(p,n)-X;return [p[0]-2*h*n[0],p[1],p[2]-2*h*n[2]];}
+
+// ============================================================================ state
+const state={
+  outer:{type:'sphere',R:10,s:1},
+  sheet:{on:false,gap:5,T:1.2,az:238},
+  Q:2, earthed:false,
+  cavities:[
+    {name:'A',shape:{type:'sphere',R:3.2,s:1.5},c:[4.44,0.8,1.19],q:5,qo:[0.4,0.6,1.1],wander:false},
+    {name:'B',shape:{type:'cube',R:2.2,s:1.4},c:[-1.71,-1.5,4.70],q:-3,qo:[0,0,0],wander:false}
+  ],
+  ext:{on:false,q:-4,p:[0,0,0],dist:17,ang:20},
+  view:{cut:'wedge',cutSize:110,cutAz:58,cutY:-0.42,opacity:1,heat:true,dots:false,lines:true,labels:true,log:true,lock:false},
+  sel:0
+};
+function extFromSliders(){const a=state.ext.ang*Math.PI/180;state.ext.p=[state.ext.dist*Math.cos(a),0.0,state.ext.dist*Math.sin(a)];}
+extFromSliders();
+
+// ============================================================================ scene surfaces & solver
+let outerS=null, cavS=[], geomVersion=0;
+function makeSurf(kind,shape,c){
+  const d=kind==='outer'?outerData(shape):shapeData(shape);const n=GC.n,wp=new Float64Array(3*n);
+  for(let i=0;i<n;i++){wp[3*i]=d.cp[3*i]+c[0];wp[3*i+1]=d.cp[3*i+1]+c[1];wp[3*i+2]=d.cp[3*i+2]+c[2];}
+  return {kind,shape,c:[...c],data:d,wp,x:new Float64Array(n),sigC:new Float64Array(n),sigF:new Float32Array(GF.n),
+          t:new Float32Array(GF.n),Q:0,smin:0,smax:0,key:'',lines:[],dots:null,gl:null};
+}
+function rebuildGeometry(){
+  geomVersion++;
+  const old=outerS;outerS=makeSurf('outer',state.outer,[0,0,0]);if(old)freeGL(old);
+  cavS.forEach(freeGL);
+  cavS=state.cavities.map(cv=>{const s=makeSurf('cav',cv.shape,cv.c);s.cv=cv;return s;});
+  [outerS,...cavS].forEach(uploadSurf);
+  buildProps();buildSheet();
+}
+function chargeWorld(cv){return add(cv.c,cv.qo);}
+function solveCavity(S){
+  const cv=S.cv,n=GC.n;
+  if(cv.q===0){S.x=new Float64Array(n);}
+  else{
+    const qp=chargeWorld(cv),rhs=new Float64Array(n);
+    for(let i=0;i<n;i++){const dx=S.wp[3*i]-qp[0],dy=S.wp[3*i+1]-qp[1],dz=S.wp[3*i+2]-qp[2];rhs[i]=-cv.q/Math.sqrt(dx*dx+dy*dy+dz*dz);}
+    S.x=cholSolve(S.data.L,n,rhs);
+  }
+}
+let V0=0, extW=null, extKey='';
+function sumQ(){return state.cavities.reduce((a,c)=>a+c.q,0);}
+function solveOuter(){
+  const S=outerS,d=S.data,n=GC.n;
+  const ek=state.ext.on?(state.ext.q+'|'+state.ext.p.join(',')+'|'+d.key):'off';
+  if(ek!==extKey){
+    extKey=ek;
+    if(state.ext.on&&state.ext.q!==0){
+      const rhs=new Float64Array(n),p=state.ext.p;
+      const X=sheetX(),pm=X===null?null:mirror(p,X);
+      for(let i=0;i<n;i++){const dx=S.wp[3*i]-p[0],dy=S.wp[3*i+1]-p[1],dz=S.wp[3*i+2]-p[2];rhs[i]=state.ext.q/Math.sqrt(dx*dx+dy*dy+dz*dz);
+        if(pm){const mx=S.wp[3*i]-pm[0],mz=S.wp[3*i+2]-pm[2];rhs[i]-=state.ext.q/Math.sqrt(mx*mx+dy*dy+mz*mz);}}
+      extW=cholSolve(d.L,n,rhs);
+    }else extW=null;
+  }
+  let Sw=0;if(extW)for(let i=0;i<n;i++)Sw+=extW[i];
+  const x=new Float64Array(n);
+  if(state.earthed){V0=0;}
+  else{const Qout=state.Q+sumQ();V0=(Qout+Sw)/d.Su;}
+  for(let i=0;i<n;i++)x[i]=V0*d.u[i]-(extW?extW[i]:0);
+  S.x=x;
+}
+function finishSurface(S){
+  const d=S.data,n=GC.n;let Q=0;
+  for(let i=0;i<n;i++){Q+=S.x[i];S.sigC[i]=S.x[i]/d.area[i]*SIGU;}
+  S.Q=Q;
+  const I=INTERP.idx,W=INTERP.w,F=S.sigF;let mn=Infinity,mx=-Infinity;
+  for(let v=0;v<GF.n;v++){
+    let s=0;for(let q=0;q<3;q++){const k=I[3*v+q];if(k>=0)s+=W[3*v+q]*S.sigC[k];}
+    F[v]=s;if(s<mn)mn=s;if(s>mx)mx=s;
+  }
+  S.smin=mn;S.smax=mx;
+}
+let sigScale=1, lastNet=null;
+function netCharge(){return outerS.Q+cavS.reduce((a,s)=>a+s.Q,0);}
+function solveAll(){
+  for(const S of cavS)solveCavity(S);
+  solveOuter();
+  for(const S of [outerS,...cavS])finishSurface(S);
+  solveSheet();
+  // colour scale
+  if(!state.view.lock||sigScale<=0){
+    // robust scale: 97th percentile of |σ| on each surface (sharp peaks saturate instead of washing out the rest)
+    let m=0;
+    for(const S of [outerS,...cavS]){const a=Float32Array.from(S.sigF,Math.abs).sort();m=Math.max(m,a[Math.floor(a.length*0.97)]);}
+    if(sheetGL){let s=0;for(const v of sheetSig)s=Math.max(s,Math.abs(v));m=Math.max(m,s);}
+    sigScale=m||1;
+  }
+  recolor();
+  // field lines / dots only where the solution changed
+  for(const S of cavS){
+    const cv=S.cv,k=[cv.q,cv.qo.map(v=>v.toFixed(4)),S.data.key,cv.c,geomVersion].join('|');
+    if(k!==S.key){S.key=k;S.lines=state.view.lines?cavityLines(S):[];S.dots=null;S._lk=state.view.lines;}
+    else if(S._lk!==state.view.lines){S.lines=state.view.lines?cavityLines(S):[];S._lk=state.view.lines;}
+  }
+  const ok=[V0.toFixed(6),state.earthed,extKey,geomVersion].join('|');
+  if(ok!==outerS.key||outerS._lk!==state.view.lines){outerS.key=ok;outerS._lk=state.view.lines;outerS.lines=state.view.lines?outerLines():[];outerS.dots=null;}
+  if(state.view.dots)for(const S of [outerS,...cavS])if(!S.dots)S.dots=sampleDots(S);
+  buildLineGL();buildDotGL();
+  // earth flow
+  const net=netCharge();
+  if(lastNet!==null&&state.earthed&&Math.abs(net-lastNet)>0.02)startFlow(net-lastNet);
+  lastNet=net;
+  updateReadouts();
+  dirty=true;
+}
+function sigT(s){
+  const M=sigScale;
+  if(state.view.log){const s0=M/200;const t=Math.log(1+Math.abs(s)/s0)/Math.log(1+M/s0);return Math.sign(s)*Math.min(t,1);}
+  return clamp(s/M,-1,1);
+}
+function sigFromT(t){const M=sigScale;if(state.view.log){const s0=M/200;return s0*(Math.exp(Math.abs(t)*Math.log(1+M/s0))-1)*Math.sign(t);}return t*M;}
+function recolor(){
+  for(const S of [outerS,...cavS]){for(let v=0;v<GF.n;v++)S.t[v]=sigT(S.sigF[v]);if(S.gl){gl.bindBuffer(gl.ARRAY_BUFFER,S.gl.t);gl.bufferData(gl.ARRAY_BUFFER,S.t,gl.DYNAMIC_DRAW);}}
+  if(sheetGL){const t=new Float32Array(sheetGL.nv);for(let i=0;i<sheetSig.length;i++)t[i]=sigT(sheetSig[i]);gl.bindBuffer(gl.ARRAY_BUFFER,sheetGL.t);gl.bufferData(gl.ARRAY_BUFFER,t,gl.DYNAMIC_DRAW);}
+  const f=v=>{const a=Math.abs(v);return (v<0?'−':'')+(a>=100?a.toFixed(0):a>=10?a.toFixed(1):a>=1?a.toFixed(2):a.toFixed(3));};
+  $('#lt0').textContent=f(-sigScale);$('#lt1').textContent=f(sigFromT(-0.5));
+  $('#lt3').textContent=f(sigFromT(0.5));$('#lt4').textContent=f(sigScale);
+  $('#lgmode').textContent=state.view.log?'signed log scale':'linear scale';
+}
+
+// ---------------------------------------------------------------- fields
+function nodeField(S,p,E){
+  const wp=S.wp,x=S.x,n=GC.n;let ex=0,ey=0,ez=0;const px=p[0],py=p[1],pz=p[2];
+  for(let i=0,k=0;i<n;i++,k+=3){const dx=px-wp[k],dy=py-wp[k+1],dz=pz-wp[k+2];const r2=dx*dx+dy*dy+dz*dz;const inv=x[i]/(r2*Math.sqrt(r2));ex+=dx*inv;ey+=dy*inv;ez+=dz*inv;}
+  E[0]+=ex;E[1]+=ey;E[2]+=ez;
+}
+function nodePot(S,p){const wp=S.wp,x=S.x;let v=0;for(let i=0,k=0;i<GC.n;i++,k+=3){const dx=p[0]-wp[k],dy=p[1]-wp[k+1],dz=p[2]-wp[k+2];v+=x[i]/Math.sqrt(dx*dx+dy*dy+dz*dz);}return v;}
+function pointField(q,qp,p,E){const dx=p[0]-qp[0],dy=p[1]-qp[1],dz=p[2]-qp[2];const r2=dx*dx+dy*dy+dz*dz;const inv=q/(r2*Math.sqrt(r2));E[0]+=dx*inv;E[1]+=dy*inv;E[2]+=dz*inv;}
+function cavField(S,p){const E=[0,0,0];pointField(S.cv.q,chargeWorld(S.cv),p,E);nodeField(S,p,E);return E;}
+// field of the sheet's induced charge = field of the mirror images of the outer-surface and external charges
+function imageField(p,E){
+  const X=sheetX();if(X===null)return;
+  const wp=outerS.wp,x=outerS.x,N=sheetN();let ex=0,ey=0,ez=0;
+  for(let i=0,k=0;i<GC.n;i++,k+=3){const h=wp[k]*N[0]+wp[k+2]*N[2]-X;const dx=p[0]-(wp[k]-2*h*N[0]),dy=p[1]-wp[k+1],dz=p[2]-(wp[k+2]-2*h*N[2]);const r2=dx*dx+dy*dy+dz*dz;const inv=-x[i]/(r2*Math.sqrt(r2));ex+=dx*inv;ey+=dy*inv;ez+=dz*inv;}
+  E[0]+=ex;E[1]+=ey;E[2]+=ez;
+  if(state.ext.on&&state.ext.q)pointField(-state.ext.q,mirror(state.ext.p,X),p,E);
+}
+function imagePot(p){
+  const X=sheetX();if(X===null)return 0;const wp=outerS.wp,x=outerS.x,N=sheetN();let v=0;
+  for(let i=0,k=0;i<GC.n;i++,k+=3){const h=wp[k]*N[0]+wp[k+2]*N[2]-X;const dx=p[0]-(wp[k]-2*h*N[0]),dy=p[1]-wp[k+1],dz=p[2]-(wp[k+2]-2*h*N[2]);v-=x[i]/Math.sqrt(dx*dx+dy*dy+dz*dz);}
+  if(state.ext.on&&state.ext.q)v-=state.ext.q/len(sub(p,mirror(state.ext.p,X)));
+  return v;
+}
+function outField(p){const E=[0,0,0];nodeField(outerS,p,E);if(state.ext.on&&state.ext.q)pointField(state.ext.q,state.ext.p,p,E);imageField(p,E);return E;}
+function totalField(p){const E=[0,0,0];for(const S of [outerS,...cavS])nodeField(S,p,E);for(const c of state.cavities)if(c.q)pointField(c.q,chargeWorld(c),p,E);if(state.ext.on&&state.ext.q)pointField(state.ext.q,state.ext.p,p,E);imageField(p,E);return E;}
+// induced charge density on the near face of the earthed sheet (nC/cm^2): σ = −Σ q h /(2π r³)
+function sheetPoint(y,u){const X=sheetX(),n=sheetN(),t=sheetT();return [n[0]*X+t[0]*u,y,n[2]*X+t[2]*u];}
+function sheetSigma(y,u){
+  const X=sheetX();if(X===null)return 0;const wp=outerS.wp,x=outerS.x,P=sheetPoint(y,u),n=sheetN();let s=0;
+  for(let i=0,k=0;i<GC.n;i++,k+=3){const h=X-(wp[k]*n[0]+wp[k+2]*n[2]);const dx=P[0]-wp[k],dy=P[1]-wp[k+1],dz=P[2]-wp[k+2];const r2=dx*dx+dy*dy+dz*dz;s-=x[i]*h/(r2*Math.sqrt(r2));}
+  if(state.ext.on&&state.ext.q){const Q=state.ext.p,h=X-dot(Q,n);const r=len(sub(P,Q));s-=state.ext.q*h/(r*r*r);}
+  return s/(2*Math.PI);
+}
+// sheet coordinates of a world point: [height y, tangential u, normal offset]
+function sheetCoords(p){const n=sheetN(),t=sheetT();return [p[1],dot(p,t),dot(p,n)-sheetX()];}
+
+function trace(p0,sgn,Ef,stop,h,maxN){
+  const pts=[p0];let p=p0;
+  for(let s=0;s<maxN;s++){
+    const hh=typeof h==='function'?h(p):h;
+    const E=Ef(p);const m=len(E);if(!(m>0))break;
+    const mid=add(p,scl(E,sgn*hh*0.5/m));const E2=Ef(mid);const m2=len(E2);if(!(m2>0))break;
+    const pn=add(p,scl(E2,sgn*hh/m2));
+    const r=stop(pn,p);if(r){if(r!==true)pts.push(r);return {pts,ended:true};}
+    pts.push(pn);p=pn;
+  }
+  return {pts,ended:false};
+}
+function fib(n){const out=[],ga=Math.PI*(3-Math.sqrt(5));for(let i=0;i<n;i++){const y=1-2*(i+0.5)/n,r=Math.sqrt(1-y*y),ph=i*ga;out.push([r*Math.cos(ph),y,r*Math.sin(ph)]);}return out;}
+function cavityLines(S){
+  const cv=S.cv;if(!cv.q)return [];
+  const n=Math.max(4,Math.round(Math.abs(cv.q)*LPN)),qp=chargeWorld(cv),sg=Math.sign(cv.q);
+  const a=Math.min(cv.shape.R,cv.shape.R*effS(cv.shape)),h=0.035*a,eps=Math.min(0.06*a,0.25);
+  const out=[];
+  for(const d of fib(n)){
+    const p0=add(qp,scl(d,eps));
+    const stop=(pn,p)=>{
+      if(rfrac(cv.shape,cv.c,pn)<1)return null;
+      let lo=p,hi=pn;for(let i=0;i<20;i++){const m=scl(add(lo,hi),0.5);if(rfrac(cv.shape,cv.c,m)<1)lo=m;else hi=m;}return lo;
+    };
+    const r=trace(p0,sg,p=>cavField(S,p),stop,h,600);
+    out.push({pts:[qp,...r.pts],dir:sg,arrowAt:0.5});
+  }
+  return out;
+}
+function outerLines(){
+  const S=outerS,d=S.data,Rm=d.maxR,Rmax=2.7*Rm,lines=[];
+  const h=p=>0.035*Rm*Math.max(1,len(p)/Rm);
+  const extOn=state.ext.on&&state.ext.q!==0,ep=state.ext.p;
+  const X=sheetX();
+  const SN=X===null?null:sheetN();
+  const hitSheet=(pn,p)=>{if(X===null)return null;const a=dot(p,SN)-X,b=dot(pn,SN)-X;if(b<0)return null;const f=a/(a-b);const q=add(p,scl(sub(pn,p),f));const c=sheetCoords(q);return Math.abs(c[1])<=sheetW()/2&&q[1]>=floorY&&q[1]<=sheetTop()?q:null;};
+  const stopC=(pn,p)=>{
+    const hs=hitSheet(pn,p);if(hs)return hs;
+    if(len(pn)>Rmax)return true;
+    if(rfrac(state.outer,[0,0,0],pn)<1)return true;
+    if(extOn&&len(sub(pn,ep))<0.35)return ep;
+    return null;
+  };
+  // seeds on the conductor, proportional to |σ|·area, separately for each sign
+  const nf=GF.n,F=S.sigF,fa=new Float64Array(nf);triAreas(d.fp,GF.tris,fa);
+  for(const sg of [1,-1]){
+    let tot=0;const cum=new Float64Array(nf);
+    for(let v=0;v<nf;v++){const s=F[v]*sg;tot+=s>0?s*fa[v]:0;cum[v]=tot;}
+    const Qs=tot/SIGU;const n=Math.round(Qs*LPN);if(n<1)continue;
+    for(let k=0;k<n;k++){
+      const target=(k+0.5)/n*tot;let lo=0,hi=nf-1;while(lo<hi){const m=(lo+hi)>>1;if(cum[m]<target)lo=m+1;else hi=m;}
+      const v=lo,ps=[d.fp[3*v],d.fp[3*v+1],d.fp[3*v+2]],nn=[d.fn[3*v],d.fn[3*v+1],d.fn[3*v+2]];
+      const p0=add(ps,scl(nn,0.6*d.spacing));
+      const r=trace(p0,sg,outField,stopC,h,500);
+      lines.push({pts:[ps,...r.pts],dir:sg,arrowAt:0.35,seed:ps});
+    }
+  }
+  if(extOn){
+    const n=Math.max(4,Math.round(Math.abs(state.ext.q)*LPN)),sg=Math.sign(state.ext.q);
+    for(const dd of fib(n)){
+      let hit=false;
+      const stop=(pn,p)=>{const hs=hitSheet(pn,p);if(hs)return hs;if(len(pn)>Rmax)return true;if(rfrac(state.outer,[0,0,0],pn)<1.0){hit=true;return true;}return null;};
+      const r=trace(add(ep,scl(dd,0.3)),sg,outField,stop,h,500);
+      if(!hit)lines.push({pts:[ep,...r.pts],dir:sg,arrowAt:0.5});
+    }
+  }
+  return lines;
+}
+function sampleDots(S){
+  const d=S.data,T=GF.tris,nt=T.length/3,F=S.sigF,c=S.c,inv=S.kind==='cav'?-1:1;
+  const rnd=mulberry(S.kind==='outer'?7:(13+cavS.indexOf(S)*31));
+  const pos=[],sgn=[];const off=0.05;
+  for(const sg of [1,-1]){
+    const cum=new Float64Array(nt);let tot=0;
+    for(let t=0;t<nt;t++){const s=(F[T[3*t]]+F[T[3*t+1]]+F[T[3*t+2]])/3*sg;tot+=s>0?s*d.ftri[t]:0;cum[t]=tot;}
+    const n=Math.min(2500,Math.round(tot/SIGU*DPN));
+    for(let k=0;k<n;k++){
+      const target=(k+rnd())/n*tot;let lo=0,hi=nt-1;while(lo<hi){const m=(lo+hi)>>1;if(cum[m]<target)lo=m+1;else hi=m;}
+      let a=rnd(),b=rnd();if(a+b>1){a=1-a;b=1-b;}
+      const i0=T[3*lo]*3,i1=T[3*lo+1]*3,i2=T[3*lo+2]*3;
+      for(let q=0;q<3;q++){
+        const p=d.fp[i0+q]+(d.fp[i1+q]-d.fp[i0+q])*a+(d.fp[i2+q]-d.fp[i0+q])*b;
+        const nn=(d.fn[i0+q]+d.fn[i1+q]+d.fn[i2+q])/3;
+        pos.push(p+c[q]+inv*nn*off);
+      }
+      sgn.push(sg);
+    }
+  }
+  return {pos,sgn};
+}
+
+// ---------------------------------------------------------------- physics checks
+function physicsChecks(){
+  const out=[];
+  // 1. Gauss: wall charge = -q
+  cavS.forEach(S=>{
+    const q=S.cv.q;
+    if(q===0){out.push({ok:Math.abs(S.Q)<1e-9,t:`Cavity ${S.cv.name} is empty → no charge on its wall`,s:`Q_wall = ${S.Q.toFixed(3)} nC, field inside = 0 (Faraday cage)`});}
+    else{const err=Math.abs(S.Q+q)/Math.abs(q)*100;out.push({ok:err<2,t:`Gauss's law, cavity ${S.cv.name}: Q_wall = −q`,s:`q = ${fmtQ(q)} nC → wall carries ${fmtQ(S.Q)} nC (error ${err.toFixed(2)}%)`});}
+  });
+  // 2. charge bookkeeping
+  const sq=sumQ();
+  if(!state.earthed)out.push({ok:Math.abs(outerS.Q-(state.Q+sq))<0.01*Math.max(1,Math.abs(state.Q)+Math.abs(sq)),t:'Outer surface: Q_outer = Q + Σq',s:`${fmtQ(state.Q)} + (${fmtQ(sq)}) = ${fmtQ(state.Q+sq)} nC; solver: ${fmtQ(outerS.Q)} nC`});
+  else out.push({ok:true,info:!(state.ext.on&&state.ext.q),t:'Earthed: V = 0',s:state.ext.on&&state.ext.q?`Outer surface holds only the charge induced by the external charge: ${fmtQ(outerS.Q)} nC`:`No external charge ⇒ outer surface charge = ${fmtQ(outerS.Q)} nC; net conductor charge = −Σq = ${fmtQ(netCharge())} nC`});
+  // 3. E = 0 inside metal (sample points away from all surfaces)
+  const rnd=mulberry(99),pts=[],Rm=outerS.data.maxR;const depth=Math.max(0.9,1.1*outerS.data.spacing);
+  for(let tries=0;tries<6000&&pts.length<24;tries++){
+    const p=[(rnd()*2-1)*Rm,(rnd()*2-1)*Rm,(rnd()*2-1)*Rm];
+    if(rdist(state.outer,[0,0,0],p)>-depth)continue;
+    if(state.cavities.some((c,i)=>rdist(c.shape,c.c,p)<Math.max(depth,1.2*cavS[i].data.spacing)))continue;
+    pts.push(p);
+  }
+  if(pts.length){
+    let worst=0;
+    for(const p of pts){
+      const E=totalField(p);let ref=0;
+      for(const S of [outerS,...cavS]){const e=[0,0,0];nodeField(S,p,e);ref+=len(e);}
+      for(const c of state.cavities)if(c.q){const e=[0,0,0];pointField(c.q,chargeWorld(c),p,e);ref+=len(e);}
+      if(state.ext.on&&state.ext.q){const e=[0,0,0];pointField(state.ext.q,state.ext.p,p,e);ref+=len(e);}
+      {const e=[0,0,0];imageField(p,e);ref+=len(e);}
+      if(ref>0)worst=Math.max(worst,len(E)/ref);
+    }
+    out.push({ok:worst<0.03,t:'Field inside the metal ≈ 0',s:`At ${pts.length} points inside the metal the fields of all charges cancel to within ${(worst*100).toFixed(2)}% of their separate sizes`});
+  }
+  // 4. equipotential: potential at the surfaces
+  let vmin=Infinity,vmax=-Infinity,scale=0;const rr=mulberry(5);
+  const surfs=[outerS,...cavS];
+  for(let k=0;k<40;k++){
+    const S=surfs[k%surfs.length],i=Math.floor(rr()*GC.n);
+    const p=[S.wp[3*i],S.wp[3*i+1],S.wp[3*i+2]],nn=S.kind==='outer'?1:-1;
+    // evaluate just inside the metal, half a patch spacing below the surface
+    const dir=nrm(sub(p,S.c));const pin=add(p,scl(dir,-nn*0.0+ (S.kind==='outer'?-1:1)*0.9*S.data.spacing));
+    let v=0,sc=0;for(const T of surfs){const t=nodePot(T,pin);v+=t;sc+=Math.abs(t);}
+    for(const c of state.cavities)if(c.q){const t=c.q/len(sub(pin,chargeWorld(c)));v+=t;sc+=Math.abs(t);}
+    if(state.ext.on&&state.ext.q){const t=state.ext.q/len(sub(pin,state.ext.p));v+=t;sc+=Math.abs(t);}
+    {const t=imagePot(pin);v+=t;sc+=Math.abs(t);}
+    vmin=Math.min(vmin,v);vmax=Math.max(vmax,v);scale=Math.max(scale,sc);
+  }
+  const spread=(vmax-vmin)/(scale||1);
+  out.push({ok:spread<0.03,t:'Whole conductor is one equipotential',s:`V = ${(V0*KV/1000).toFixed(3)} kV; spread across all surfaces ${(spread*100).toFixed(2)}% of the individual potentials`});
+  if(sheetX()!==null){
+    const tot=-(outerS.Q+(state.ext.on?state.ext.q:0));
+    out.push({ok:true,info:true,t:'Earthed metal sheet (V = 0)',s:`Its near face carries ${fmtQ(sheetQ)} nC within the drawn area. On a truly infinite sheet the total is −(Q_outer + q_ext) = ${fmtQ(tot)} nC. The far face carries no charge.`});
+  }
+  // 5. empty cavity check / shielding note
+  out.push({ok:true,info:true,t:'Shielding',s:'Move a charge inside a cavity: only that cavity wall changes. The outer surface and the outside field stay exactly the same (watch the outer field lines).'});
+  return out;
+}
+
+// ============================================================================ WebGL
+const cvs=document.getElementById('gl'),ov=document.getElementById('ov'),ctx=ov.getContext('2d');
+const gl=cvs.getContext('webgl',{antialias:true,alpha:false})||cvs.getContext('experimental-webgl');
+if(!gl){const e=document.getElementById('err');e.style.display='grid';e.textContent='WebGL is not available in this browser. Please open the file in a recent Chrome, Edge, Firefox or Safari.';return;}
+function compile(vs,fs){
+  const mk=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(o)+'\n'+s);return o;};
+  const p=gl.createProgram();gl.attachShader(p,mk(gl.VERTEX_SHADER,vs));gl.attachShader(p,mk(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+  const U={},A={};
+  return {p,u:n=>n in U?U[n]:(U[n]=gl.getUniformLocation(p,n)),a:n=>n in A?A[n]:(A[n]=gl.getAttribLocation(p,n))};
+}
+const CUT_GLSL=`
+uniform int uCut; uniform vec4 uCutP;
+bool removed(vec3 p){
+  if(uCut==1){float a=atan(p.z,p.x)-uCutP.x;a=mod(a+3.14159265,6.2831853)-3.14159265;return abs(a)<uCutP.y && p.y>uCutP.z;}
+  if(uCut==2){return dot(p.xz,vec2(cos(uCutP.x),sin(uCutP.x)))>uCutP.w;}
+  return false;
+}`;
+const ENV_GLSL=`
+vec3 env(vec3 r){
+  vec3 sky=mix(vec3(0.16,0.18,0.22),vec3(0.62,0.67,0.76),smoothstep(-0.05,0.9,r.y));
+  vec3 gnd=mix(vec3(0.05,0.05,0.06),vec3(0.13,0.13,0.15),smoothstep(-1.0,0.0,r.y));
+  vec3 c=r.y>0.0?sky:gnd;
+  c+=vec3(1.0,0.98,0.95)*1.6*pow(max(dot(r,normalize(vec3(-0.5,0.65,0.6))),0.0),70.0);
+  c+=vec3(0.85,0.92,1.0)*0.9*pow(max(dot(r,normalize(vec3(0.75,0.35,-0.45))),0.0),35.0);
+  c+=vec3(1.0,0.9,0.75)*0.35*pow(max(dot(r,normalize(vec3(0.1,0.2,0.98))),0.0),12.0);
+  return c;
+}`;
+const surfP=compile(`
+attribute vec3 aPos;attribute vec3 aNrm;attribute float aT;
+uniform mat4 uVP;varying vec3 vPos;varying vec3 vNrm;varying float vT;
+void main(){vPos=aPos;vNrm=aNrm;vT=aT;gl_Position=uVP*vec4(aPos,1.0);}`,
+`precision highp float;
+varying vec3 vPos;varying vec3 vNrm;varying float vT;
+uniform vec3 uCam;uniform float uHeat;uniform float uAlpha;uniform vec3 uMetal;uniform float uTwo;uniform float uNoCut;
+${CUT_GLSL}${ENV_GLSL}
+vec3 heat(float t){
+  vec3 n=vec3(0.80,0.80,0.80),r=vec3(0.86,0.12,0.10),r2=vec3(1.0,0.78,0.25),b=vec3(0.10,0.32,0.95),b2=vec3(0.35,0.95,1.0);
+  if(t>=0.0)return t<0.6?mix(n,r,t/0.6):mix(r,r2,(t-0.6)/0.4);
+  float s=-t;return s<0.6?mix(n,b,s/0.6):mix(b,b2,(s-0.6)/0.4);
+}
+void main(){
+  if(uNoCut<0.5&&removed(vPos))discard;
+  vec3 N=normalize(vNrm);
+  if(!gl_FrontFacing){
+    if(uTwo<0.5){
+      // cross-section of solid metal (seen through the cut-out)
+      vec2 fc=gl_FragCoord.xy;
+      float g=fract(sin(dot(floor(fc*0.5),vec2(12.9898,78.233)))*43758.5453);
+      float br=0.5+0.5*sin((fc.x+fc.y)*0.9);
+      vec3 c=vec3(0.47,0.48,0.50)*(0.95+0.05*g)*(0.97+0.03*br);
+      gl_FragColor=vec4(c,1.0);return;
+    }
+    N=-N;
+  }
+  vec3 V=normalize(uCam-vPos);vec3 R=reflect(-V,N);float ndv=max(dot(N,V),0.0);
+  vec3 L1=normalize(vec3(-0.5,0.8,0.6)),L2=normalize(vec3(0.7,0.3,-0.4));
+  float d=0.70*max(dot(N,L1),0.0)+0.30*max(dot(N,L2),0.0)+0.22;
+  float sp=pow(max(dot(N,normalize(L1+V)),0.0),90.0)*0.9+pow(max(dot(N,normalize(L2+V)),0.0),40.0)*0.25;
+  vec3 base=mix(uMetal,heat(vT),uHeat);
+  float metal=mix(0.85,0.35,uHeat);
+  float F=0.04+0.96*pow(1.0-ndv,5.0);
+  vec3 e=env(R);
+  vec3 col=base*d*(1.0-0.7*metal)+e*base*metal*0.95+e*F*0.30+vec3(sp);
+  gl_FragColor=vec4(col,uAlpha);
+}`);
+const propP=compile(`
+attribute vec3 aPos;attribute vec3 aNrm;attribute vec3 aCol;
+uniform mat4 uVP;uniform vec4 uXf;varying vec3 vPos;varying vec3 vNrm;varying vec3 vCol;
+void main(){vec3 p=aPos*uXf.w+uXf.xyz;vPos=p;vNrm=aNrm;vCol=aCol;gl_Position=uVP*vec4(p,1.0);}`,
+`precision highp float;varying vec3 vPos;varying vec3 vNrm;varying vec3 vCol;
+uniform vec3 uCam;uniform float uEmis;uniform float uSpec;uniform float uAlpha;
+${ENV_GLSL}
+void main(){vec3 N=normalize(vNrm);if(!gl_FrontFacing)N=-N;vec3 V=normalize(uCam-vPos);
+vec3 L=normalize(vec3(-0.5,0.8,0.6));float d=max(dot(N,L),0.0)*0.75+0.25;
+float sp=pow(max(dot(N,normalize(L+V)),0.0),60.0)*uSpec;float rim=pow(1.0-max(dot(N,V),0.0),3.0);
+vec3 e=env(reflect(-V,N));
+vec3 c=vCol*d+vCol*uEmis+sp+e*uSpec*0.25+rim*0.2*vCol;gl_FragColor=vec4(c,uAlpha);}`);
+const lineP=compile(`
+attribute vec3 aA;attribute vec3 aB;attribute float aEnd;attribute float aSide;attribute vec4 aCol;
+uniform mat4 uVP;uniform vec2 uRes;uniform float uW;varying vec4 vCol;
+void main(){vec4 a=uVP*vec4(aA,1.0),b=uVP*vec4(aB,1.0);vec4 c=aEnd<0.5?a:b;
+vec2 sa=a.xy/a.w*uRes,sb=b.xy/b.w*uRes;vec2 d=sb-sa;float l=length(d);d=l>1e-5?d/l:vec2(1.0,0.0);
+vec2 n=vec2(-d.y,d.x);c.xy+=n*aSide*uW/uRes*c.w;vCol=aCol;gl_Position=c;}`,
+`precision mediump float;varying vec4 vCol;void main(){gl_FragColor=vCol;}`);
+const dotP=compile(`
+attribute vec3 aPos;attribute float aSgn;uniform mat4 uVP;uniform float uSize;varying float vS;varying vec3 vP;
+void main(){vS=aSgn;vP=aPos;gl_Position=uVP*vec4(aPos,1.0);gl_PointSize=uSize*clamp(60.0/gl_Position.w,0.6,1.8);}`,
+`precision mediump float;varying float vS;varying vec3 vP;uniform float uUseCut;uniform float uGlyph;
+${CUT_GLSL}
+void main(){if(uUseCut>0.5&&removed(vP))discard;vec2 c=gl_PointCoord*2.0-1.0;float r=length(c);if(r>1.0)discard;
+vec3 col=vS>0.0?vec3(0.95,0.22,0.18):vec3(0.20,0.45,1.0);
+float bar=step(abs(c.y),0.17)*step(abs(c.x),0.58);float vb=vS>0.0?step(abs(c.x),0.17)*step(abs(c.y),0.58):0.0;
+float g=max(bar,vb)*uGlyph;col=mix(col,vec3(1.0),g);col*=1.0-0.35*smoothstep(0.75,1.0,r);gl_FragColor=vec4(col,1.0);}`);
+const glowP=compile(`
+attribute vec3 aPos;uniform mat4 uVP;uniform float uSize;void main(){gl_Position=uVP*vec4(aPos,1.0);gl_PointSize=uSize/gl_Position.w;}`,
+`precision mediump float;uniform vec3 uCol;void main(){vec2 c=gl_PointCoord*2.0-1.0;float r2=dot(c,c);if(r2>1.0)discard;gl_FragColor=vec4(uCol*exp(-r2*5.0)*0.9,1.0);}`);
+const bgP=compile(`attribute vec2 aP;varying vec2 vU;void main(){vU=aP;gl_Position=vec4(aP,0.999,1.0);}`,
+`precision mediump float;varying vec2 vU;void main(){float t=vU.y*0.5+0.5;vec3 c=mix(vec3(0.035,0.04,0.05),vec3(0.12,0.135,0.16),t);c*=1.0-0.25*dot(vU*0.7,vU*0.7);gl_FragColor=vec4(c,1.0);}`);
+const floorP=compile(`attribute vec2 aP;uniform mat4 uVP;uniform float uY;uniform float uS;varying vec2 vW;void main(){vW=aP*uS;gl_Position=uVP*vec4(vW.x,uY,vW.y,1.0);}`,
+`precision highp float;varying vec2 vW;uniform float uS;uniform float uSh;
+void main(){float d=length(vW)/uS;float a=smoothstep(1.0,0.25,d);
+vec2 g=abs(fract(vW/2.0)-0.5);float gl=1.0-smoothstep(0.0,0.03,min(g.x,g.y));
+vec3 c=vec3(0.10,0.11,0.13)+gl*0.035;float sh=exp(-dot(vW,vW)/(uSh*uSh));c*=1.0-0.75*sh;
+gl_FragColor=vec4(c,a*0.95);}`);
+
+function mkBuf(data,target=gl.ARRAY_BUFFER,usage=gl.STATIC_DRAW){const b=gl.createBuffer();gl.bindBuffer(target,b);gl.bufferData(target,data,usage);return b;}
+const quadBuf=mkBuf(new Float32Array([-1,-1,1,-1,-1,1,1,1]));
+const idxN=mkBuf(new Uint16Array(GF.tris),gl.ELEMENT_ARRAY_BUFFER);
+const flip=new Uint16Array(GF.tris.length);for(let t=0;t<GF.tris.length;t+=3){flip[t]=GF.tris[t];flip[t+1]=GF.tris[t+2];flip[t+2]=GF.tris[t+1];}
+const idxF=mkBuf(flip,gl.ELEMENT_ARRAY_BUFFER);
+function uploadSurf(S){
+  const d=S.data,n=GF.n,pos=new Float32Array(3*n),nn=new Float32Array(3*n),sg=S.kind==='cav'?-1:1;
+  for(let i=0;i<n;i++)for(let q=0;q<3;q++){pos[3*i+q]=d.fp[3*i+q]+S.c[q];nn[3*i+q]=sg*d.fn[3*i+q];}
+  S.gl={pos:mkBuf(pos),nrm:mkBuf(nn),t:mkBuf(S.t,gl.ARRAY_BUFFER,gl.DYNAMIC_DRAW)};
+}
+function freeGL(S){if(S&&S.gl){gl.deleteBuffer(S.gl.pos);gl.deleteBuffer(S.gl.nrm);gl.deleteBuffer(S.gl.t);S.gl=null;}}
+function attrib(P,name,buf,size){const l=P.a(name);if(l<0)return;gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,size,gl.FLOAT,false,0,0);}
+function disableAttribs(){for(let i=0;i<8;i++)gl.disableVertexAttribArray(i);}
+
+// --- simple meshes (props: stand, earth wire, switch, arrows, charges)
+function meshBuilder(){const P=[],N=[],C=[];return{P,N,C,
+  tri(a,b,c,col){const n=nrm(cross(sub(b,a),sub(c,a)));for(const v of [a,b,c]){P.push(...v);N.push(...n);C.push(...col);}},
+  cyl(a,b,r,col,seg=14,cap=true){
+    const ax=sub(b,a),L=len(ax);if(L<1e-6)return;const w=nrm(ax);const t0=Math.abs(w[1])<0.9?[0,1,0]:[1,0,0];
+    const u=nrm(cross(w,t0)),v=cross(w,u);
+    for(let i=0;i<seg;i++){
+      const a0=i/seg*2*Math.PI,a1=(i+1)/seg*2*Math.PI;
+      const d0=add(scl(u,Math.cos(a0)),scl(v,Math.sin(a0))),d1=add(scl(u,Math.cos(a1)),scl(v,Math.sin(a1)));
+      const p00=add(a,scl(d0,r)),p01=add(a,scl(d1,r)),p10=add(b,scl(d0,r)),p11=add(b,scl(d1,r));
+      for(const [p,n] of [[p00,d0],[p10,d0],[p11,d1],[p00,d0],[p11,d1],[p01,d1]]){P.push(...p);N.push(...n);C.push(...col);}
+      if(cap){this.tri(b,p10,p11,col);this.tri(a,p01,p00,col);}
+    }
+  },
+  cone(base,tip,r,col,seg=10){
+    const w=nrm(sub(tip,base)),t0=Math.abs(w[1])<0.9?[0,1,0]:[1,0,0],u=nrm(cross(w,t0)),v=cross(w,u);
+    for(let i=0;i<seg;i++){const a0=i/seg*2*Math.PI,a1=(i+1)/seg*2*Math.PI;
+      const p0=add(base,add(scl(u,r*Math.cos(a0)),scl(v,r*Math.sin(a0)))),p1=add(base,add(scl(u,r*Math.cos(a1)),scl(v,r*Math.sin(a1))));
+      this.tri(p0,p1,tip,col);this.tri(base,p1,p0,col);}
+  },
+  box(c,h,col){const [x,y,z]=c,[a,b,d]=h;const V=[[x-a,y-b,z-d],[x+a,y-b,z-d],[x+a,y+b,z-d],[x-a,y+b,z-d],[x-a,y-b,z+d],[x+a,y-b,z+d],[x+a,y+b,z+d],[x-a,y+b,z+d]];
+    for(const f of [[0,3,2,1],[4,5,6,7],[0,1,5,4],[3,7,6,2],[0,4,7,3],[1,2,6,5]]){this.tri(V[f[0]],V[f[1]],V[f[2]],col);this.tri(V[f[0]],V[f[2]],V[f[3]],col);}},
+  sphere(c,r,col,a=18,b=12){for(let i=0;i<b;i++)for(let j=0;j<a;j++){
+    const f=(ii,jj)=>{const th=ii/b*Math.PI,ph=jj/a*2*Math.PI;return [Math.sin(th)*Math.cos(ph),Math.cos(th),Math.sin(th)*Math.sin(ph)];};
+    const q=[f(i,j),f(i+1,j),f(i+1,j+1),f(i,j+1)];
+    for(const k of [0,1,2,0,2,3]){const d=q[k];P.push(c[0]+d[0]*r,c[1]+d[1]*r,c[2]+d[2]*r);N.push(...d);C.push(...col);}}},
+  gl(){return{pos:mkBuf(new Float32Array(P)),nrm:mkBuf(new Float32Array(N)),col:mkBuf(new Float32Array(C)),n:P.length/3};}
+};}
+const sphereMesh=(()=>{const m=meshBuilder();m.sphere([0,0,0],1,[1,1,1],28,18);return m.gl();})();
+let props=null,floorY=-16,wirePath=[];
+function freeMesh(m){if(m){gl.deleteBuffer(m.pos);gl.deleteBuffer(m.nrm);gl.deleteBuffer(m.col);}}
+function buildProps(){
+  freeMesh(props);
+  const sh=state.outer,yb=-rBase(sh.type,0,-1,0,sh.R)*effS(sh);
+  floorY=yb-7;
+  const m=meshBuilder();
+  const ivory=[0.86,0.80,0.66],base=[0.12,0.12,0.13],cu=[0.80,0.45,0.22],dark=[0.2,0.2,0.22],green=[0.25,0.55,0.32];
+  m.cyl([0,floorY,0],[0,floorY+0.8,0],4.2,base,40);
+  m.cyl([0,floorY+0.8,0],[0,yb+0.5,0],0.75,ivory,24);
+  // earthing lead
+  const u=nrm([-0.62,-0.62,0.48]);const A=relPoint(sh,...nrm([u[0],u[1]/effS(sh),u[2]]));
+  const B=add(A,scl(nrm([A[0],0,A[2]]),1.6)),Cc=[B[0],floorY+4,B[2]],P=add(Cc,[-2.6,0,0]),Qc=add(P,[-3,0,0]);
+  const E0=[Qc[0],floorY+1.6,Qc[2]];
+  const r=0.13;
+  m.sphere(A,0.32,cu,12,8);
+  m.cyl(A,B,r,cu,8);m.cyl(B,Cc,r,cu,8);m.cyl(Cc,P,r,cu,8);m.sphere(B,r,cu,8,6);m.sphere(Cc,r,cu,8,6);
+  // switch: pivot + blade + contact
+  m.box(add(P,[0,-0.5,0]),[0.35,0.5,0.35],dark);m.box(add(Qc,[0,-0.5,0]),[0.35,0.5,0.35],dark);
+  m.box([P[0]-1.5,floorY+1.75,P[2]],[2.4,0.25,0.9],[0.15,0.15,0.17]);
+  m.cyl(add(Qc,[0,-1,0]),[Qc[0],floorY+2,Qc[2]],0.2,dark,8);
+  const ang=state.earthed?0:0.62;const tip=add(P,[-3*Math.cos(ang),3*Math.sin(ang),0]);
+  m.cyl(P,tip,0.17,state.earthed?[0.85,0.75,0.35]:[0.75,0.7,0.6],8);m.sphere(tip,0.24,dark,8,6);
+  m.cyl(Qc,E0,r,green,8);
+  m.box([E0[0],E0[1],E0[2]],[1.6,0.14,0.14],green);m.box([E0[0],E0[1]-0.55,E0[2]],[1.05,0.14,0.14],green);m.box([E0[0],E0[1]-1.1,E0[2]],[0.5,0.14,0.14],green);
+  props=m.gl();
+  wirePath=[A,B,Cc,P,Qc,E0];
+  earthLabel=E0;
+}
+let earthLabel=[0,0,0];
+function sheetW(){return 5*state.outer.R;}
+function sheetTop(){return 1.7*state.outer.R;}
+let sheetGL=null,sheetSig=null,sheetQ=0,sheetKey='',sheetGrid=null;
+const SNY=56,SNZ=70;
+function buildSheet(){
+  if(sheetGL){gl.deleteBuffer(sheetGL.pos);gl.deleteBuffer(sheetGL.nrm);gl.deleteBuffer(sheetGL.t);gl.deleteBuffer(sheetGL.idx);sheetGL=null;}
+  const X=sheetX();if(X===null)return;
+  const T=state.sheet.T,W=sheetW(),y0=floorY,y1=sheetTop();
+  const P=[],N=[],I=[];
+  const ys=[],zs=[];for(let i=0;i<SNY;i++)ys.push(y0+(y1-y0)*i/(SNY-1));for(let j=0;j<SNZ;j++)zs.push(-W/2+W*j/(SNZ-1));
+  const n=sheetN(),tg=sheetT(),at=(off,y,u)=>[n[0]*off+tg[0]*u,y,n[2]*off+tg[2]*u];
+  for(let i=0;i<SNY;i++)for(let j=0;j<SNZ;j++){P.push(...at(X,ys[i],zs[j]));N.push(-n[0],0,-n[2]);}
+  for(let i=0;i<SNY-1;i++)for(let j=0;j<SNZ-1;j++){const a=i*SNZ+j,b=a+SNZ,c=a+1,d=b+1;
+    const pa=P.slice(3*a,3*a+3),pb=P.slice(3*b,3*b+3),pc=P.slice(3*c,3*c+3);
+    if(dot(cross(sub(pc,pa),sub(pb,pa)),[-n[0],0,-n[2]])>0)I.push(a,c,b,c,d,b);else I.push(a,b,c,c,b,d);}
+  const quad=(v,n)=>{const b=P.length/3;for(const q of v){P.push(...q);N.push(...n);}
+    const e1=sub(v[1],v[0]),e2=sub(v[2],v[0]);if(dot(cross(e1,e2),n)>0)I.push(b,b+1,b+2,b,b+2,b+3);else I.push(b,b+2,b+1,b,b+3,b+2);};
+  const X1=X+T,za=-W/2,zb=W/2;
+  quad([at(X1,y0,za),at(X1,y1,za),at(X1,y1,zb),at(X1,y0,zb)],n);
+  quad([at(X,y1,za),at(X1,y1,za),at(X1,y1,zb),at(X,y1,zb)],[0,1,0]);
+  quad([at(X,y0,za),at(X1,y0,za),at(X1,y1,za),at(X,y1,za)],scl(tg,-1));
+  quad([at(X,y0,zb),at(X1,y0,zb),at(X1,y1,zb),at(X,y1,zb)],tg);
+  const nv=P.length/3;
+  sheetGrid={ys,zs};sheetSig=new Float32Array(SNY*SNZ);
+  sheetGL={pos:mkBuf(new Float32Array(P)),nrm:mkBuf(new Float32Array(N)),t:mkBuf(new Float32Array(nv),gl.ARRAY_BUFFER,gl.DYNAMIC_DRAW),idx:mkBuf(new Uint16Array(I),gl.ELEMENT_ARRAY_BUFFER),ni:I.length,nv};
+  sheetKey='';
+}
+function solveSheet(){
+  if(!sheetGL){sheetQ=0;return;}
+  const k=[V0,extKey,geomVersion,outerS.Q,state.sheet.az].join('|');if(k===sheetKey)return;sheetKey=k;
+  const {ys,zs}=sheetGrid;let q=0;
+  for(let i=0;i<SNY;i++)for(let j=0;j<SNZ;j++)sheetSig[i*SNZ+j]=sheetSigma(ys[i],zs[j])*SIGU;
+  const dy=ys[1]-ys[0],dz=zs[1]-zs[0];
+  for(let i=0;i<SNY-1;i++)for(let j=0;j<SNZ-1;j++){const a=i*SNZ+j;q+=(sheetSig[a]+sheetSig[a+1]+sheetSig[a+SNZ]+sheetSig[a+SNZ+1])/4*dy*dz/SIGU;}
+  sheetQ=q;
+}
+let lineGL=null,arrowGL=null,dotGL=null;
+function cutState(){
+  const v=state.view;
+  if(v.cut==='wedge')return{mode:1,p:[v.cutAz*Math.PI/180,v.cutSize*Math.PI/360,v.cutY*outerS.data.maxR*1.05,0]};
+  if(v.cut==='slice'){const R=outerS.data.maxR;return{mode:2,p:[v.cutAz*Math.PI/180,0,0,R*(1-2*v.cutSize/100)]};}
+  return{mode:0,p:[0,0,0,0]};
+}
+function removedJS(p){
+  const c=cutState();
+  if(c.mode===1){let a=Math.atan2(p[2],p[0])-c.p[0];a=((a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return Math.abs(a)<c.p[1]&&p[1]>c.p[2];}
+  if(c.mode===2)return p[0]*Math.cos(c.p[0])+p[2]*Math.sin(c.p[0])>c.p[3];
+  return false;
+}
+function buildLineGL(){
+  [lineGL,arrowGL].forEach(b=>{if(b){for(const k in b)if(b[k]instanceof WebGLBuffer)gl.deleteBuffer(b[k]);}});
+  lineGL=arrowGL=null;
+  if(!state.view.lines)return;
+  const A=[],B=[],E=[],Sd=[],C=[];const am=meshBuilder();
+  const all=[...cavS.flatMap(s=>s.lines.map(l=>({l,inner:true}))),...outerS.lines.map(l=>({l,inner:false}))];
+  const sz=Math.min(1.1,outerS.data.maxR/10);
+  for(const {l,inner} of all){
+    if(!inner&&l.seed&&removedJS(l.seed))continue;
+    const p=l.pts;if(p.length<2)continue;
+    const col=inner?[1.0,0.84,0.42,0.95]:[1.0,0.80,0.40,0.85];
+    for(let i=0;i<p.length-1;i++){
+      for(const [e,s] of [[0,-1],[0,1],[1,1],[0,-1],[1,1],[1,-1]]){A.push(...p[i]);B.push(...p[i+1]);E.push(e);Sd.push(s);C.push(...col);}
+    }
+    // arrow at fraction of arc length
+    let tot=0;const seg=[];for(let i=0;i<p.length-1;i++){const d=len(sub(p[i+1],p[i]));seg.push(d);tot+=d;}
+    let target=tot*l.arrowAt,acc=0;
+    if(!inner)target=Math.min(tot*0.6,3.5*sz+0.0);
+    for(let i=0;i<seg.length;i++){if(acc+seg[i]>=target){const f=(target-acc)/seg[i];const pc=add(p[i],scl(sub(p[i+1],p[i]),f));
+      const dir=scl(nrm(sub(p[i+1],p[i])),l.dir);const al=inner?0.42:0.6*sz,ar=inner?0.15:0.22*sz;
+      am.cone(sub(pc,scl(dir,al*0.5)),add(pc,scl(dir,al*0.5)),ar,[1.0,0.80,0.35]);break;}acc+=seg[i];}
+  }
+  if(!A.length)return;
+  lineGL={a:mkBuf(new Float32Array(A)),b:mkBuf(new Float32Array(B)),e:mkBuf(new Float32Array(E)),s:mkBuf(new Float32Array(Sd)),c:mkBuf(new Float32Array(C)),n:A.length/3};
+  arrowGL=am.P.length?am.gl():null;
+}
+function buildDotGL(){
+  if(dotGL){gl.deleteBuffer(dotGL.p);gl.deleteBuffer(dotGL.s);dotGL=null;}
+  if(!state.view.dots)return;
+  const P=[],Sg=[];for(const S of [outerS,...cavS])if(S.dots){P.push(...S.dots.pos);Sg.push(...S.dots.sgn);}
+  if(!P.length)return;
+  dotGL={p:mkBuf(new Float32Array(P)),s:mkBuf(new Float32Array(Sg)),n:Sg.length};
+}
+
+// ---------------------------------------------------------------- camera
+const cam={theta:0.55,phi:0.33,dist:57,target:[0,-5.5,0],fov:38*Math.PI/180};
+let VP=null,eye=[0,0,0],W=1,H=1,dpr=1,dirty=true;
+function persp(f,a,n,fa){const t=1/Math.tan(f/2);return [t/a,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0];}
+function lookAt(e,c,u){const z=nrm(sub(e,c)),x=nrm(cross(u,z)),y=cross(z,x);return [x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1];}
+function mul(a,b){const o=new Float32Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s;}return o;}
+function updateCam(){
+  eye=add(cam.target,[cam.dist*Math.cos(cam.phi)*Math.sin(cam.theta),cam.dist*Math.sin(cam.phi),cam.dist*Math.cos(cam.phi)*Math.cos(cam.theta)]);
+  VP=mul(persp(cam.fov,W/H,0.5,600),lookAt(eye,cam.target,[0,1,0]));
+}
+function project(p){const m=VP;const x=m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],y=m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],w=m[3]*p[0]+m[7]*p[1]+m[11]*p[2]+m[15];return{x:(x/w*0.5+0.5)*W,y:(0.5-y/w*0.5)*H,w};}
+function camBasis(){const f=nrm(sub(cam.target,eye)),r=nrm(cross(f,[0,1,0])),u=cross(r,f);return{f,r,u};}
+function rayAt(px,py){const {f,r,u}=camBasis();const t=Math.tan(cam.fov/2);const x=(px/W*2-1)*t*W/H,y=(1-py/H*2)*t;return{o:eye,d:nrm(add(f,add(scl(r,x),scl(u,y))))};}
+function resize(){
+  const r=cvs.getBoundingClientRect();dpr=Math.min(window.devicePixelRatio||1,2);
+  const w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));
+  if(w!==W||h!==H||cvs.width!==Math.round(w*dpr)){W=w;H=h;cvs.width=Math.round(w*dpr);cvs.height=Math.round(h*dpr);ov.width=cvs.width;ov.height=cvs.height;dirty=true;}
+}
+
+// ---------------------------------------------------------------- render
+function chargeRadius(q){return 0.28+0.16*Math.cbrt(Math.abs(q));}
+function charges(){
+  const L=[];state.cavities.forEach((c,i)=>{if(c.q)L.push({q:c.q,p:chargeWorld(c),cav:i,label:c.name});});
+  if(state.ext.on&&state.ext.q)L.push({q:state.ext.q,p:state.ext.p,cav:-1,label:'ext'});return L;
+}
+function drawSurface(S,alpha,two){
+  const P=surfP,c=cutState();
+  gl.uniform1f(P.u('uAlpha'),alpha);gl.uniform1f(P.u('uTwo'),two?1:0);
+  gl.uniform3fv(P.u('uMetal'),S.kind==='outer'?[0.80,0.81,0.83]:[0.74,0.72,0.69]);
+  attrib(P,'aPos',S.gl.pos,3);attrib(P,'aNrm',S.gl.nrm,3);attrib(P,'aT',S.gl.t,1);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,S.kind==='cav'?idxF:idxN);
+  gl.drawElements(gl.TRIANGLES,GF.tris.length,gl.UNSIGNED_SHORT,0);
+}
+function setCut(P){const c=cutState();gl.uniform1i(P.u('uCut'),c.mode);gl.uniform4fv(P.u('uCutP'),c.p);}
+function drawProp(m,xf,emis,spec,alpha=1){
+  const P=propP;gl.useProgram(P.p);disableAttribs();
+  gl.uniformMatrix4fv(P.u('uVP'),false,VP);gl.uniform3fv(P.u('uCam'),eye);gl.uniform4fv(P.u('uXf'),xf);
+  gl.uniform1f(P.u('uEmis'),emis);gl.uniform1f(P.u('uSpec'),spec);gl.uniform1f(P.u('uAlpha'),alpha);
+  attrib(P,'aPos',m.pos,3);attrib(P,'aNrm',m.nrm,3);
+  if(m.col)attrib(P,'aCol',m.col,3);
+  gl.drawArrays(gl.TRIANGLES,0,m.n);
+}
+let flow=null;
+function render(now){
+  resize();updateCam();
+  gl.viewport(0,0,cvs.width,cvs.height);
+  gl.clearColor(0.05,0.06,0.07,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  disableAttribs();
+  // background
+  gl.disable(gl.DEPTH_TEST);gl.useProgram(bgP.p);attrib(bgP,'aP',quadBuf,2);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);
+  // floor
+  gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  disableAttribs();gl.useProgram(floorP.p);gl.uniformMatrix4fv(floorP.u('uVP'),false,VP);gl.uniform1f(floorP.u('uY'),floorY);
+  gl.uniform1f(floorP.u('uS'),outerS.data.maxR*3.2);gl.uniform1f(floorP.u('uSh'),outerS.data.maxR*0.75);attrib(floorP,'aP',quadBuf,2);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  gl.depthMask(true);gl.disable(gl.BLEND);
+  // props
+  drawProp(props,[0,0,0,1],0.0,0.5);
+  // charges
+  const CH=charges();
+  for(const c of CH){
+    const col=c.q>0?[0.95,0.22,0.16]:[0.18,0.42,1.0];
+    const P=propP;gl.useProgram(P.p);
+    gl.disableVertexAttribArray(P.a('aCol'));gl.vertexAttrib3f(P.a('aCol'),col[0],col[1],col[2]);
+    drawProp({pos:sphereMesh.pos,nrm:sphereMesh.nrm,n:sphereMesh.n},[c.p[0],c.p[1],c.p[2],chargeRadius(c.q)],0.55,0.9);
+  }
+  // conductor
+  const xray=state.view.opacity<0.999;
+  gl.useProgram(surfP.p);disableAttribs();
+  gl.uniformMatrix4fv(surfP.u('uVP'),false,VP);gl.uniform3fv(surfP.u('uCam'),eye);gl.uniform1f(surfP.u('uHeat'),state.view.heat?1:0);setCut(surfP);
+  gl.uniform1f(surfP.u('uNoCut'),0);
+  if(!xray){for(const S of [...cavS,outerS])drawSurface(S,1,false);}
+  if(sheetGL){
+    gl.uniform1f(surfP.u('uNoCut'),1);gl.uniform1f(surfP.u('uAlpha'),1);gl.uniform1f(surfP.u('uTwo'),1);gl.uniform3fv(surfP.u('uMetal'),[0.72,0.74,0.77]);
+    attrib(surfP,'aPos',sheetGL.pos,3);attrib(surfP,'aNrm',sheetGL.nrm,3);attrib(surfP,'aT',sheetGL.t,1);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,sheetGL.idx);gl.drawElements(gl.TRIANGLES,sheetGL.ni,gl.UNSIGNED_SHORT,0);
+    gl.uniform1f(surfP.u('uNoCut'),0);
+  }
+  // dots
+  if(dotGL){
+    gl.useProgram(dotP.p);disableAttribs();gl.uniformMatrix4fv(dotP.u('uVP'),false,VP);setCut(dotP);gl.uniform1f(dotP.u('uUseCut'),1);gl.uniform1f(dotP.u('uGlyph'),1);
+    gl.uniform1f(dotP.u('uSize'),11*dpr);attrib(dotP,'aPos',dotGL.p,3);attrib(dotP,'aSgn',dotGL.s,1);gl.drawArrays(gl.POINTS,0,dotGL.n);
+  }
+  // field lines
+  if(lineGL){
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(lineP.p);disableAttribs();gl.uniformMatrix4fv(lineP.u('uVP'),false,VP);gl.uniform2f(lineP.u('uRes'),cvs.width,cvs.height);gl.uniform1f(lineP.u('uW'),1.7*dpr);
+    attrib(lineP,'aA',lineGL.a,3);attrib(lineP,'aB',lineGL.b,3);attrib(lineP,'aEnd',lineGL.e,1);attrib(lineP,'aSide',lineGL.s,1);attrib(lineP,'aCol',lineGL.c,4);
+    gl.drawArrays(gl.TRIANGLES,0,lineGL.n);gl.disable(gl.BLEND);
+    if(arrowGL)drawProp(arrowGL,[0,0,0,1],0.6,0.2);
+  }
+  // glow around charges
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.depthMask(false);
+  gl.useProgram(glowP.p);disableAttribs();gl.uniformMatrix4fv(glowP.u('uVP'),false,VP);
+  for(const c of CH){
+    const b=mkTmp(new Float32Array(c.p));attrib(glowP,'aPos',b,3);
+    gl.uniform1f(glowP.u('uSize'),chargeRadius(c.q)*7*H*dpr/(2*Math.tan(cam.fov/2)));
+    gl.uniform3fv(glowP.u('uCol'),c.q>0?[0.6,0.12,0.06]:[0.08,0.2,0.65]);gl.drawArrays(gl.POINTS,0,1);
+  }
+  gl.depthMask(true);gl.disable(gl.BLEND);
+  // translucent conductor (x-ray)
+  if(xray){
+    gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    gl.useProgram(surfP.p);disableAttribs();
+    for(const S of cavS)drawSurface(S,Math.min(0.9,0.35+state.view.opacity),true);
+    gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);drawSurface(outerS,state.view.opacity,false);gl.disable(gl.CULL_FACE);
+    gl.depthMask(true);gl.disable(gl.BLEND);
+  }
+  // earth current animation
+  if(flow){
+    const t=(now-flow.t0)/1800;
+    if(t>1){flow=null;setTimeout(()=>{$('#flowmsg').style.display='none';},2500);}
+    else{
+      const pts=[],sg=[];const segs=[];let tot=0;for(let i=0;i<wirePath.length-1;i++){const d=len(sub(wirePath[i+1],wirePath[i]));segs.push(d);tot+=d;}
+      for(let k=0;k<16;k++){let s=((k/16+t*1.6)%1);if(flow.toConductor)s=1-s;let target=s*tot,acc=0;
+        for(let i=0;i<segs.length;i++){if(acc+segs[i]>=target){pts.push(...add(wirePath[i],scl(sub(wirePath[i+1],wirePath[i]),(target-acc)/segs[i])));sg.push(-1);break;}acc+=segs[i];}}
+      gl.useProgram(dotP.p);disableAttribs();gl.uniformMatrix4fv(dotP.u('uVP'),false,VP);setCut(dotP);gl.uniform1f(dotP.u('uUseCut'),0);gl.uniform1f(dotP.u('uGlyph'),1);gl.uniform1f(dotP.u('uSize'),12*dpr);
+      gl.disable(gl.DEPTH_TEST);attrib(dotP,'aPos',mkTmp(new Float32Array(pts)),3);attrib(dotP,'aSgn',mkTmp(new Float32Array(sg),1),1);gl.drawArrays(gl.POINTS,0,sg.length);gl.enable(gl.DEPTH_TEST);
+    }
+  }
+  drawOverlay(CH);
+}
+const tmpBufs=[];let tmpI=0;
+function mkTmp(data,slot=0){const k=(tmpI++)%24;if(!tmpBufs[k])tmpBufs[k]=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,tmpBufs[k]);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);return tmpBufs[k];}
+function pill(x,y,text,bg,fg,alpha=1){
+  ctx.globalAlpha=alpha;ctx.font=`600 ${12*dpr}px system-ui,sans-serif`;const w=ctx.measureText(text).width+12*dpr,h=19*dpr;
+  ctx.fillStyle=bg;const r=6*dpr;ctx.beginPath();ctx.roundRect?ctx.roundRect(x-w/2,y-h/2,w,h,r):ctx.rect(x-w/2,y-h/2,w,h);ctx.fill();
+  ctx.fillStyle=fg;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,x,y+0.5*dpr);ctx.globalAlpha=1;
+}
+function drawOverlay(CH){
+  ctx.clearRect(0,0,ov.width,ov.height);
+  if(!state.view.labels)return;
+  for(const c of CH){
+    const pr=project(c.p);if(pr.w<=0)continue;const vis=!occluded(c.p);
+    pill(pr.x*dpr,(pr.y-22)*dpr,(c.q>0?'+':'−')+Math.abs(c.q).toFixed(1)+' nC',c.q>0?'rgba(150,30,25,.92)':'rgba(25,60,150,.92)','#fff',vis?1:0.45);
+  }
+  cavS.forEach(S=>{
+    const top=add(S.c,[0,S.data.maxR*0.0+rBase(S.shape.type,0,1,0,S.shape.R)*effS(S.shape)+0.2,0]);
+    const pr=project(top);if(pr.w<=0)return;
+    const vis=!occluded(top);
+    pill(pr.x*dpr,(pr.y-12)*dpr,`Wall ${S.cv.name}: ${fmtQ(S.Q)} nC`,'rgba(12,16,22,.85)','#e7eaf0',vis?0.95:0.4);
+  });
+  const op=relPoint(state.outer,...nrm([-0.55,0.75,0.25]));const pr=project(op);
+  pill((pr.x-40)*dpr,(pr.y-14)*dpr,`Outer surface: ${fmtQ(outerS.Q)} nC`,'rgba(12,16,22,.85)','#e7eaf0',1);
+  if(sheetGL){const ps=project(sheetPoint(sheetTop()+0.6,0));if(ps.w>0)pill(ps.x*dpr,(ps.y-10)*dpr,`Earthed metal sheet: ${fmtQ(sheetQ)} nC (shown area)`,'rgba(12,16,22,.85)','#e7eaf0',0.95);}
+  const pe=project(earthLabel);pill(pe.x*dpr,(pe.y+26)*dpr,state.earthed?'Earthed (V = 0)':'Earth switch open','rgba(12,16,22,.85)',state.earthed?'#7ee2a8':'#c9cfda',0.95);
+}
+// ---------------------------------------------------------------- picking (ray-march the implicit solid)
+function solidAt(p){
+  if(removedJS(p))return false;
+  if(rfrac(state.outer,[0,0,0],p)>1)return false;
+  for(const c of state.cavities)if(rfrac(c.shape,c.c,p)<1)return false;
+  return true;
+}
+function marchRay(o,d,tmaxLimit){
+  const Rb=outerS.data.maxR*1.02;const b=dot(o,d),cc=dot(o,o)-Rb*Rb,disc=b*b-cc;if(disc<0)return null;
+  const sq=Math.sqrt(disc);let t0=Math.max(0,-b-sq),t1=-b+sq;if(tmaxLimit!==undefined)t1=Math.min(t1,tmaxLimit);
+  const step=0.05;
+  for(let t=t0;t<=t1;t+=step){const p=add(o,scl(d,t));if(solidAt(p)){let lo=t-step,hi=t;for(let i=0;i<14;i++){const m=(lo+hi)/2;if(solidAt(add(o,scl(d,m))))hi=m;else lo=m;}return{t:hi,p:add(o,scl(d,hi))};}}
+  return null;
+}
+function occluded(p){const d=sub(p,eye),L=len(d);const h=marchRay(eye,scl(d,1/L),L-0.05);return !!h;}
+function classifyHit(p){
+  let best={kind:'cut',d:0.12};
+  const dO=Math.abs(rdist(state.outer,[0,0,0],p));if(dO<best.d)best={kind:'outer',d:dO,S:outerS};
+  cavS.forEach(S=>{const dd=Math.abs(rdist(S.shape,S.c,p));if(dd<best.d)best={kind:'cav',d:dd,S};});
+  return best;
+}
+function sigmaAt(S,p){
+  const s=effS(S.shape),q=nrm([p[0]-S.c[0],(p[1]-S.c[1])/s,p[2]-S.c[2]]);let bi=0,bd=-2;
+  for(let i=0;i<GF.n;i++){const v=GF.dir[3*i]*q[0]+GF.dir[3*i+1]*q[1]+GF.dir[3*i+2]*q[2];if(v>bd){bd=v;bi=i;}}
+  return S.sigF[bi];
+}
+function pickCharge(x,y){
+  let best=null,bd=1e9;
+  for(const c of charges()){const pr=project(c.p);if(pr.w<=0)continue;const rpx=chargeRadius(c.q)*H/(2*Math.tan(cam.fov/2))/pr.w;const d=Math.hypot(pr.x-x,pr.y-y);if(d<Math.max(16,rpx+8)&&d<bd){bd=d;best=c;}}
+  return best;
+}
+// ---------------------------------------------------------------- formatting & readouts
+const $=s=>document.querySelector(s);
+function fmtQ(q){const a=Math.abs(q);const s=a<0.005?'0.00':a.toFixed(2);return (q<-0.0049?'−':q>0.0049?'+':'')+s;}
+function fmtS(s){const a=Math.abs(s);const t=a>=100?a.toFixed(0):a>=10?a.toFixed(1):a>=1?a.toFixed(2):a>=0.01?a.toFixed(3):a.toExponential(1);return (s<0?'−':'')+t;}
+function cls(v){return v>1e-9?'pos':v<-1e-9?'neg':'';}
+function updateReadouts(){
+  const rt=$('#readout');if(!rt)return;
+  let h='<tr><th>Surface</th><th>Charge (nC)</th><th>σ min</th><th>σ max</th></tr>';
+  cavS.forEach(S=>{h+=`<tr><td>Wall of cavity ${S.cv.name}</td><td class="${cls(S.Q)}">${fmtQ(S.Q)}</td><td>${fmtS(S.smin)}</td><td>${fmtS(S.smax)}</td></tr>`;});
+  h+=`<tr><td>Outer surface</td><td class="${cls(outerS.Q)}">${fmtQ(outerS.Q)}</td><td>${fmtS(outerS.smin)}</td><td>${fmtS(outerS.smax)}</td></tr>`;
+  if(sheetGL)h+=`<tr><td>Metal sheet (shown)</td><td class="${cls(sheetQ)}">${fmtQ(sheetQ)}</td><td>${fmtS(Math.min(...sheetSig))}</td><td>${fmtS(Math.max(...sheetSig))}</td></tr>`;
+  const net=netCharge();
+  h+=`<tr><td><b>Conductor (net)</b></td><td class="${cls(net)}"><b>${fmtQ(net)}</b></td><td colspan="2" style="color:var(--muted)">σ in μC/m²</td></tr>`;
+  rt.innerHTML=h;
+  $('#vread').innerHTML=`Potential of conductor: <b>${(V0*KV/1000).toFixed(2)} kV</b>${state.earthed?' (earthed)':''}`;
+  const ck=$('#checks');if(ck){ck.innerHTML=physicsChecks().map(c=>`<div class="chkline"><span class="ic ${c.info?'info':c.ok?'ok':'bad'}">${c.info?'i':c.ok?'✓':'!'}</span><div>${c.t}<small>${c.s}</small></div></div>`).join('');}
+  const qs=$('#qread');if(qs)qs.textContent=state.earthed?'Net charge now: '+fmtQ(net)+' nC (set by earth)':'Isolated · Q is conserved';
+}
+
+// ============================================================================ UI
+function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const k in attrs){if(k==='class')e.className=attrs[k];else if(k==='html')e.innerHTML=attrs[k];else if(k.startsWith('on'))e.addEventListener(k.slice(2),attrs[k]);else e.setAttribute(k,attrs[k]);}for(const k of kids)if(k!=null)e.append(k);return e;}
+function slider(o){
+  const val=el('span',{class:'val'});const inp=el('input',{type:'range',min:o.min,max:o.max,step:o.step});
+  const row=el('div',{class:'row'},el('label',{},o.label),inp,val);
+  row.sync=()=>{inp.value=o.get();val.textContent=o.fmt(o.get());if(o.disabled)row.classList.toggle('dis',!!o.disabled());};
+  inp.addEventListener('input',()=>{o.set(parseFloat(inp.value));row.sync();});
+  row.sync();return row;
+}
+function selectRow(label,opts,get,set){
+  const s=el('select');for(const k in opts)s.append(el('option',{value:k},opts[k]));s.value=get();
+  s.addEventListener('change',()=>{set(s.value);s.value=get();});
+  const r=el('div',{class:'row2'},el('label',{},label),s);r.sync=()=>{s.value=get();};return r;
+}
+function check(label,get,set){const i=el('input',{type:'checkbox'});i.checked=get();i.addEventListener('change',()=>set(i.checked));const l=el('label',{class:'chk'},i,label);l.sync=()=>{i.checked=get();};return l;}
+let toastT=0;function toast(msg){const t=$('#toast');t.textContent=msg;t.style.display='block';clearTimeout(toastT);toastT=setTimeout(()=>t.style.display='none',2600);}
+
+// --- geometry validation
+function validate(){
+  const o=state.outer;
+  for(const cv of state.cavities){
+    const s=effS(cv.shape);
+    for(let i=0;i<GC.n;i++){
+      const ux=GC.dir[3*i],uy=GC.dir[3*i+1],uz=GC.dir[3*i+2];const rp=relPoint(cv.shape,ux,uy,uz);
+      const L=len(rp);const pe=add(cv.c,scl(rp,(L+WALL)/L));
+      if(rfrac(o,[0,0,0],pe)>=1)return `Cavity ${cv.name} would break through the outer surface — move it inward or make it smaller first.`;
+      for(const ot of state.cavities)if(ot!==cv&&rfrac(ot.shape,ot.c,pe)<1)return `Cavities ${cv.name} and ${ot.name} would overlap — keep at least ${WALL} cm of metal between them.`;
+    }
+  }
+  return null;
+}
+function snapshot(){return JSON.stringify({o:state.outer,c:state.cavities.map(c=>({shape:c.shape,c:c.c,qo:c.qo}))});}
+function restore(s){const d=JSON.parse(s);Object.assign(state.outer,d.o);state.cavities.forEach((c,i)=>{Object.assign(c.shape,d.c[i].shape);c.c=d.c[i].c;c.qo=d.c[i].qo;});}
+function clampCharges(){
+  for(const cv of state.cavities)cv.qo=clampInside(cv.shape,cv.qo,QFRAC);
+  const o=state.outer;const f=rfrac(o,[0,0,0],state.ext.p);
+  if(f<1.25){state.ext.p=scl(state.ext.p,1.25/f);state.ext.dist=len(state.ext.p);}
+  const X=sheetX();if(X!==null){const n=sheetN(),h=dot(state.ext.p,n);if(h>X-0.8){state.ext.p=sub(state.ext.p,scl(n,h-(X-0.8)));if(rfrac(o,[0,0,0],state.ext.p)<1.25)state.ext.p=sub(state.ext.p,scl(n,2*dot(state.ext.p,n)));}}
+}
+function geomChange(mut){
+  const snap=snapshot();mut();const err=validate();
+  if(err){restore(snap);toast(err);syncUI();return false;}
+  clampCharges();scheduleGeom();syncUI();return true;
+}
+let geomTimer=0,needCharge=false;
+function scheduleGeom(){$('#chip').style.display='block';clearTimeout(geomTimer);geomTimer=setTimeout(()=>{rebuildGeometry();solveAll();$('#chip').style.display='none';},70);}
+function chargeChange(){needCharge=true;}
+
+const uiRows=[];
+function reg(r){uiRows.push(r);return r;}
+function syncUI(){uiRows.forEach(r=>r.sync&&r.sync());}
+function buildUI(){
+  const ui=$('#ui');ui.innerHTML='';uiRows.length=0;
+  // ----- conductor
+  const sc=el('section',{},el('h2',{},'Spherical conductor'));
+  sc.append(reg(slider({label:'Size (radius)',min:6,max:15,step:0.1,get:()=>state.outer.R,set:v=>geomChange(()=>{state.outer.R=v;}),fmt:v=>v.toFixed(1)+' cm'})));
+  const qrow=reg(slider({label:'Charge on conductor Q',min:-20,max:20,step:0.5,get:()=>state.earthed?Math.round(netCharge()*2)/2:state.Q,set:v=>{if(state.earthed)return;state.Q=v;chargeChange();},fmt:v=>state.earthed?'—':(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1)+' nC',disabled:()=>state.earthed}));
+  sc.append(qrow);
+  const ein=el('input',{type:'checkbox'});ein.checked=state.earthed;
+  ein.addEventListener('change',()=>{
+    if(!ein.checked){state.Q=Math.round((outerS.Q-sumQ())*100)/100;} // keep the charge it had when the switch opens
+    state.earthed=ein.checked;buildProps();chargeChange();syncUI();
+  });
+  const earthBox=el('div',{class:'earth'},el('div',{},el('b',{},'⏚ Earthing'),el('small',{id:'qread'},'Switch closes the lead to earth (V = 0)')),el('label',{class:'sw'},ein,el('span')));
+  earthBox.sync=()=>{ein.checked=state.earthed;$('#qread').textContent=state.earthed?'Net charge now: '+fmtQ(netCharge())+' nC (set by earth)':'Isolated · Q is conserved';};
+  reg(earthBox);sc.append(earthBox);
+  ui.append(sc);
+  // ----- cavities
+  const cs=el('section',{id:'cavsec'});ui.append(cs);buildCavityUI(cs);
+  // ----- external charge
+  const se=el('section',{},el('h2',{},'External charge (optional)'));
+  se.append(reg(check('Place a point charge outside',()=>state.ext.on,v=>{state.ext.on=v;clampCharges();chargeChange();syncUI();})));
+  se.append(reg(slider({label:'Charge',min:-10,max:10,step:0.5,get:()=>state.ext.q,set:v=>{state.ext.q=v;chargeChange();},fmt:v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1)+' nC',disabled:()=>!state.ext.on})));
+  se.append(reg(slider({label:'Distance',min:8,max:28,step:0.1,get:()=>Math.round(len(state.ext.p)*10)/10,set:v=>{state.ext.dist=v;state.ext.p=scl(nrm(state.ext.p),v);clampCharges();chargeChange();},fmt:v=>v.toFixed(1)+' cm',disabled:()=>!state.ext.on})));
+  se.append(reg(slider({label:'Direction',min:-180,max:180,step:1,get:()=>Math.round(Math.atan2(state.ext.p[2],state.ext.p[0])*180/Math.PI),set:v=>{const r=Math.hypot(state.ext.p[0],state.ext.p[2]);const a=v*Math.PI/180;state.ext.p=[r*Math.cos(a),state.ext.p[1],r*Math.sin(a)];clampCharges();chargeChange();},fmt:v=>v+'°',disabled:()=>!state.ext.on})));
+  se.append(el('div',{style:'color:var(--muted);font-size:11.5px;margin-top:4px'},'Shows shielding: it rearranges the outer surface charge but cannot change anything inside a cavity.'));
+  ui.append(se);
+  // ----- view
+  const sv=el('section',{},el('h2',{},'View & cut-out'));
+  const seg=el('div',{class:'seg'});
+  const segB={};for(const [k,l] of [['none','No cut'],['wedge','Wedge'],['slice','Slice']]){const b=el('button',{onclick:()=>{state.view.cut=k;segRow.sync();syncUI();buildLineGL();dirty=true;}},l);segB[k]=b;seg.append(b);}
+  const segRow=el('div',{class:'row2'},el('label',{},'Cut-out'),seg);segRow.sync=()=>{for(const k in segB)segB[k].classList.toggle('on',state.view.cut===k);};reg(segRow);sv.append(segRow);
+  sv.append(reg(slider({label:'Cut-out size',min:5,max:300,step:1,get:()=>state.view.cut==='slice'?Math.min(100,state.view.cutSize):state.view.cutSize,set:v=>{state.view.cutSize=state.view.cut==='slice'?Math.min(100,v):v;buildLineGL();dirty=true;},fmt:v=>state.view.cut==='slice'?Math.min(100,v).toFixed(0)+'%':v.toFixed(0)+'°',disabled:()=>state.view.cut==='none'})));
+  sv.append(reg(slider({label:'Rotate cut-out',min:-180,max:180,step:1,get:()=>state.view.cutAz,set:v=>{state.view.cutAz=v;buildLineGL();dirty=true;},fmt:v=>v.toFixed(0)+'°',disabled:()=>state.view.cut==='none'})));
+  sv.append(reg(slider({label:'Cut from height',min:-1,max:0.9,step:0.01,get:()=>state.view.cutY,set:v=>{state.view.cutY=v;buildLineGL();dirty=true;},fmt:v=>v<=-0.99?'full':(v>=0?'+':'−')+Math.abs(v).toFixed(2)+'R',disabled:()=>state.view.cut!=='wedge'})));
+  sv.append(reg(slider({label:'Metal opacity',min:0.15,max:1,step:0.01,get:()=>state.view.opacity,set:v=>{state.view.opacity=v;dirty=true;},fmt:v=>v>=0.999?'solid':Math.round(v*100)+'%'})));
+  const g2=el('div',{class:'grid2'});
+  g2.append(reg(check('σ colour map',()=>state.view.heat,v=>{state.view.heat=v;dirty=true;})));
+  g2.append(reg(check('Field lines',()=>state.view.lines,v=>{state.view.lines=v;solveAll();})));
+  g2.append(reg(check('Charge dots (+/−)',()=>state.view.dots,v=>{state.view.dots=v;solveAll();})));
+  g2.append(reg(check('Labels',()=>state.view.labels,v=>{state.view.labels=v;dirty=true;})));
+  g2.append(reg(check('Log colour scale',()=>state.view.log,v=>{state.view.log=v;recolor();dirty=true;})));
+  g2.append(reg(check('Lock colour scale',()=>state.view.lock,v=>{state.view.lock=v;if(!v)solveAll();})));
+  sv.append(g2);
+  sv.append(el('div',{class:'btns'},el('button',{onclick:()=>{Object.assign(cam,{theta:0.55,phi:0.33,dist:57});state.view.cutAz=Math.round((Math.PI/2-cam.theta)*180/Math.PI);syncUI();dirty=true;}},'Reset view'),
+    el('button',{onclick:()=>{state.view.cutAz=Math.round(((Math.PI/2-cam.theta)*180/Math.PI+540)%360-180);syncUI();buildLineGL();dirty=true;}},'Point cut-out at me')));
+  ui.append(sv);
+  // ----- readouts
+  const sr=el('section',{},el('h2',{},'Readouts'),el('table',{id:'readout'}),el('div',{id:'vread',style:'margin-top:8px;font-size:12.5px'}));
+  ui.append(sr);
+  const sk=el('section',{},el('h2',{},'Physics checks (live, from the solver)'),el('div',{id:'checks'}));
+  ui.append(sk);
+  ui.append(el('details',{html:CONCEPTS}));
+  ui.append(el('details',{html:METHOD}));
+  syncUI();
+}
+function buildCavityUI(cs){
+  cs.innerHTML='';
+  const cv=()=>state.cavities[state.sel];
+  const h=el('h2',{},'Cavities & inner charges');cs.append(h);
+  const tabs=el('div',{class:'tabs'});
+  state.cavities.forEach((c,i)=>tabs.append(el('button',{class:i===state.sel?'on':'',onclick:()=>{state.sel=i;buildCavityUI(cs);}},'Cavity '+c.name)));
+  if(state.cavities.length<3)tabs.append(el('button',{onclick:addCavity},'+ Add'));
+  cs.append(tabs);
+  if(!state.cavities.length){cs.append(el('div',{style:'color:var(--muted)'},'No cavities — the conductor is solid.'));return;}
+  const rows=[];
+  const R=(r)=>{rows.push(r);reg(r);cs.append(r);};
+  R(selectRow('Cavity shape',SHAPES,()=>cv().shape.type,v=>geomChange(()=>{cv().shape.type=v;})));
+  R(slider({label:'Cavity size',min:0.8,max:6,step:0.05,get:()=>cv().shape.R,set:v=>geomChange(()=>{cv().shape.R=v;}),fmt:v=>v.toFixed(2)+' cm'}));
+  R(slider({label:'Stretch (vertical)',min:0.5,max:2,step:0.02,get:()=>cv().shape.s,set:v=>geomChange(()=>{cv().shape.s=v;}),fmt:v=>'×'+v.toFixed(2),disabled:()=>cv().shape.type==='sphere'}));
+  for(const [ax,i] of [['x',0],['y',1],['z',2]])
+    R(slider({label:'Cavity centre '+ax,min:-12,max:12,step:0.05,get:()=>cv().c[i],set:v=>geomChange(()=>{const c=[...cv().c];c[i]=v;cv().c=c;}),fmt:v=>v.toFixed(2)+' cm'}));
+  R(slider({label:'Charge inside q',min:-10,max:10,step:0.5,get:()=>cv().q,set:v=>{cv().q=v;chargeChange();},fmt:v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1)+' nC'}));
+  for(const [ax,i] of [['x',0],['y',1],['z',2]])
+    R(slider({label:'Charge offset '+ax,min:-7,max:7,step:0.02,get:()=>cv().qo[i],set:v=>{const o=[...cv().qo];o[i]=v;cv().qo=clampInside(cv().shape,o,QFRAC);chargeChange();},fmt:v=>v.toFixed(2)+' cm'}));
+  const wb=el('button',{class:cv().wander?'on':'',onclick:()=>{cv().wander=!cv().wander;wb.classList.toggle('on',cv().wander);wb.textContent=cv().wander?'■ Stop moving':'▶ Move charge around';}},cv().wander?'■ Stop moving':'▶ Move charge around');
+  cs.append(el('div',{class:'btns'},
+    el('button',{onclick:()=>{cv().qo=[0,0,0];chargeChange();syncUI();}},'Centre the charge'),wb,
+    el('button',{onclick:removeCavity},'Remove cavity')));
+  cs.append(el('div',{style:'color:var(--muted);font-size:11.5px;margin-top:6px'},'Tip: drag a charge directly in the 3D view. It is kept inside its cavity.'));
+}
+function addCavity(){
+  const names=['A','B','C'].filter(n=>!state.cavities.some(c=>c.name===n));
+  const cand=[[0,-4.5,-3.5],[-4.5,2.5,-2.5],[0,4.5,0],[-5,0,0],[0,0,-5],[3,-4,-3],[0,0,0]];
+  for(const c of cand){
+    const cv={name:names[0],shape:{type:'ellipsoid',R:1.8,s:1.5},c,q:2,qo:[0,0,0],wander:false};
+    state.cavities.push(cv);
+    if(!validate()){state.sel=state.cavities.length-1;buildCavityUI($('#cavsec'));scheduleGeom();return;}
+    cv.shape.R=1.2;if(!validate()){state.sel=state.cavities.length-1;buildCavityUI($('#cavsec'));scheduleGeom();return;}
+    state.cavities.pop();
+  }
+  toast('No room for another cavity — shrink or move the existing ones first.');
+}
+function removeCavity(){state.cavities.splice(state.sel,1);state.sel=Math.max(0,state.sel-1);buildCavityUI($('#cavsec'));scheduleGeom();}
+
+const CONCEPTS=`<summary>Concepts used (read me)</summary><ol>
+<li><b>Electrostatic equilibrium.</b> Free electrons move until the field inside the metal is zero. So the whole conductor is one equipotential, any net charge sits only on its surfaces, and just outside a surface the field is perpendicular to it with E = σ/ε₀. Hover the cut face to see E = 0 inside the metal.</li>
+<li><b>Charge on a cavity wall is exactly −q.</b> Draw a Gaussian surface inside the metal around the cavity. E = 0 everywhere on it, so the charge it encloses is zero: q + Q<sub>wall</sub> = 0. This holds for any cavity shape, any position of q, and whether the conductor is charged, neutral or earthed.</li>
+<li><b>How the wall charge spreads.</b> It crowds onto the part of the wall nearest q (largest |σ| there), arranged so that q and the wall charge together give zero field everywhere outside the cavity. For a spherical cavity of radius a with q at distance d from its centre (image method):<br><span class="formula">σ(θ) = −q(a²−d²) / [4πa(a²+d²−2ad·cosθ)^(3/2)]</span><br>This result is used to test the solver. Moving q redistributes the wall charge but never changes its total.</li>
+<li><b>Outer surface: Q<sub>outer</sub> = Q + Σq.</b> Charge is conserved, so the outer surface carries the conductor's own charge plus +q for every −q pulled onto a cavity wall. Its <i>distribution</i> depends only on the outer shape (and any charges outside), never on where the inner charges sit. Moving q inside does not shift the outer charge towards it. On an isolated sphere it is uniform, σ = Q<sub>outer</sub>/4πR².</li>
+<li><b>Shielding (Faraday cage).</b> Charges outside cannot create any field inside a cavity. The field in a cavity is fixed only by the charge in it and the cavity's shape. An empty cavity has no wall charge and zero field inside, even when the conductor is charged or a charge sits nearby. Turn on the external charge to see this.</li>
+<li><b>Earthing the sphere.</b> Connecting to earth fixes V = 0. Charge flows between the conductor and the earth until the outer surface holds only what outside charges induce, which is zero if there are none. Cavity walls keep −q, so the net charge becomes −Σq. If you then open the switch, that charge stays (charging by induction). An earthed conductor also hides the inner charges completely from the outside.</li>
+<li><b>Field lines</b> are drawn at 4 lines per nC. Every line from q ends on its cavity wall (Gauss), none cross the metal, and the outer surface emits lines in proportion to Q<sub>outer</sub>.</li>
+</ol>`;
+const METHOD=`<summary>How it is computed &amp; model limits</summary><ol>
+<li><b>Boundary element method.</b> Each surface is split into 1002 patches. The solver finds the patch charges that make the total potential constant over every metal surface. That is the exact condition for electrostatic equilibrium, and the solution is unique. Gauss's law and E = 0 in the metal are <i>not</i> imposed. They come out of the solution, and the live checks measure them.</li>
+<li>Each cavity is solved with its own charge (the potential of q plus its wall charge is zero on the wall). The outer surface is solved with fixed total charge (isolated) or with V = 0 (earthed). These sub-problems decouple exactly, which is the shielding result itself.</li>
+<li>Assumes an ideal conductor in vacuum, static charges (electrostatics), and point charges. The cut-out is only a viewing aid, so the physics is always computed for the complete conductor.</li>
+<li>Accuracy: within about 1–3% for smooth shapes. It is lower right next to sharp corners, or when a charge is pushed very close to a wall (it is kept within 80% of the way to the wall for this reason).</li>
+</ol>`;
+
+// ============================================================================ interaction
+const pointers=new Map();let drag=null;
+function canvasXY(e){const r=cvs.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+cvs.addEventListener('pointerdown',e=>{
+  cvs.setPointerCapture(e.pointerId);const p=canvasXY(e);pointers.set(e.pointerId,p);$('#tip').style.display='none';
+  if(pointers.size===2){const [a,b]=[...pointers.values()];drag={type:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y),dist0:cam.dist};return;}
+  const c=pickCharge(p.x,p.y);
+  if(c){drag={type:'charge',c};cvs.classList.add('dragging');return;}
+  drag={type:'orbit',x:p.x,y:p.y,th:cam.theta,ph:cam.phi};cvs.classList.add('dragging');
+});
+cvs.addEventListener('pointermove',e=>{
+  const p=canvasXY(e);if(pointers.has(e.pointerId))pointers.set(e.pointerId,p);
+  if(!drag){hoverAt=p;return;}
+  if(drag.type==='pinch'&&pointers.size===2){const [a,b]=[...pointers.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);cam.dist=clamp(drag.dist0*drag.d0/Math.max(d,1),15,130);dirty=true;return;}
+  if(drag.type==='orbit'){cam.theta=drag.th-(p.x-drag.x)*0.008;cam.phi=clamp(drag.ph+(p.y-drag.y)*0.008,-1.2,1.45);dirty=true;return;}
+  if(drag.type==='charge'){
+    const {o,d}=rayAt(p.x,p.y);const {f}=camBasis();const P0=drag.c.p;const t=dot(sub(P0,o),f)/dot(d,f);const P=add(o,scl(d,t));
+    if(drag.c.cav>=0){const cv=state.cavities[drag.c.cav];cv.qo=clampInside(cv.shape,sub(P,cv.c),QFRAC);drag.c.p=chargeWorld(cv);if(state.sel!==drag.c.cav){state.sel=drag.c.cav;buildCavityUI($('#cavsec'));}}
+    else{state.ext.p=P;clampCharges();const Rm=outerS.data.maxR*2.8;if(len(state.ext.p)>Rm)state.ext.p=scl(nrm(state.ext.p),Rm);drag.c.p=state.ext.p;}
+    chargeChange();syncUI();
+  }
+});
+function endPtr(e){pointers.delete(e.pointerId);if(pointers.size===0){drag=null;cvs.classList.remove('dragging');}else if(drag&&drag.type==='pinch')drag=null;}
+cvs.addEventListener('pointerup',endPtr);cvs.addEventListener('pointercancel',endPtr);
+cvs.addEventListener('pointerleave',()=>{hoverAt=null;$('#tip').style.display='none';});
+cvs.addEventListener('wheel',e=>{e.preventDefault();cam.dist=clamp(cam.dist*Math.exp(e.deltaY*0.001),15,130);dirty=true;},{passive:false});
+let hoverAt=null,lastHover=null;
+function doHover(){
+  if(!hoverAt||drag)return;
+  if(lastHover&&lastHover.x===hoverAt.x&&lastHover.y===hoverAt.y&&!dirty)return;
+  lastHover={...hoverAt};
+  const tip=$('#tip');
+  const c=pickCharge(hoverAt.x,hoverAt.y);
+  let html=null;
+  if(c){html=c.cav>=0?`<b>Charge q = ${fmtQ(c.q)} nC</b> in cavity ${state.cavities[c.cav].name}<br>Drag to move it. Watch the wall charge follow while the outer surface stays put.`:`<b>External charge ${fmtQ(c.q)} nC</b><br>Drag to move it. Only the outer surface responds.`;}
+  else{
+    const {o,d}=rayAt(hoverAt.x,hoverAt.y);const h=marchRay(o,d);
+    const X=sheetX();let sh=null;
+    if(X!==null){const n=sheetN(),on=dot(o,n),dn=dot(d,n);if(Math.abs(dn)>1e-6){const near=on<X;const t=((near?X:X+state.sheet.T)-on)/dn;const q=add(o,scl(d,t));const c=sheetCoords(q);
+      if(t>0&&Math.abs(c[1])<=sheetW()/2&&q[1]>=floorY&&q[1]<=sheetTop()&&(!h||t<h.t))sh={q,near,u:c[1]};}}
+    if(sh){
+      if(sh.near){const s=sheetSigma(sh.q[1],sh.u)*SIGU;const E=Math.abs(s)*E_PER_SIG;
+        html=`<b>Earthed metal sheet, near face</b><br>σ = ${fmtS(s)} μC/m²<br>E next to sheet = |σ|/ε₀ = ${E>=10?E.toFixed(1):E.toFixed(2)} kV/m, perpendicular to the sheet`;}
+      else html=`<b>Earthed metal sheet, far face</b><br>σ = 0 and E = 0 behind the sheet. All induced charge sits on the face that looks at the sphere.`;
+    }
+    else if(h){const k=classifyHit(h.p);
+      if(k.kind==='cut')html=`<b>Inside the metal</b><br>E = 0 · V = ${(V0*KV/1000).toFixed(2)} kV (same everywhere in the conductor)`;
+      else{const s=sigmaAt(k.S,h.p);const E=Math.abs(s)*E_PER_SIG;
+        const nm=k.kind==='outer'?'Outer surface':`Wall of cavity ${k.S.cv.name}`;
+        html=`<b>${nm}</b><br>σ = ${fmtS(s)} μC/m²<br>E next to surface = |σ|/ε₀ = ${E>=10?E.toFixed(1):E.toFixed(2)} kV/m, ${s>=0?'pointing away from':'pointing into'} the metal`;}
+    }
+  }
+  if(html){tip.innerHTML=html;tip.style.display='block';const x=Math.min(hoverAt.x+14,W-280);tip.style.left=x+'px';tip.style.top=(hoverAt.y+14)+'px';}else tip.style.display='none';
+}
+
+// ---------------------------------------------------------------- earth flow animation
+function startFlow(dQ){
+  flow={t0:performance.now(),toConductor:dQ<0};
+  const m=$('#flowmsg');m.style.display='block';
+  m.innerHTML=dQ<0?`Electrons flow <b>from earth into</b> the conductor (net change ${fmtQ(dQ)} nC)`:`Electrons flow <b>from the conductor to earth</b> (net change ${fmtQ(dQ)} nC)`;
+}
+
+// ---------------------------------------------------------------- main loop
+let tAnim=0;
+function frame(now){
+  const wand=state.cavities.filter(c=>c.wander);
+  if(wand.length){
+    tAnim+=1/60;
+    for(const cv of wand){const i=state.cavities.indexOf(cv);const t=tAnim+i*2.1;
+      const s=effS(cv.shape);const R=cv.shape.R;
+      const o=[0.62*R*Math.sin(t*0.9),0.55*R*s*Math.sin(t*1.37+0.5),0.62*R*Math.cos(t*0.71)];
+      cv.qo=clampInside(cv.shape,o,QFRAC*0.95);}
+    needCharge=true;
+  }
+  if(needCharge){needCharge=false;solveAll();if(wand.length)syncUI();}
+  if(dirty||flow||wand.length){render(now);dirty=false;}
+  doHover();
+  requestAnimationFrame(frame);
+}
+window.addEventListener('resize',()=>{dirty=true;});
+
+// ---------------------------------------------------------------- start
+buildUI();
+rebuildGeometry();
+solveAll();
+syncUI();
+requestAnimationFrame(frame);
+
+// test hooks (harmless for users)
+window.__sim={project:p=>project(p),chargeWorld,state,solveAll,rebuildGeometry,get outer(){return outerS;},get cavs(){return cavS;},GC,GF,shapeData,rfrac,physicsChecks,totalField,netCharge,setDirty:()=>{dirty=true;},cam,validate};
+})();
+</script>
+</body>
+</html>

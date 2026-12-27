@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Transverse standing waves: thin rod clamped at its midpoint</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0f1420;color:#e8ecf4;font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif;padding:16px}
+main{max-width:1200px;margin:auto}
+h1{font-size:21px;margin:0 0 2px} h2{font-size:14px;margin:0 0 8px;color:#9fb4d8}
+p.sub{margin:0 0 12px;color:#9aa6bd}
+canvas{width:100%;display:block;background:#161d2e;border-radius:10px}
+#rod{height:600px} #trace{height:170px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;margin-top:12px}
+.card{background:#161d2e;border-radius:10px;padding:12px}
+label{display:block;margin:8px 0 0} label b{float:right;color:#ffd166}
+input[type=range],select{width:100%}
+button{background:#2b3a5c;color:#fff;border:0;border-radius:6px;padding:7px 12px;cursor:pointer;margin:8px 4px 0 0}
+.chk label{display:inline-block;margin:4px 12px 4px 0}
+table{width:100%;border-collapse:collapse} td,th{padding:3px 4px;text-align:right;border-bottom:1px solid #26314a}
+tbody tr{cursor:pointer} tbody tr.sel{background:#2b4a80}
+.eq{font-family:Consolas,monospace;color:#8ee3a1;margin:4px 0;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<h1>Transverse standing waves: thin rod clamped at its midpoint, both ends free</h1>
+<p class="sub">Bending (flexural) vibration, Euler–Bernoulli theory. A rigid clamp holds both displacement and slope at zero, so each half behaves as a cantilever of length l = L/2. The overtones are not whole-number multiples of the fundamental.</p>
+<canvas id="rod" role="img" aria-label="Animated bending rod with bending stress graph"></canvas>
+<div><button id="play">Pause</button><button id="step">Step ⅛ period</button><button id="reset">Reset time</button><button id="snap">Save picture (PNG)</button></div>
+<div class="grid">
+<div class="card"><h2>Parameters</h2>
+<label>Mode number, n <b id="vn"></b><input id="n" type="range" min="1" max="5" step="1" value="1"></label>
+<label for="sym">Motion of the two halves</label><select id="sym"><option value="1">Same side together (symmetric)</option><option value="-1">Opposite sides (antisymmetric)</option></select>
+<label for="mat">Material</label><select id="mat"></select>
+<label>Young's modulus, Y <b id="vY"></b><input id="Y" type="range" min="10" max="250" step="1" value="200"></label>
+<label>Density, ρ <b id="vr"></b><input id="rho" type="range" min="1500" max="12000" step="10" value="7850"></label>
+<label for="sec">Cross-section</label><select id="sec"><option value="round">Round (size = diameter)</option><option value="flat">Rectangular (size = thickness)</option></select>
+<label>Diameter or thickness, d <b id="vd"></b><input id="d" type="range" min="1" max="20" step="0.5" value="6"></label>
+<label>Rod length, L <b id="vL"></b><input id="L" type="range" min="0.3" max="3" step="0.05" value="1"></label>
+<label>Amplitude at free end, A <b id="vA"></b><input id="A" type="range" min="0.5" max="10" step="0.5" value="5"></label>
+<label>Slow motion <b id="vs"></b><input id="slow" type="range" min="0" max="3" step="0.01" value="1.5"></label>
+</div>
+<div class="card"><h2>Show</h2>
+<div class="chk">
+<label><input type="checkbox" id="cEnv" checked> Envelope</label>
+<label><input type="checkbox" id="cNod" checked> Nodes (N) and antinodes (A)</label>
+</div>
+<h2 style="margin-top:14px">Calculated values</h2><div id="out"></div></div>
+<div class="card"><h2>Allowed frequencies (click a row)</h2>
+<table><thead><tr><th>n</th><th>β l</th><th>f (Hz)</th><th>f / f₁</th></tr></thead><tbody id="tb"></tbody></table></div>
+</div>
+<div class="card" style="margin-top:12px"><h2>Motion of one point (gold dot): displacement against time</h2>
+<label>Position, x/L <b id="vp"></b><input id="p" type="range" min="0" max="1" step="0.005" value="1"></label>
+<canvas id="trace" role="img" aria-label="Displacement-time graph"></canvas></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let phase=0,running=true,last=null;
+const MATS=[['Steel',200,7850],['Aluminium',70,2700],['Brass',100,8500],['Copper',120,8960],['Custom',null,null]];
+MATS.forEach((m,i)=>$('mat').add(new Option(m[0],i)));
+// roots of cos(z)cosh(z) = -1
+const BL=[1,2,3,4,5].map(n=>{let z=n===1?1.875:(2*n-1)*Math.PI/2;for(let i=0;i<30;i++)z-=(Math.cos(z)+1/Math.cosh(z))/(-Math.sin(z)-Math.sinh(z)/Math.cosh(z)**2);return z});
+// cantilever shape, r = distance from clamp / l, scaled so the tip is +1
+function raw(z,r){const q=(Math.cosh(z)+Math.cos(z))/(Math.sinh(z)+Math.sin(z)),a=z*r;return Math.cosh(a)-Math.cos(a)-q*(Math.sinh(a)-Math.sin(a))}
+function curv(z,r){const q=(Math.cosh(z)+Math.cos(z))/(Math.sinh(z)+Math.sin(z)),a=z*r;return Math.cosh(a)+Math.cos(a)-q*(Math.sinh(a)+Math.sin(a))}
+const POINTS=BL.map(z=>{const tip=raw(z,1),f=r=>raw(z,r)/tip,N=4000,nod=[0],anti=[];
+  for(let i=2;i<=N;i++){const a=f((i-1)/N),b=f(i/N);if(a*b<0)nod.push((i-1+a/(a-b))/N);
+    if(i<N){const c=f((i+1)/N);if((b-a)*(c-b)<0)anti.push(i/N)}}
+  anti.push(1);return {nod,anti}});
+function state(){
+  const n=+$('n').value,z=BL[n-1],L=+$('L').value,l=L/2,Y=+$('Y').value*1e9,rho=+$('rho').value,d=+$('d').value/1000,A=+$('A').value;
+  const rg=$('sec').value==='round'?d/4:d/Math.sqrt(12),beta=z/l,w=beta*beta*rg*Math.sqrt(Y/rho),f=w/(2*Math.PI);
+  return {n,z,L,l,Y,rho,d,A,rg,beta,w,f,sym:+$('sym').value,tip:raw(z,1),slow:Math.pow(10,+$('slow').value),p:+$('p').value};
+}
+const side=(s,u)=>u<0.5?s.sym:1;
+const shape=(s,u)=>side(s,u)*raw(s.z,Math.abs(u-0.5)*2)/s.tip;
+// surface bending stress amplitude in MPa
+const stress=(s,u)=>side(s,u)*s.Y*(s.d/2)*(s.A/1000)*s.beta**2*curv(s.z,Math.abs(u-0.5)*2)/s.tip/1e6;
+const mirror=(a,s)=>[...new Set(a.flatMap(r=>[0.5-r/2,0.5+r/2]).map(u=>+u.toFixed(4)))].sort((x,y)=>x-y);
+function setup(c){
+  const d=window.devicePixelRatio||1,w=c.clientWidth,h=c.clientHeight;
+  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d)}
+  const g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle='#161d2e';g.fillRect(0,0,w,h);return [g,w,h];
+}
+function line(g,x1,y1,x2,y2,col,wd,dash){g.strokeStyle=col;g.lineWidth=wd||1;g.setLineDash(dash||[]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([])}
+function dot(g,x,y,r,col){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,7);g.fill()}
+function text(g,t,x,y,col,al){g.fillStyle=col||'#9aa6bd';g.font='12px system-ui';g.textAlign=al||'center';g.fillText(t,x,y)}
+function drawRod(s){
+  const [g,w,h]=setup($('rod'));
+  const x0=56,x1=w-30,X=u=>x0+u*(x1-x0),c=Math.cos(phase);
+  const curve=(fn,col,wd,dash)=>{g.strokeStyle=col;g.lineWidth=wd;g.lineCap='butt';g.setLineDash(dash||[]);g.beginPath();
+    for(let i=0;i<=600;i++){const u=i/600;i?g.lineTo(X(u),fn(u)):g.moveTo(X(u),fn(u))}g.stroke();g.setLineDash([])};
+  const mid=190,sc=13,Yp=u=>mid-sc*s.A*shape(s,u)*c;
+  text(g,'Rod shape: y (mm), greatly magnified compared with the length',x0,20,null,'left');
+  for(let y=-10;y<=10;y+=5){line(g,x0,mid-y*sc,x1,mid-y*sc,'#232d45');text(g,y,x0-10,mid-y*sc+4,null,'right')}
+  if($('cEnv').checked)for(const q of [1,-1])curve(u=>mid-q*sc*s.A*shape(s,u),'#7b88a8',1,[5,5]);
+  curve(Yp,'#b9c6de',8);
+  g.fillStyle='#e8ecf4';for(const dir of [-1,1]){g.beginPath();g.moveTo(X(.5),mid+dir*7);g.lineTo(X(.5)-11,mid+dir*28);g.lineTo(X(.5)+11,mid+dir*28);g.fill()}
+  text(g,'clamp',X(.5)+16,mid+30,'#e8ecf4','left');
+  if($('cNod').checked){
+    for(const u of mirror(POINTS[s.n-1].nod,s)){dot(g,X(u),mid,5,'#ff4d6d');text(g,'N',X(u),mid+157,'#ff4d6d')}
+    for(const u of mirror(POINTS[s.n-1].anti,s)){const a=sc*s.A*Math.abs(shape(s,u));line(g,X(u),mid-a,X(u),mid+a,'#8ee3a1',1,[2,4]);text(g,'A',X(u),mid+157,'#8ee3a1')}
+  }
+  dot(g,X(s.p),Yp(s.p),6,'#ffd166');
+  const m2=465,H=80,max=Math.max(...Array.from({length:201},(_,i)=>Math.abs(stress(s,i/200))));
+  text(g,'Bending stress at the upper surface (+ tension, − compression)',x0,m2-H-18,null,'left');
+  line(g,x0,m2,x1,m2,'#7b88a8');line(g,x0,m2-H,x0,m2+H,'#7b88a8');
+  text(g,'+'+max.toPrecision(3),x0-4,m2-H+4,null,'right');text(g,'−'+max.toPrecision(3),x0-4,m2+H+4,null,'right');text(g,'MPa',x0-4,m2+4,null,'right');
+  // upper-surface strain is minus (distance from neutral axis) times curvature
+  curve(u=>m2+H*stress(s,u)/max*c,'#c792ea',3);
+  for(let i=0;i<=4;i++){const u=i/4;line(g,X(u),h-32,X(u),h-24,'#7b88a8');text(g,(u*s.L).toFixed(2)+' m',X(u),h-10)}
+  line(g,x0,h-28,x1,h-28,'#7b88a8');
+}
+function drawTrace(s){
+  const [g,w,h]=setup($('trace'));
+  const x0=56,x1=w-30,mid=h/2,sc=h*0.4/10,amp=s.A*shape(s,s.p);
+  line(g,x0,mid,x1,mid,'#7b88a8');line(g,x0,8,x0,h-8,'#7b88a8');
+  text(g,'+10 mm',x0-3,mid-10*sc+4,null,'right');text(g,'−10',x0-3,mid+10*sc+4,null,'right');
+  g.strokeStyle='#ffd166';g.lineWidth=2;g.beginPath();
+  for(let i=0;i<=400;i++){const x=x0+i/400*(x1-x0),y=mid-amp*sc*Math.cos(i/400*4*Math.PI);i?g.lineTo(x,y):g.moveTo(x,y)}g.stroke();
+  const cx=x0+(phase/(4*Math.PI))%1*(x1-x0);line(g,cx,8,cx,h-8,'#ffffff55');dot(g,cx,mid-amp*sc*Math.cos(phase),5,'#ffd166');
+  text(g,'two periods = '+(2000/s.f).toPrecision(3)+' ms',x1,h-6,null,'right');
+}
+function info(){
+  const s=state();
+  $('vn').textContent=s.n;$('vY').textContent=s.Y/1e9+' GPa';$('vr').textContent=s.rho+' kg/m³';$('vd').textContent=(s.d*1000).toFixed(1)+' mm';
+  $('vL').textContent=s.L.toFixed(2)+' m';$('vA').textContent=s.A.toFixed(1)+' mm';$('vs').textContent=Math.round(s.slow)+'× slower';
+  $('vp').textContent=`${s.p.toFixed(3)} (x = ${(s.p*s.L).toFixed(3)} m)`;
+  const nod=mirror(POINTS[s.n-1].nod),anti=mirror(POINTS[s.n-1].anti),list=a=>a.map(u=>(u*s.L).toFixed(3)).join(', ');
+  $('out').innerHTML=`<div>Frequency f = (βl)² κ √(Y/ρ) / 2πl² = <b>${s.f.toPrecision(4)} Hz</b></div>
+  <div>Radius of gyration κ = ${$('sec').value==='round'?'d/4':'d/√12'} = <b>${(s.rg*1000).toFixed(3)} mm</b></div>
+  <div>Wavelength of the oscillating part 2π/β = <b>${(2*Math.PI/s.beta).toFixed(3)} m</b></div>
+  <div>Wave speed at this frequency ω/β = <b>${(s.w/s.beta).toFixed(1)} m/s</b></div>
+  <div>Period = <b>${(1000/s.f).toPrecision(3)} ms</b></div>
+  <div>Nodes (${nod.length}) at x = ${list(nod)} m</div>
+  <div>Antinodes (${anti.length}) at x = ${list(anti)} m</div>
+  <div>Gold point amplitude = <b>${Math.abs(s.A*shape(s,s.p)).toFixed(2)} mm</b></div>
+  <div class="eq">y(x,t) = A φ(x) cos(ωt)<br>φ ∝ cosh βr − cos βr − σ(sinh βr − sin βr), r = |x − L/2|</div>`;
+  $('tb').innerHTML='';
+  for(let m=1;m<=5;m++){const f=s.f*(BL[m-1]/s.z)**2,tr=document.createElement('tr');
+    tr.innerHTML=`<td>${m}</td><td>${BL[m-1].toFixed(4)}</td><td>${f.toPrecision(4)}</td><td>${((BL[m-1]/BL[0])**2).toFixed(2)}</td>`;
+    if(m===s.n)tr.className='sel';tr.onclick=()=>{$('n').value=m;info()};$('tb').appendChild(tr)}
+}
+function frame(t){
+  const s=state(),dt=last===null?0:Math.min((t-last)/1000,0.05);last=t;
+  if(running)phase=(phase+2*Math.PI*Math.min(s.f/s.slow,6)*dt)%(4*Math.PI);
+  drawRod(s);drawTrace(s);requestAnimationFrame(frame);
+}
+document.querySelectorAll('input,select').forEach(e=>e.addEventListener('input',()=>{
+  if(e.id==='Y'||e.id==='rho')$('mat').value=MATS.length-1;
+  if(e.id==='mat'&&MATS[e.value][1]){$('Y').value=MATS[e.value][1];$('rho').value=MATS[e.value][2]}
+  info()}));
+const setRun=r=>{running=r;$('play').textContent=r?'Pause':'Play'};
+$('play').onclick=()=>setRun(!running);
+$('step').onclick=()=>{setRun(false);phase=(phase+Math.PI/4)%(4*Math.PI)};
+$('reset').onclick=()=>{phase=0};
+$('snap').onclick=()=>{const a=document.createElement('a');a.download='standing_wave_thin_rod_transverse.png';a.href=$('rod').toDataURL('image/png');a.click()};
+info();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

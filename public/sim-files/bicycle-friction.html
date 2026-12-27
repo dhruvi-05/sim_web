@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bicycle Friction Lab 3D</title>
+<style>
+:root{--bg:#0e1320;--panel:#141b2d;--panel2:#1a2338;--line:#27324d;--tx:#e3e9f6;--mut:#8d9bb8;--acc:#4cc9f0;
+--ff:#ffb020;--fr:#ff4d6d;--n:#46d37f;--w:#9aa6bd;--push:#b57bff;--vel:#37d5ff;--om:#ff5fd2;--tq:#5ce1a0;--brk:#ff7a45}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#app{display:grid;grid-template-columns:minmax(0,1fr) 350px;height:100vh}
+#stage{position:relative;min-width:0;min-height:0;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#cv:active{cursor:grabbing}
+#hud{position:absolute;left:10px;top:10px;background:rgba(12,17,31,.82);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:262px;pointer-events:none;font-variant-numeric:tabular-nums}
+#hud .ttl{font-weight:700;color:var(--acc);margin-bottom:4px;font-size:13px}
+#hud table{border-collapse:collapse;width:100%}
+#hud td{padding:1px 0;white-space:nowrap}
+#hud td.k{color:var(--mut);padding-right:10px}
+#hud td.v{text-align:right;font-weight:600}
+#hud .bar{height:4px;background:#26314d;border-radius:3px;margin:1px 0 4px;overflow:hidden}
+#hud .bar i{display:block;height:100%;background:var(--n)}
+#hud .bar i.hot{background:#ff3b30}
+#hud .sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px}
+#banner{position:absolute;left:50%;transform:translateX(-50%);top:10px;max-width:46%;display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none}
+#banner div{background:rgba(120,30,30,.88);border:1px solid #ff6b6b;border-radius:8px;padding:5px 10px;font-size:12.5px;text-align:center}
+#banner div.info{background:rgba(30,60,100,.88);border-color:#5aa9ff}
+#plotbox{position:absolute;left:10px;bottom:10px;background:rgba(12,17,31,.82);border:1px solid var(--line);border-radius:10px;padding:4px}
+#plot{display:block;width:330px;height:118px}
+#hint{position:absolute;right:12px;bottom:8px;color:var(--mut);font-size:12px;pointer-events:none}
+#panel{background:var(--panel);border-left:1px solid var(--line);overflow-y:auto;padding:12px 14px 30px}
+#panel h1{font-size:17px;margin:0 0 2px}
+#panel h1 small{color:var(--acc);font-weight:600}
+#panel .sub{color:var(--mut);font-size:12px;margin-bottom:8px}
+#panel h2{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:16px 0 6px;font-weight:700}
+.scen{display:grid;gap:5px}
+.scen button{display:flex;gap:8px;align-items:center;text-align:left;background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;cursor:pointer}
+.scen button b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#26314d;font-size:11px;flex:none}
+.scen button:hover{border-color:#44557f}
+.scen button.on{border-color:var(--acc);background:#16304a}
+.scen button.on b{background:var(--acc);color:#04202c}
+#idea{margin-top:8px;background:#101a2c;border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:6px;padding:8px 10px;font-size:12.5px;color:#cfd8ea}
+#live{margin-top:6px;font-size:12.5px;color:#cfd8ea}
+#live div{margin:2px 0;padding-left:8px;border-left:3px solid var(--line)}
+.sl{display:grid;grid-template-columns:1fr auto;gap:0 8px;margin:7px 0 0;font-size:12.5px}
+.sl output{color:var(--acc);font-weight:600;font-variant-numeric:tabular-nums}
+.sl input{grid-column:1/3;width:100%;accent-color:var(--acc);margin:2px 0}
+.tg{display:flex;align-items:center;gap:7px;margin:4px 0;font-size:13px;cursor:pointer}
+.tg input{accent-color:var(--acc)}
+.tg i{display:inline-block;width:11px;height:11px;border-radius:3px}
+.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.row button{flex:1;background:var(--panel2);color:var(--tx);border:1px solid var(--line);border-radius:7px;padding:6px 8px;font:inherit;cursor:pointer;min-width:60px}
+.row button:hover{border-color:#44557f}
+.row button.on{border-color:var(--acc);background:#16304a}
+details{margin-top:14px;background:#101a2c;border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+details summary{cursor:pointer;font-weight:700;color:var(--acc)}
+details h4{margin:10px 0 3px;font-size:12.5px;color:#fff}
+details p,details li{font-size:12.5px;color:#cfd8ea;margin:3px 0}
+details ul{padding-left:18px;margin:3px 0}
+code{background:#1b2640;padding:0 4px;border-radius:4px;font-size:12px;color:#ffe29a}
+@media (max-width:900px){
+  html,body{height:auto}
+  #app{grid-template-columns:1fr;grid-template-rows:68vh auto;height:auto}
+  #panel{border-left:0;border-top:1px solid var(--line)}
+  #hud{min-width:0;font-size:12px;padding:6px 8px}
+  #plotbox{display:none}
+  #banner{max-width:90%;top:auto;bottom:34px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="stage">
+    <canvas id="cv"></canvas>
+    <div id="hud"></div>
+    <div id="banner"></div>
+    <div id="plotbox"><canvas id="plot"></canvas></div>
+    <div id="hint">Drag = rotate · Scroll / pinch = zoom</div>
+  </div>
+  <aside id="panel">
+    <h1>Bicycle Friction Lab <small>3D</small></h1>
+    <div class="sub">Direction &amp; magnitude of road friction on the front and rear wheel (pure rolling).</div>
+
+    <h2>1 · Situation</h2>
+    <div class="scen" id="scen"></div>
+    <div id="idea"></div>
+    <div id="live"></div>
+
+    <h2>2 · Forces you control</h2>
+    <div id="slCtrl"></div>
+    <label class="tg"><input type="checkbox" id="cruise"> Hold speed while pedalling (auto torque, needs resistance)</label>
+
+    <h2>3 · Show on screen</h2>
+    <div id="tg"></div>
+
+    <h2>4 · Camera &amp; playback</h2>
+    <div class="row" id="camBtns"></div>
+    <div class="row"><button id="bPause">Pause</button><button id="bReset">Restart</button></div>
+    <label class="tg"><input type="checkbox" id="auto" checked> Auto-restart when finished</label>
+    <div id="slPlay"></div>
+
+    <h2>5 · Bicycle &amp; environment</h2>
+    <div class="row"><button id="bIdeal" class="on">Ideal (no resistance)</button><button id="bReal">Realistic resistance</button></div>
+    <div id="slBike"></div>
+
+    <details>
+      <summary>Physics used &amp; assumptions</summary>
+      <h4>Sign conventions</h4>
+      <ul>
+        <li>x = forward, y = up, z = towards the bike's right side. Friction <code>f &gt; 0</code> means forward, <code>f &lt; 0</code> backward (force of the road on the tyre).</li>
+        <li>Rolling forward, the angular velocity vector <b>ω</b> points to the bike's <b>left</b> (right-hand rule): wheels turn clockwise when seen from the right.</li>
+      </ul>
+      <h4>Pure rolling</h4>
+      <ul>
+        <li><code>v = ωR</code> and <code>a = αR</code> for both wheels. The contact point has velocity <code>v − ωR = 0</code>, so the friction is <b>static</b> (it does no work) and must satisfy <code>|f| ≤ μN</code>.</li>
+        <li>Top of the wheel moves at <code>2v</code>, hub at <code>v</code>, contact point at <code>0</code>.</li>
+      </ul>
+      <h4>Each wheel (rotation about its axle)</h4>
+      <ul>
+        <li><code>I·α = τ − R·f</code> &rArr; <code>f = τ/R − (I/R²)·a</code>, where <code>τ</code> is the torque applied to the wheel (+ chain drive, − brake, − bearing/rolling resistance), <code>I = mw·R²</code> for a ring-like wheel.</li>
+        <li>A free wheel (τ = 0) has friction only when its speed changes: <code>f = −(I/R²)·a</code>.</li>
+      </ul>
+      <h4>Whole bicycle + rider (mass M)</h4>
+      <ul>
+        <li>Horizontal: <code>f_front + f_rear + P − D = M·a</code> &rArr; <code>a = (P − D + Στ/R)/(M + 2I/R²)</code>.</li>
+        <li>Vertical: <code>N_front + N_rear = M·g</code>.</li>
+        <li>Torque about the centre of gravity (no pitching): <code>b·N_f − x·N_r + h(f_f+f_r) − (h_p − h)P = −2I·a/R</code>, which gives the load transfer (b = CG to front contact, x = CG to rear contact).</li>
+      </ul>
+      <h4>What the 7 cases show</h4>
+      <ul>
+        <li><b>Constant v, no pedalling:</b> a = 0, τ = 0 ⇒ f = 0 on both wheels.</li>
+        <li><b>Pedalling:</b> rear friction forward (drives the bike); front friction small and backward (spins the front wheel up).</li>
+        <li><b>Front brake:</b> front friction backward (large); rear friction small and forward.</li>
+        <li><b>Rear brake:</b> rear friction backward (large); front friction small and forward.</li>
+        <li><b>Both brakes:</b> both backward, sum = M·a.</li>
+        <li><b>Pushed:</b> both small and backward; <b>pulled:</b> both small and forward.</li>
+      </ul>
+      <h4>Assumptions / limits</h4>
+      <ul>
+        <li>Rigid bike + rider, motion in a vertical plane (no steering, leaning or pitching).</li>
+        <li>Brake and chain torques are set directly (N·m); the model flags <b>skidding</b> when |f| &gt; μN and <b>wheel lift</b> when N &lt; 0 – the pure-rolling model is invalid beyond that.</li>
+        <li>Air drag acts at the CG, drag = k·v². Bearing/rolling resistance is a constant torque per wheel opposing its spin.</li>
+        <li>When stopped with brakes on, friction is statically indeterminate; it is shared in proportion to the brake torques.</li>
+      </ul>
+    </details>
+  </aside>
+</div>
+
+<!-- ============================ ENGINE (no DOM) ============================ -->
+<script id="engine">
+'use strict';
+const G = 9.81;
+const sgn = x => (x > 0) - (x < 0);
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+
+const DEFAULT_PARAMS = { M: 85, mw: 2.0, kI: 1.0, R: 0.34, L: 1.05, xr: 0.50, h: 1.00, hp: 0.90, mu: 0.80, kDrag: 0, tauRes: 0 };
+const REAL_DRAG = 0.30, REAL_RES = 0.6;
+
+const SCENARIOS = [
+  { id: 'coast', label: 'Constant velocity, no pedalling', v0: 5, drive: 0,  brkF: 0,  brkR: 0,  P: 0 },
+  { id: 'pedal', label: 'Rider is pedalling',              v0: 3, drive: 25, brkF: 0,  brkR: 0,  P: 0 },
+  { id: 'front', label: 'Front brake applied',             v0: 6, drive: 0,  brkF: 40, brkR: 0,  P: 0 },
+  { id: 'rear',  label: 'Rear brake applied',              v0: 6, drive: 0,  brkF: 0,  brkR: 40, P: 0 },
+  { id: 'both',  label: 'Both brakes applied',             v0: 6, drive: 0,  brkF: 30, brkR: 30, P: 0 },
+  { id: 'push',  label: 'Pushed from behind by a person',  v0: 2, drive: 0,  brkF: 0,  brkR: 0,  P: 80 },
+  { id: 'pull',  label: 'Pulled back from behind',         v0: 5, drive: 0,  brkF: 0,  brkR: 0,  P: -80 }
+];
+
+/* ---------------- physics ---------------- */
+function derived(p) {
+  const I = p.kI * p.mw * p.R * p.R;       // moment of inertia of one wheel
+  const iR2 = I / (p.R * p.R);              // I/R^2  (kg)
+  return { I, iR2, Meff: p.M + 2 * iR2 };
+}
+
+// drive torque needed so that a = 0 (cruise); only meaningful while moving
+function effectiveDrive(p, c, v) {
+  if (!c.cruise || Math.abs(v) < 1e-3) return c.drive;
+  const dir = sgn(v), R = p.R;
+  const Dr = -dir * p.kDrag * v * v;
+  const tf = -dir * (Math.max(0, c.brkF) + p.tauRes);
+  const trNo = -dir * (Math.max(0, c.brkR) + p.tauRes);
+  return clamp(-(c.P + Dr) * R - tf - trNo, 0, 200);
+}
+
+/* c = {drive, brkF, brkR, P}; v = bike velocity (m/s, + forward). Returns forces & acceleration. */
+function solveBike(p, c, v) {
+  const d = derived(p), R = p.R;
+  const cf = Math.max(0, c.brkF), cr = Math.max(0, c.brkR), drive = Math.max(0, c.drive), res = p.tauRes;
+  const eps = 1e-4;
+  let dir, held = false, a, Ff, Fr, tf, tr, Dr = 0;
+
+  if (Math.abs(v) > eps) {
+    dir = sgn(v);
+  } else {
+    // at rest: can brakes / resistance hold the bike?
+    const capF = cf + res, capR = cr + res, cap = capF + capR;
+    const text = c.P * R + drive;             // torque-equivalent of net forward push
+    if (cap > 0 && Math.abs(text) <= cap) {
+      held = true; dir = 0;
+      tf = -text * capF / cap;
+      tr = -text * capR / cap;                // brake part only (drive added below)
+      a = 0;
+      Ff = tf / R;
+      Fr = (drive + tr) / R;
+    } else {
+      dir = sgn(text);
+    }
+  }
+  if (!held) {
+    if (Math.abs(v) > eps) Dr = -dir * p.kDrag * v * v;
+    tf = -dir * (cf + res);
+    tr = drive - dir * (cr + res);
+    a = (c.P + Dr + (tf + tr) / R) / d.Meff;
+    Ff = tf / R - d.iR2 * a;
+    Fr = tr / R - d.iR2 * a;
+  }
+  // normal reactions from torque balance about the CG (no pitching)
+  const S = Ff + Fr;
+  const rhs = -p.h * S + (p.hp - p.h) * c.P - 2 * d.I * a / R;
+  const Nf = (p.xr * p.M * G + rhs) / p.L;
+  const Nr = p.M * G - Nf;
+  const slipF = Math.abs(Ff) > p.mu * Math.max(Nf, 0) + 1e-9;
+  const slipR = Math.abs(Fr) > p.mu * Math.max(Nr, 0) + 1e-9;
+  return { a, Ff, Fr, Nf, Nr, Dr, held, dir, tf, tr, drive, cf, cr,
+           slipF, slipR, liftF: Nf < 0, liftR: Nr < 0,
+           usedF: Nf > 1e-6 ? Math.abs(Ff) / (p.mu * Nf) : (Math.abs(Ff) > 1e-9 ? 9 : 0),
+           usedR: Nr > 1e-6 ? Math.abs(Fr) / (p.mu * Nr) : (Math.abs(Fr) > 1e-9 ? 9 : 0) };
+}
+
+function newState(v0) { return { x: 0, v: v0, t: 0, th: 0, crank: 0, rest: 0 }; }
+
+function stepBike(p, c, S, dt) {
+  const c2 = Object.assign({}, c, { drive: effectiveDrive(p, c, S.v) });
+  const o = solveBike(p, c2, S.v);
+  let vn = S.v + o.a * dt;
+  if (S.v !== 0 && Math.sign(vn) !== Math.sign(S.v)) {      // crossing zero: brakes may lock it
+    if (solveBike(p, c2, 0).held) vn = 0;
+  }
+  const dx = 0.5 * (S.v + vn) * dt;
+  S.x += dx; S.th += dx / p.R; S.v = vn; S.t += dt;
+  if (c2.drive > 0.05 && dx > 0) S.crank -= 0.45 * dx / p.R;
+  S.rest = (vn === 0) ? S.rest + dt : 0;
+  return c2;
+}
+
+/* ---------------- 3D math ---------------- */
+const V3 = {
+  sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
+  cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]],
+  norm: a => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+};
+
+function makeCamera(cam, w, h) {
+  const t = cam.target, cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const pos = [t[0] + cam.dist * Math.sin(cam.yaw) * cp, t[1] + cam.dist * sp, t[2] + cam.dist * Math.cos(cam.yaw) * cp];
+  const f = V3.norm(V3.sub(t, pos));
+  const r = V3.norm(V3.cross(f, [0, 1, 0]));
+  const u = V3.cross(r, f);
+  const fpx = 0.5 * Math.min(h, w * 0.75) / Math.tan(cam.fov / 2);
+  return { pos, f, r, u, fpx, cx: w / 2, cy: h / 2, near: 0.15 };
+}
+const toCam = (C, p) => { const d = V3.sub(p, C.pos); return [V3.dot(d, C.r), V3.dot(d, C.u), V3.dot(d, C.f)]; };
+const projCam = (C, q) => [C.cx + C.fpx * q[0] / q[2], C.cy - C.fpx * q[1] / q[2]];
+
+function clipSeg(a, b, near) {
+  if (a[2] < near && b[2] < near) return null;
+  if (a[2] >= near && b[2] >= near) return [a, b];
+  const t = (near - a[2]) / (b[2] - a[2]);
+  const m = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), near];
+  return a[2] < near ? [m, b] : [a, m];
+}
+function clipPoly(pts, near) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    const ai = a[2] >= near, bi = b[2] >= near;
+    if (ai) out.push(a);
+    if (ai !== bi) { const t = (near - a[2]) / (b[2] - a[2]); out.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), near]); }
+  }
+  return out;
+}
+
+/* ---------------- scene primitives ---------------- */
+function layerOf(sc, l) { return l === 'back' ? sc.back : l === 'over' ? sc.over : sc.items; }
+function addLine(sc, a, b, color, w, alpha, layer) {
+  const C = sc.C, s = clipSeg(toCam(C, a), toCam(C, b), C.near); if (!s) return;
+  const p0 = projCam(C, s[0]), p1 = projCam(C, s[1]), z = (s[0][2] + s[1][2]) / 2;
+  layerOf(sc, layer).push({ k: 'line', x0: p0[0], y0: p0[1], x1: p1[0], y1: p1[1], z, color, w: Math.max(1, w * C.fpx / z), alpha: alpha == null ? 1 : alpha });
+}
+function addPath(sc, pts, closed, color, w, alpha, layer) {
+  const C = sc.C, q = pts.map(p => toCam(C, p)), segs = [], m = closed ? q.length : q.length - 1; let zs = 0, n = 0;
+  for (let i = 0; i < m; i++) {
+    const s = clipSeg(q[i], q[(i + 1) % q.length], C.near); if (!s) continue;
+    const a = projCam(C, s[0]), b = projCam(C, s[1]); segs.push(a[0], a[1], b[0], b[1]); zs += s[0][2] + s[1][2]; n += 2;
+  }
+  if (!n) return; const z = zs / n;
+  layerOf(sc, layer).push({ k: 'path', segs, z, color, w: Math.max(1, w * C.fpx / z), alpha: alpha == null ? 1 : alpha });
+}
+function addPoly(sc, pts, fill, alpha, stroke, layer) {
+  const C = sc.C, q = clipPoly(pts.map(p => toCam(C, p)), C.near); if (q.length < 3) return;
+  let z = 0; q.forEach(c => z += c[2]); z /= q.length;
+  layerOf(sc, layer).push({ k: 'poly', pts: q.map(c => projCam(C, c)), fill, stroke, sw: 1, alpha: alpha == null ? 1 : alpha, z });
+}
+function addDot(sc, p, r, color, alpha, layer, ring) {
+  const C = sc.C, q = toCam(C, p); if (q[2] < C.near) return; const s = projCam(C, q);
+  layerOf(sc, layer).push({ k: 'dot', x: s[0], y: s[1], r: Math.max(1.5, r * C.fpx / q[2]), color, ring, alpha: alpha == null ? 1 : alpha, z: q[2] });
+}
+function addText(sc, p, text, color, dx, dy, align, size) {
+  const C = sc.C, q = toCam(C, p); if (q[2] < C.near) return; const s = projCam(C, q);
+  sc.over.push({ k: 'text', x: s[0] + (dx || 0), y: s[1] + (dy || 0), text, color, align: align || 'center', size: size || 12, z: q[2] });
+}
+function addArrow(sc, p0, p1, color, w, label, o) {
+  o = o || {}; const C = sc.C, q0 = toCam(C, p0), q1 = toCam(C, p1), s = clipSeg(q0, q1, C.near); if (!s) return;
+  const a = projCam(C, s[0]), b = projCam(C, s[1]), len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (o.sym && len < 16 && q0[2] >= C.near && q1[2] >= C.near) {      // vector pointing along the view axis: draw (x) or (.)
+    sc.over.push({ k: 'sym', x: a[0], y: a[1], away: q1[2] > q0[2], color, z: q0[2] });
+    if (label) addText(sc, p0, label, color, o.dx != null ? o.dx : 16, o.dy != null ? o.dy : -14, 'left');
+    return;
+  }
+  sc.over.push({ k: 'arrow', x0: a[0], y0: a[1], x1: b[0], y1: b[1], color, w, head: q1[2] >= C.near, z: (s[0][2] + s[1][2]) / 2 });
+  if (label && q1[2] >= C.near) addText(sc, p1, label, color, o.dx || 0, o.dy != null ? o.dy : -12, o.align || 'center');
+}
+function addArcArrow(sc, c, r, a0, a1, color, w, z, label) {
+  const C = sc.C, n = 26, pts = [];
+  for (let i = 0; i <= n; i++) {
+    const f = a0 + (a1 - a0) * i / n, q = toCam(C, [c[0] + r * Math.cos(f), c[1] + r * Math.sin(f), z]);
+    if (q[2] < C.near) return; pts.push(projCam(C, q));
+  }
+  sc.over.push({ k: 'apath', pts, color, w, z: 0 });
+  if (label) { const m = pts[Math.floor(n / 2)]; sc.over.push({ k: 'text', x: m[0], y: m[1] - 10, text: label, color, align: 'center', size: 11, z: 0 }); }
+}
+
+/* ---------------- drawing ---------------- */
+function rrect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arc(x + w - r, y + r, r, -Math.PI / 2, 0);
+  ctx.lineTo(x + w, y + h - r); ctx.arc(x + w - r, y + h - r, r, 0, Math.PI / 2); ctx.lineTo(x + r, y + h);
+  ctx.arc(x + r, y + h - r, r, Math.PI / 2, Math.PI); ctx.lineTo(x, y + r); ctx.arc(x + r, y + r, r, Math.PI, Math.PI * 1.5); ctx.closePath();
+}
+function drawItem(ctx, it) {
+  ctx.globalAlpha = it.alpha == null ? 1 : it.alpha;
+  switch (it.k) {
+    case 'line':
+      ctx.strokeStyle = it.color; ctx.lineWidth = it.w; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(it.x0, it.y0); ctx.lineTo(it.x1, it.y1); ctx.stroke(); break;
+    case 'path':
+      ctx.strokeStyle = it.color; ctx.lineWidth = it.w; ctx.lineCap = 'round'; ctx.beginPath();
+      for (let i = 0; i < it.segs.length; i += 4) { ctx.moveTo(it.segs[i], it.segs[i + 1]); ctx.lineTo(it.segs[i + 2], it.segs[i + 3]); }
+      ctx.stroke(); break;
+    case 'poly':
+      ctx.beginPath(); it.pts.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath();
+      if (it.fill) { ctx.fillStyle = it.fill; ctx.fill(); }
+      if (it.stroke) { ctx.strokeStyle = it.stroke; ctx.lineWidth = it.sw; ctx.stroke(); } break;
+    case 'dot':
+      ctx.fillStyle = it.color; ctx.beginPath(); ctx.arc(it.x, it.y, it.r, 0, Math.PI * 2); ctx.fill();
+      if (it.ring) { ctx.strokeStyle = it.ring; ctx.lineWidth = 1.5; ctx.stroke(); } break;
+    case 'arrow': {
+      const dx = it.x1 - it.x0, dy = it.y1 - it.y0, len = Math.hypot(dx, dy); if (len < 1) break;
+      const ux = dx / len, uy = dy / len, hl = it.head ? Math.min(len * 0.75, 9 + it.w * 2.2) : 0, hw = hl * 0.5;
+      const ex = it.x1 - ux * hl * 0.7, ey = it.y1 - uy * hl * 0.7;
+      ctx.lineCap = 'round';
+      ctx.strokeStyle = 'rgba(5,8,16,0.7)'; ctx.lineWidth = it.w + 3; ctx.beginPath(); ctx.moveTo(it.x0, it.y0); ctx.lineTo(ex, ey); ctx.stroke();
+      ctx.strokeStyle = it.color; ctx.lineWidth = it.w; ctx.beginPath(); ctx.moveTo(it.x0, it.y0); ctx.lineTo(ex, ey); ctx.stroke();
+      if (it.head) {
+        ctx.fillStyle = it.color; ctx.strokeStyle = 'rgba(5,8,16,0.7)'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(it.x1, it.y1); ctx.lineTo(it.x1 - ux * hl - uy * hw, it.y1 - uy * hl + ux * hw);
+        ctx.lineTo(it.x1 - ux * hl + uy * hw, it.y1 - uy * hl - ux * hw); ctx.closePath(); ctx.fill(); ctx.stroke();
+      } break; }
+    case 'apath': {
+      const P = it.pts, n = P.length; if (n < 3) break;
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(5,8,16,0.7)'; ctx.lineWidth = it.w + 3; ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); for (let i = 1; i < n; i++) ctx.lineTo(P[i][0], P[i][1]); ctx.stroke();
+      ctx.strokeStyle = it.color; ctx.lineWidth = it.w; ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); for (let i = 1; i < n; i++) ctx.lineTo(P[i][0], P[i][1]); ctx.stroke();
+      const a = P[n - 3], b = P[n - 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, ux = dx / l, uy = dy / l, hl = 8 + it.w * 1.6, hw = hl * 0.55;
+      ctx.fillStyle = it.color; ctx.beginPath(); ctx.moveTo(b[0] + ux * 3, b[1] + uy * 3);
+      ctx.lineTo(b[0] - ux * hl - uy * hw, b[1] - uy * hl + ux * hw); ctx.lineTo(b[0] - ux * hl + uy * hw, b[1] - uy * hl - ux * hw); ctx.closePath(); ctx.fill(); break; }
+    case 'sym':
+      ctx.fillStyle = 'rgba(8,12,22,0.8)'; ctx.beginPath(); ctx.arc(it.x, it.y, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = it.color; ctx.fillStyle = it.color; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(it.x, it.y, 10, 0, Math.PI * 2); ctx.stroke();
+      if (it.away) { ctx.beginPath(); ctx.moveTo(it.x - 5, it.y - 5); ctx.lineTo(it.x + 5, it.y + 5); ctx.moveTo(it.x + 5, it.y - 5); ctx.lineTo(it.x - 5, it.y + 5); ctx.stroke(); }
+      else { ctx.beginPath(); ctx.arc(it.x, it.y, 3, 0, Math.PI * 2); ctx.fill(); } break;
+    case 'text': {
+      ctx.font = '600 ' + it.size + 'px system-ui,sans-serif'; const w = ctx.measureText(it.text).width;
+      const x = it.align === 'left' ? it.x : it.align === 'right' ? it.x - w : it.x - w / 2;
+      ctx.fillStyle = 'rgba(8,12,22,0.8)'; rrect(ctx, x - 4, it.y - it.size + 1, w + 8, it.size + 5, 4); ctx.fill();
+      ctx.fillStyle = it.color; ctx.textBaseline = 'alphabetic'; ctx.fillText(it.text, x, it.y); break; }
+  }
+  ctx.globalAlpha = 1;
+}
+function drawScene(ctx, sc) {
+  sc.back.forEach(it => drawItem(ctx, it));
+  sc.items.sort((a, b) => b.z - a.z).forEach(it => drawItem(ctx, it));
+  sc.over.forEach(it => drawItem(ctx, it));
+}
+
+/* ---------------- bicycle scene ---------------- */
+function ik2(H, F, l1, l2, pickMaxX) {
+  let dx = F[0] - H[0], dy = F[1] - H[1], d = Math.hypot(dx, dy); const dmax = l1 + l2 - 1e-3;
+  if (d > dmax) { dx *= dmax / d; dy *= dmax / d; d = dmax; }
+  if (d < 1e-6) return [H[0], H[1] - l1];
+  const a = (l1 * l1 - l2 * l2 + d * d) / (2 * d), hh = Math.sqrt(Math.max(0, l1 * l1 - a * a)), ux = dx / d, uy = dy / d;
+  const mx = H[0] + a * ux, my = H[1] + a * uy, k1 = [mx - hh * uy, my + hh * ux], k2 = [mx + hh * uy, my - hh * ux];
+  return pickMaxX ? (k1[0] > k2[0] ? k1 : k2) : (k1[1] < k2[1] ? k1 : k2);
+}
+
+function sceneGround(sc, S) {
+  const x0 = S.x - 40, x1 = S.x + 40, zz = 2.4, fx = Math.floor(S.x);
+  addPoly(sc, [[x0, 0, -zz], [x1, 0, -zz], [x1, 0, zz], [x0, 0, zz]], '#18202f', 1, null, 'back');
+  for (let i = -30; i <= 30; i++) addLine(sc, [fx + i, 0, -zz], [fx + i, 0, zz], '#2c3855', 0.012, i % 5 === 0 ? 1 : 0.55, 'back');
+  addLine(sc, [x0, 0, -zz], [x1, 0, -zz], '#4a5b87', 0.04, 1, 'back');
+  addLine(sc, [x0, 0, zz], [x1, 0, zz], '#4a5b87', 0.04, 1, 'back');
+  for (let i = -30; i <= 30; i += 3) addLine(sc, [fx + i - (fx % 3), 0, 0], [fx + i - (fx % 3) + 1.5, 0, 0], '#d9c26a', 0.05, 0.75, 'back');
+  for (let i = -30; i <= 30; i++) { const xx = fx + i; if (xx % 10 === 0) { addLine(sc, [xx, 0, -2.9], [xx, 1.0, -2.9], '#6a7aa6', 0.06, 1, 'back'); addDot(sc, [xx, 1.05, -2.9], 0.07, '#ffd166', 1, 'back'); } }
+}
+
+function sceneWheel(sc, c, R, th, brakeAmt) {
+  const N = 44, ring = (r, z) => { const a = []; for (let i = 0; i < N; i++) { const f = 2 * Math.PI * i / N; a.push([c[0] + r * Math.cos(f), c[1] + r * Math.sin(f), z]); } return a; };
+  addPoly(sc, ring(R * 0.97, 0), 'rgba(150,180,230,1)', 0.08, null, 'back');
+  addPath(sc, ring(R, 0), true, '#d3dbec', 0.036, 1, 'items');
+  addPath(sc, ring(R * 0.93, 0.03), true, '#7d8ba6', 0.010, 1, 'items');
+  addPath(sc, ring(R * 0.93, -0.03), true, '#7d8ba6', 0.010, 1, 'items');
+  for (let k = 0; k < 16; k++) {
+    const f = 2 * Math.PI * k / 16 - th, z = (k % 2 ? 1 : -1) * 0.02;
+    addLine(sc, [c[0], c[1], z], [c[0] + R * 0.93 * Math.cos(f), c[1] + R * 0.93 * Math.sin(f), z], k === 0 ? '#ffd166' : '#5f6d88', k === 0 ? 0.013 : 0.005, 1, 'items');
+  }
+  addDot(sc, [c[0] + R * 0.99 * Math.cos(-th), c[1] + R * 0.99 * Math.sin(-th), 0.035], 0.022, '#ffd166', 1, 'items');
+  addDot(sc, [c[0], c[1], 0], 0.03, '#eef3ff', 1, 'items');
+  if (brakeAmt > 0.01) {                      // brake pads on the rim light up
+    const f = 1.25, col = brakeAmt > 0.5 ? '#ff3b30' : '#ff9a45';
+    for (const z of [-0.05, 0.05]) addLine(sc, [c[0] + R * 0.88 * Math.cos(f), c[1] + R * 0.88 * Math.sin(f), z], [c[0] + R * 0.99 * Math.cos(f), c[1] + R * 0.99 * Math.sin(f), z], col, 0.035, 0.6 + 0.4 * brakeAmt, 'items');
+  }
+}
+
+function fricArrow(sc, tail, F, fscale, name, color, labels, dy) {
+  const t = [tail[0], 0.04, tail[2]];
+  if (Math.abs(F) < 0.05) {
+    addDot(sc, t, 0.05, '#0e1320', 1, 'over', color);
+    if (labels) addText(sc, t, name + ' = 0', color, 0, dy, 'center');
+    return;
+  }
+  const len = Math.max(Math.abs(F) * fscale, 0.06) * Math.sign(F);
+  addArrow(sc, t, [t[0] + len, t[1], t[2]], color, 5, labels ? name + ' = ' + Math.abs(F).toFixed(1) + ' N ' + (F > 0 ? '→' : '←') : null, { dy: dy, align: F > 0 ? 'left' : 'right', dx: F > 0 ? 6 : -6 });
+}
+
+function buildFrame(C, S, p, c, out, o) {
+  const sc = { C, back: [], items: [], over: [] };
+  const R = p.R, L = p.L, X = S.x, sh = o.show;
+  const wp = (x, y, z) => [X + x, y, z || 0];
+  const dirv = S.v > 1e-4 ? 1 : S.v < -1e-4 ? -1 : 0;
+  sceneGround(sc, S);
+
+  const rear = wp(0, R), front = wp(L, R);
+  sceneWheel(sc, rear, R, S.th, out.cr > 0.1 ? Math.min(1, out.cr / 80) : 0);
+  sceneWheel(sc, front, R, S.th, out.cf > 0.1 ? Math.min(1, out.cf / 80) : 0);
+
+  // ---- frame ----
+  const BB = [0.42, 0.27], ST = [0.259, 0.796], HB = [L - 0.13, R + 0.399], HT = [L - 0.17, R + 0.522];
+  const FR = '#5aa9ff', fw = 0.022;
+  const seg = (a, b, za, zb, col, w) => addLine(sc, wp(a[0], a[1], za), wp(b[0], b[1], zb), col || FR, w || fw, 1, 'items');
+  seg(BB, ST, 0, 0); seg([ST[0], ST[1] - 0.03], [HT[0], HT[1] - 0.03], 0, 0); seg(BB, HB, 0, 0); seg(HB, HT, 0, 0, FR, 0.03);
+  for (const z of [-0.06, 0.06]) {
+    seg(ST, [0, R], 0, z); seg(BB, [0, R], 0.0, z); seg(HB, [L, R], z, z);
+  }
+  seg(ST, [0.236, 0.873], 0, 0, '#9aa6bd', 0.02); seg([0.18, 0.875], [0.33, 0.875], 0, 0, '#222b3f', 0.04);
+  const bars = [HT[0] - 0.035, HT[1] + 0.05];
+  seg(HT, bars, 0, 0, '#9aa6bd', 0.02); seg(bars, bars, -0.2, 0.2, '#9aa6bd', 0.02);
+  // chain, chainring, cog
+  const chz = 0.075;
+  seg([BB[0], BB[1] + 0.095], [0, R + 0.05], chz, chz, '#b7bfd0', 0.006); seg([BB[0], BB[1] - 0.095], [0, R - 0.05], chz, chz, '#b7bfd0', 0.006);
+  // cranks and pedals
+  const ca = S.crank, cl = 0.17, cr1 = [BB[0] + cl * Math.cos(ca), BB[1] + cl * Math.sin(ca)], cr2 = [BB[0] - cl * Math.cos(ca), BB[1] - cl * Math.sin(ca)];
+  seg(BB, cr1, 0.085, 0.085, '#c4cbdb', 0.016); seg(BB, cr2, -0.085, -0.085, '#c4cbdb', 0.016);
+  seg([cr1[0] - 0.05, cr1[1]], [cr1[0] + 0.05, cr1[1]], 0.11, 0.11, '#dfe5f2', 0.02); seg([cr2[0] - 0.05, cr2[1]], [cr2[0] + 0.05, cr2[1]], -0.11, -0.11, '#dfe5f2', 0.02);
+
+  // ---- rider ----
+  if (sh.rider) {
+    const hip = [0.22, 0.90], sho = [0.48, 1.36], hand = [bars[0], bars[1]];
+    const LEG = '#e6edf8';
+    for (const [pd, z] of [[cr1, 0.10], [cr2, -0.10]]) {
+      const foot = [pd[0], pd[1] + 0.03], kn = ik2(hip, foot, 0.44, 0.43, true);
+      addLine(sc, wp(hip[0], hip[1], z), wp(kn[0], kn[1], z), LEG, 0.05, 1, 'items');
+      addLine(sc, wp(kn[0], kn[1], z), wp(foot[0], foot[1], z + (z > 0 ? 0.01 : -0.01)), LEG, 0.04, 1, 'items');
+    }
+    addLine(sc, wp(hip[0], hip[1], 0), wp(sho[0], sho[1], 0), '#ff9f43', 0.15, 1, 'items');
+    for (const z of [-0.16, 0.16]) {
+      const el = ik2([sho[0], sho[1], 0], [hand[0], hand[1]], 0.30, 0.30, false);
+      addLine(sc, wp(sho[0], sho[1], z), wp(el[0], el[1], z * 1.15), LEG, 0.04, 1, 'items');
+      addLine(sc, wp(el[0], el[1], z * 1.15), wp(hand[0], hand[1], z * 1.2), LEG, 0.035, 1, 'items');
+    }
+    addDot(sc, wp(sho[0] + 0.07, sho[1] + 0.2, 0), 0.095, '#f4d3b0', 1, 'items');
+  }
+
+  // ---- pusher / puller ----
+  if (Math.abs(c.P) > 0.5) {
+    const bx = -0.30;
+    addLine(sc, wp(ST[0], 0.80, 0), wp(bx, 0.80, 0), '#8a77c4', 0.02, 1, 'items');          // rear push-bar
+    addLine(sc, wp(bx, 0.80, 0), wp(bx, 1.25, 0), '#8a77c4', 0.02, 1, 'items');
+    addLine(sc, wp(bx, p.hp, -0.2), wp(bx, p.hp, 0.2), '#b57bff', 0.03, 1, 'items');        // T-handle at the push height
+    const lean = clamp(c.P / 150, -1, 1), hipp = [-1.10 + 0.0 * lean, 0.95], shp = [hipp[0] + 0.32 * lean, 1.45];
+    const ph = S.x / 0.55, PC = '#c9a7ff';
+    for (const [k, z] of [[0, 0.1], [Math.PI, -0.1]]) {
+      const foot = [hipp[0] + 0.30 * Math.sin(ph + k), Math.max(0, 0.14 * Math.cos(ph + k))], kn = ik2(hipp, foot, 0.47, 0.47, true);
+      addLine(sc, wp(hipp[0], hipp[1], z), wp(kn[0], kn[1], z), PC, 0.05, 1, 'items'); addLine(sc, wp(kn[0], kn[1], z), wp(foot[0], foot[1], z), PC, 0.045, 1, 'items');
+    }
+    addLine(sc, wp(hipp[0], hipp[1], 0), wp(shp[0], shp[1], 0), PC, 0.15, 1, 'items');
+    for (const z of [-0.17, 0.17]) addLine(sc, wp(shp[0], shp[1] - 0.02, z), wp(bx, p.hp, z * 1.1), PC, 0.04, 1, 'items');
+    addDot(sc, wp(shp[0] + 0.05 * lean, shp[1] + 0.2, 0), 0.095, '#f4d3b0', 1, 'items');
+  }
+
+  // ---- centre of gravity ----
+  if (sh.weight) {
+    const cg = wp(p.xr, p.h);
+    addDot(sc, cg, 0.075, '#ffffff', 1, 'over', '#0e1320'); addDot(sc, cg, 0.035, '#0e1320', 1, 'over');
+    addText(sc, cg, 'CG', '#ffffff', 12, -10, 'left');
+    const W = p.M * G;
+    addArrow(sc, cg, [cg[0], cg[1] - W * 0.0012, cg[2]], '#aeb8cf', 4, sh.labels ? 'W = ' + W.toFixed(0) + ' N' : null, { dy: 16, align: 'left', dx: 6 });
+  }
+
+  // ---- normal reactions ----
+  if (sh.normal) {
+    const nf = Math.max(0, out.Nf), nr = Math.max(0, out.Nr), z = 0.16;
+    addArrow(sc, wp(L, 0.02, z), wp(L, 0.02 + nf * 0.0012, z), '#46d37f', 4, sh.labels ? 'N_front = ' + out.Nf.toFixed(0) + ' N' : null, { dy: -10, align: 'left', dx: 6 });
+    addArrow(sc, wp(0, 0.02, z), wp(0, 0.02 + nr * 0.0012, z), '#46d37f', 4, sh.labels ? 'N_rear = ' + out.Nr.toFixed(0) + ' N' : null, { dy: -10, align: 'right', dx: -6 });
+  }
+
+  // ---- friction ----
+  if (sh.fric) {
+    fricArrow(sc, wp(L, 0, 0), out.Ff, o.fscale, 'F_front', '#ffb020', sh.labels, -16);
+    fricArrow(sc, wp(0, 0, 0), out.Fr, o.fscale, 'F_rear', '#ff4d6d', sh.labels, 22);
+  }
+  // contact patches
+  addDot(sc, wp(L, 0.005, 0), 0.03, '#ffffff', 0.9, 'items'); addDot(sc, wp(0, 0.005, 0), 0.03, '#ffffff', 0.9, 'items');
+
+  // ---- push / pull force ----
+  if (sh.push && Math.abs(c.P) > 0.5) {
+    const ap = wp(-0.30, p.hp, 0), len = Math.max(Math.abs(c.P) * o.fscale, 0.08) * Math.sign(c.P);
+    addArrow(sc, ap, [ap[0] + len, ap[1], ap[2]], '#b57bff', 5, sh.labels ? (c.P > 0 ? 'Push P = ' : 'Pull P = ') + Math.abs(c.P).toFixed(0) + ' N ' + (c.P > 0 ? '→' : '←') : null, { dy: -12, align: c.P > 0 ? 'left' : 'right', dx: c.P > 0 ? 8 : -8 });
+  }
+  // ---- drag ----
+  if (sh.push && Math.abs(out.Dr) > 0.05) {
+    const cg = wp(p.xr, p.h), len = Math.max(Math.abs(out.Dr) * o.fscale, 0.06) * Math.sign(out.Dr);
+    addArrow(sc, [cg[0], cg[1] + 0.25, 0], [cg[0] + len, cg[1] + 0.25, 0], '#7ea8c4', 4, sh.labels ? 'Air drag ' + Math.abs(out.Dr).toFixed(1) + ' N' : null, { dy: -10, align: len > 0 ? 'left' : 'right', dx: len > 0 ? 6 : -6 });
+  }
+
+  // ---- linear velocity ----
+  const vlen = clamp(Math.abs(S.v) * 0.2, 0, 1.6) * dirv;
+  if (sh.vel && dirv !== 0) {
+    for (const [hub, nm] of [[front, 'v'], [rear, 'v']]) {
+      const t = [hub[0], hub[1], 0.0];
+      addArrow(sc, t, [t[0] + vlen, t[1], t[2]], '#37d5ff', 4, sh.labels ? nm + ' = ' + Math.abs(S.v).toFixed(2) + ' m/s' : null, { dy: -12, align: dirv > 0 ? 'left' : 'right', dx: dirv > 0 ? 6 : -6 });
+    }
+  }
+  // ---- angular velocity ----
+  const om = S.v / R;
+  if (sh.omega && dirv !== 0) {
+    const olen = clamp(Math.abs(om) * 0.045, 0.12, 1.3);
+    for (const [hub, nm] of [[front, 'ω_front'], [rear, 'ω_rear']]) {
+      // forward rolling: omega points to the bike's left (-z); reversed when rolling backward
+      const dz = -dirv * olen;
+      addArrow(sc, [hub[0], hub[1], 0], [hub[0], hub[1], dz], '#ff5fd2', 5, sh.labels ? nm + ' = ' + Math.abs(om).toFixed(1) + ' rad/s' : null, { sym: true, dy: -14, dx: 14, align: 'left' });
+      // curved arrow: rotation sense of the wheel as seen from the bike's right side
+      const a0 = 2.7, a1 = 0.3;
+      if (dirv > 0) addArcArrow(sc, hub, R * 0.62, a0, a1, '#ff5fd2', 3, 0.06, null); else addArcArrow(sc, hub, R * 0.62, a1, a0, '#ff5fd2', 3, 0.06, null);
+    }
+  }
+  // ---- rolling-point velocities ----
+  if (sh.points && dirv !== 0) {
+    for (const hub of [front, rear]) {
+      addArrow(sc, [hub[0], hub[1] + R, 0.05], [hub[0] + clamp(2 * Math.abs(S.v) * 0.2, 0, 3.2) * dirv, hub[1] + R, 0.05], '#9bf0ff', 3, sh.labels ? 'top: 2v' : null, { dy: -10, align: dirv > 0 ? 'left' : 'right', dx: dirv > 0 ? 6 : -6 });
+      addDot(sc, [hub[0], 0.01, 0.05], 0.045, '#ffffff', 1, 'over', '#9bf0ff');
+      if (sh.labels) addText(sc, [hub[0], 0.01, 0.05], 'contact: v = 0', '#9bf0ff', 0, 40, 'center', 11);
+    }
+  }
+  // ---- applied torques ----
+  if (sh.torques) {
+    const sense = dirv >= 0 ? 1 : -1;
+    if (c.drive > 0.1) {
+      const a0 = 1.9, a1 = 3.0 - 2.0 * 0 - 3.0 + 0.0;  // placeholder replaced below
+      if (sense > 0) addArcArrow(sc, rear, R * 0.38, 2.9, 1.0, '#5ce1a0', 4, 0.09, 'τ_chain'); else addArcArrow(sc, rear, R * 0.38, 1.0, 2.9, '#5ce1a0', 4, 0.09, 'τ_chain');
+    }
+    for (const [hub, amt, nm] of [[front, out.cf, 'τ_brake'], [rear, out.cr, 'τ_brake']]) {
+      if (amt > 0.1) { // brake torque opposes the spin
+        if (sense > 0) addArcArrow(sc, hub, R * 0.38, 4.2, 5.9, '#ff7a45', 4, 0.09, nm); else addArcArrow(sc, hub, R * 0.38, 5.9, 4.2, '#ff7a45', 4, 0.09, nm);
+      }
+    }
+  }
+  return sc;
+}
+</script>
+
+<!-- ============================ UI ============================ -->
+<script id="ui">
+'use strict';
+const $ = id => document.getElementById(id);
+const cv = $('cv'), ctx = cv.getContext('2d'), plotCv = $('plot'), pctx = plotCv.getContext('2d');
+const P = Object.assign({}, DEFAULT_PARAMS);
+const ctrl = { drive: 0, brkF: 0, brkR: 0, P: 0, cruise: false };
+const sim = { v0: 5, speed: 1, paused: false, auto: true };
+const show = { fric: true, normal: false, weight: false, push: true, vel: true, omega: true, points: false, torques: true, labels: true, rider: true };
+const cam = { yaw: 0.62, pitch: 0.32, dist: 5.4, fov: 0.75, target: [0.55, 0.55, 0] };
+let S = newState(sim.v0), out = solveBike(P, ctrl, S.v), eff = ctrl, scenIdx = 0, fscale = 0.01;
+const autoScale = { on: true, manual: 0.5 };
+const hist = []; let lastHist = -1;
+
+const IDEAS = {
+  coast: 'Nothing has to change the wheels’ spin or the bike’s speed, so no net torque acts on either wheel and no horizontal force acts on the bike: static friction is <b>zero on both wheels</b>. Friction does not “oppose” a freely rolling wheel – it exists only when something must change v or ω. (Add resistance in section 5 to see the real-world case.)',
+  pedal: 'The chain turns the rear wheel; the tyre pushes the road backward, so the road’s static friction on the rear wheel points <b>forward</b> – that is the force that drives the bike. The front wheel is just carried along and has to spin up, which needs a small <b>backward</b> friction on it.',
+  front: 'The brake torque tries to stop the front wheel, so the road’s friction on the front wheel points <b>backward</b> – this slows the bike. The free rear wheel must also slow its spin, so it gets a small <b>forward</b> friction. Weight shifts to the front wheel (N_front rises), which is why the front brake is the stronger one.',
+  rear: 'Mirror image: <b>backward</b> friction on the rear wheel (it does the braking) and a small <b>forward</b> friction on the free front wheel. Weight shifts forward, so the rear tyre has less grip and skids first.',
+  both: 'Both wheels get <b>backward</b> friction and their sum equals M·a. The front wheel carries more load while braking, so it can give more friction before slipping. Watch the “grip used” bars: at 100 % (|f| = μN) the wheel would skid and pure rolling no longer holds.',
+  push: 'The push is an <b>external</b> force on the bike – friction is not what accelerates it. Both wheels still have to spin up and only the road can supply that torque, so each wheel gets a small <b>backward</b> friction (= I·α/R²). Total horizontal force = push + both frictions = M·a.',
+  pull: 'The pull is an external <b>backward</b> force, so the bike slows and both wheels must slow their spin. That needs a forward torque on each wheel, which only the road can give: a small <b>forward</b> friction on both wheels – friction can point along the motion! If pulled long enough the bike stops and rolls backward.',
+  custom: 'Custom mix. For every wheel the road friction is <code>f = τ/R − (I/R²)·a</code>: chain torque pushes it forward, brake/resistance torque and any speed-up of the wheel push it backward.'
+};
+
+/* ---------- UI construction ---------- */
+function slider(parent, label, min, max, step, get, set, unit, dec) {
+  const wrap = document.createElement('label'); wrap.className = 'sl';
+  const sp = document.createElement('span'); sp.textContent = label;
+  const o = document.createElement('output');
+  const inp = document.createElement('input'); inp.type = 'range'; inp.min = min; inp.max = max; inp.step = step; inp.value = get();
+  const fmt = () => { o.textContent = (+inp.value).toFixed(dec == null ? 0 : dec) + ' ' + unit; };
+  inp.addEventListener('input', () => { set(+inp.value); fmt(); });
+  wrap.append(sp, o, inp); parent.appendChild(wrap); fmt();
+  return { inp, refresh() { inp.value = get(); fmt(); } };
+}
+const sliders = [];
+const SC = $('scen');
+SCENARIOS.forEach((s, i) => {
+  const b = document.createElement('button'); b.innerHTML = '<b>' + (i + 1) + '</b><span>' + s.label + '</span>'; b.onclick = () => applyScenario(i); SC.appendChild(b);
+});
+sliders.push(slider($('slCtrl'), 'Pedalling torque on rear wheel', 0, 80, 1, () => ctrl.drive, v => { ctrl.drive = v; modified(); }, 'N·m'));
+sliders.push(slider($('slCtrl'), 'Front brake torque', 0, 120, 1, () => ctrl.brkF, v => { ctrl.brkF = v; modified(); }, 'N·m'));
+sliders.push(slider($('slCtrl'), 'Rear brake torque', 0, 120, 1, () => ctrl.brkR, v => { ctrl.brkR = v; modified(); }, 'N·m'));
+sliders.push(slider($('slCtrl'), 'Push (+) / pull (−) from behind', -250, 250, 5, () => ctrl.P, v => { ctrl.P = v; modified(); }, 'N'));
+sliders.push(slider($('slCtrl'), 'Initial speed (applies on restart)', 0, 15, 0.5, () => sim.v0, v => { sim.v0 = v; restart(); }, 'm/s', 1));
+$('cruise').onchange = e => { ctrl.cruise = e.target.checked; modified(); };
+
+const TG = $('tg');
+[['fric', 'Friction on front & rear wheel', '#ffb020'], ['vel', 'Linear velocity v', '#37d5ff'], ['omega', 'Angular velocity ω (axle arrow + spin arrow)', '#ff5fd2'],
+ ['points', 'Velocity of contact / hub / top point', '#9bf0ff'], ['push', 'External push/pull & air drag', '#b57bff'], ['normal', 'Normal reactions N', '#46d37f'],
+ ['weight', 'Weight & centre of gravity', '#aeb8cf'], ['torques', 'Applied torques (chain, brake)', '#5ce1a0'], ['labels', 'Numeric labels', '#e3e9f6'], ['rider', 'Rider figure', '#ff9f43']
+].forEach(([k, t, col]) => {
+  const l = document.createElement('label'); l.className = 'tg'; l.innerHTML = '<input type="checkbox"' + (show[k] ? ' checked' : '') + '><i style="background:' + col + '"></i>' + t;
+  l.firstChild.onchange = e => { show[k] = e.target.checked; }; TG.appendChild(l);
+});
+const al = document.createElement('label'); al.className = 'tg'; al.innerHTML = '<input type="checkbox" checked>Auto-scale force arrows'; TG.appendChild(al);
+al.firstChild.onchange = e => { autoScale.on = e.target.checked; };
+slider(TG, 'Arrow scale when auto is off (m per 100 N)', 0.05, 2, 0.05, () => autoScale.manual, v => { autoScale.manual = v; }, 'm', 2);
+
+const CAMS = { 'Side': [0, 0.10, 4.6], '3/4': [0.62, 0.32, 5.4], 'Top': [0, 1.5, 5.2], 'Front': [1.5708, 0.12, 4.6] };
+Object.keys(CAMS).forEach(n => {
+  const b = document.createElement('button'); b.textContent = n; b.onclick = () => { const c = CAMS[n]; cam.yaw = c[0]; cam.pitch = c[1]; cam.dist = c[2]; };
+  $('camBtns').appendChild(b);
+});
+slider($('slPlay'), 'Playback speed', 0.1, 2, 0.1, () => sim.speed, v => { sim.speed = v; }, '×', 1);
+
+const SB = $('slBike');
+sliders.push(slider(SB, 'Mass: bicycle + rider', 30, 150, 1, () => P.M, v => { P.M = v; modified(); }, 'kg'));
+sliders.push(slider(SB, 'Mass of each wheel (exaggerate to see I·α/R² effects)', 0.5, 20, 0.5, () => P.mw, v => { P.mw = v; modified(); }, 'kg', 1));
+sliders.push(slider(SB, 'Centre-of-gravity height h', 0.5, 1.5, 0.05, () => P.h, v => { P.h = v; modified(); }, 'm', 2));
+sliders.push(slider(SB, 'CG distance ahead of rear contact', 0.2, 0.9, 0.05, () => P.xr, v => { P.xr = v; modified(); }, 'm', 2));
+sliders.push(slider(SB, 'Height of push / pull point', 0.4, 1.25, 0.05, () => P.hp, v => { P.hp = v; modified(); }, 'm', 2));
+sliders.push(slider(SB, 'Tyre–road friction coefficient μ', 0.1, 1.2, 0.05, () => P.mu, v => { P.mu = v; modified(); }, '', 2));
+sliders.push(slider(SB, 'Air-drag coefficient k (D = k·v²)', 0, 0.6, 0.05, () => P.kDrag, v => { P.kDrag = v; setRes(); }, 'N/(m/s)²', 2));
+sliders.push(slider(SB, 'Bearing + rolling resistance per wheel', 0, 3, 0.1, () => P.tauRes, v => { P.tauRes = v; setRes(); }, 'N·m', 1));
+function setRes() { const real = P.kDrag > 0 || P.tauRes > 0; $('bIdeal').classList.toggle('on', !real); $('bReal').classList.toggle('on', real); }
+$('bIdeal').onclick = () => { P.kDrag = 0; P.tauRes = 0; sliders.forEach(s => s.refresh()); setRes(); };
+$('bReal').onclick = () => { P.kDrag = REAL_DRAG; P.tauRes = REAL_RES; sliders.forEach(s => s.refresh()); setRes(); };
+
+$('bPause').onclick = e => { sim.paused = !sim.paused; e.target.textContent = sim.paused ? 'Resume' : 'Pause'; };
+$('bReset').onclick = () => restart();
+$('auto').onchange = e => { sim.auto = e.target.checked; };
+
+function highlight(i) { [...SC.children].forEach((b, k) => b.classList.toggle('on', k === i)); }
+function applyScenario(i) {
+  const s = SCENARIOS[i]; scenIdx = i;
+  ctrl.drive = s.drive; ctrl.brkF = s.brkF; ctrl.brkR = s.brkR; ctrl.P = s.P; sim.v0 = s.v0;
+  sliders.forEach(x => x.refresh()); highlight(i); $('idea').innerHTML = IDEAS[s.id]; restart();
+}
+function modified() { if (scenIdx !== -1) { scenIdx = -1; highlight(-1); $('idea').innerHTML = IDEAS.custom; } }
+function restart() { S = newState(sim.v0); hist.length = 0; lastHist = -1; }
+
+/* ---------- canvas size & camera control ---------- */
+let W = 800, H = 600, dpr = 1;
+function resize() {
+  dpr = Math.min(2, window.devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+  const pw = plotCv.clientWidth, ph = plotCv.clientHeight; plotCv.width = Math.round(pw * dpr); plotCv.height = Math.round(ph * dpr);
+}
+window.addEventListener('resize', resize); resize();
+const ptrs = new Map(); let pinch = 0;
+cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); if (ptrs.size === 2) { const a = [...ptrs.values()]; pinch = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); } });
+cv.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return; const old = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 1) { cam.yaw -= (e.clientX - old[0]) * 0.006; cam.pitch = clamp(cam.pitch + (e.clientY - old[1]) * 0.006, -0.15, 1.5); }
+  else if (ptrs.size === 2) { const a = [...ptrs.values()], d = Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]); if (pinch > 0) cam.dist = clamp(cam.dist * pinch / d, 2, 14); pinch = d; }
+});
+const endp = e => { ptrs.delete(e.pointerId); pinch = 0; };
+cv.addEventListener('pointerup', endp); cv.addEventListener('pointercancel', endp);
+cv.addEventListener('wheel', e => { e.preventDefault(); cam.dist = clamp(cam.dist * Math.exp(e.deltaY * 0.001), 2, 14); }, { passive: false });
+
+/* ---------- HUD, banners, live explanation ---------- */
+const fmtF = F => Math.abs(F) < 0.05 ? '0.0 N' : Math.abs(F).toFixed(1) + ' N ' + (F > 0 ? '→ fwd' : '← back');
+function row(sw, k, v) { return '<tr><td class="k">' + (sw ? '<span class="sw" style="background:' + sw + '"></span>' : '') + k + '</td><td class="v">' + v + '</td></tr>'; }
+function bar(u) { return '<div class="bar"><i class="' + (u >= 1 ? 'hot' : '') + '" style="width:' + Math.min(100, u * 100).toFixed(0) + '%"></i></div>'; }
+function whyWheel(nm, F, cause) {
+  if (Math.abs(F) < 0.05) return '<b>' + nm + ':</b> no friction – nothing has to change this wheel’s spin.';
+  return '<b>' + nm + ':</b> friction ' + (F > 0 ? 'forward →' : 'backward ←') + ' ' + Math.abs(F).toFixed(1) + ' N – ' + cause + '.';
+}
+function causeOf(o, c, rear) {
+  const a = o.a;
+  if (o.held) return 'static friction: the brakes are holding the bike';
+  if (rear && o.drive > 0.05) return 'chain torque drives the wheel; the road’s reaction pushes the bike forward';
+  const br = rear ? o.cr : o.cf;
+  if (br > 0.05) return 'the brake torque opposes the wheel’s spin, so the road pulls the tyre backward';
+  if (Math.abs(a) > 5e-4) return a > 0 ? 'the wheel must spin up (I·α), which only the road can provide' : 'the wheel must slow down (I·α), which only the road can provide';
+  return 'bearing / rolling-resistance torque on the wheel';
+}
+let hudT = 0;
+function updateHUD(force) {
+  const now = performance.now(); if (!force && now - hudT < 90) return; hudT = now;
+  const sumF = out.Ff + out.Fr + eff.P + out.Dr, om = S.v / P.R;
+  $('hud').innerHTML = '<div class="ttl">' + (scenIdx >= 0 ? (scenIdx + 1) + ' · ' + SCENARIOS[scenIdx].label : 'Custom combination') + '</div><table>' +
+    row('', 'time', S.t.toFixed(1) + ' s') +
+    row('#37d5ff', 'speed v', S.v.toFixed(2) + ' m/s') + row('', 'acceleration a', out.a.toFixed(3) + ' m/s²') +
+    row('#ff5fd2', 'ω = v/R (both wheels)', om.toFixed(2) + ' rad/s') + row('', 'contact-point speed v−ωR', (S.v - om * P.R).toFixed(2) + ' m/s') +
+    row('#ffb020', 'FRONT friction', fmtF(out.Ff)) + '</table>' + bar(out.usedF) + '<table>' +
+    row('#ff4d6d', 'REAR friction', fmtF(out.Fr)) + '</table>' + bar(out.usedR) + '<table>' +
+    row('#46d37f', 'N front / N rear', out.Nf.toFixed(0) + ' / ' + out.Nr.toFixed(0) + ' N') +
+    row('', 'ΣF = fₒ+fᵣ+P−D', sumF.toFixed(1) + ' N') + row('', 'M·a', (P.M * out.a).toFixed(1) + ' N') +
+    '</table><div style="color:#8d9bb8;font-size:11px;margin-top:2px">bars: grip used |f| / (μN)</div>';
+  $('live').innerHTML = '<div style="border-color:#ffb020">' + whyWheel('Front wheel', out.Ff, causeOf(out, eff, false)) + '</div><div style="border-color:#ff4d6d">' + whyWheel('Rear wheel', out.Fr, causeOf(out, eff, true)) + '</div>';
+  const msgs = [];
+  if (out.slipF) msgs.push('Front tyre: |f| > μN – it would SKID, pure rolling is no longer valid');
+  if (out.slipR) msgs.push('Rear tyre: |f| > μN – it would SKID, pure rolling is no longer valid');
+  if (out.liftF) msgs.push('N_front < 0: the front wheel would lift (wheelie) – ideal model invalid');
+  if (out.liftR) msgs.push('N_rear < 0: the rear wheel would lift (stoppie) – ideal model invalid');
+  let html = msgs.map(m => '<div>' + m + '</div>').join('');
+  if (out.held) html += '<div class="info">Bike is at rest – brakes holding (friction is statically indeterminate; shared by brake torque)</div>';
+  else if (S.v < -0.05) html += '<div class="info">Bike is rolling backward – all directions are reversed</div>';
+  $('banner').innerHTML = html;
+}
+
+/* ---------- friction-vs-time plot ---------- */
+function drawPlot() {
+  const w = plotCv.clientWidth, h = plotCv.clientHeight; pctx.setTransform(dpr, 0, 0, dpr, 0, 0); pctx.clearRect(0, 0, w, h);
+  pctx.font = '10px system-ui,sans-serif'; pctx.textBaseline = 'alphabetic';
+  let m = 5, vm = 1; hist.forEach(q => { m = Math.max(m, Math.abs(q[1]), Math.abs(q[2])); vm = Math.max(vm, Math.abs(q[3])); });
+  const t1 = hist.length ? hist[hist.length - 1][0] : 0, t0 = Math.max(0, t1 - 12), x = t => 30 + (w - 36) * (t - t0) / 12, yv = f => h / 2 - (h / 2 - 14) * f / m;
+  pctx.strokeStyle = '#33406a'; pctx.lineWidth = 1; pctx.beginPath(); pctx.moveTo(30, yv(0)); pctx.lineTo(w - 6, yv(0)); pctx.stroke();
+  pctx.fillStyle = '#8d9bb8'; pctx.fillText('+' + m.toFixed(0), 2, 20); pctx.fillText('0', 18, yv(0) + 3); pctx.fillText('−' + m.toFixed(0), 2, h - 16); pctx.fillText('N, time →', 2, 10);
+  const line = (idx, col, sc, dash) => {
+    pctx.strokeStyle = col; pctx.lineWidth = 1.6; pctx.setLineDash(dash || []); pctx.beginPath(); let st = false;
+    hist.forEach(q => { if (q[0] < t0) return; const X = x(q[0]), Y = sc(q[idx]); if (!st) { pctx.moveTo(X, Y); st = true; } else pctx.lineTo(X, Y); }); pctx.stroke(); pctx.setLineDash([]);
+  };
+  line(3, '#37d5ff', v => h - 14 - (h / 2 - 14) * (v / vm) * 0.9, [3, 3]); line(1, '#ffb020', yv); line(2, '#ff4d6d', yv);
+  pctx.fillStyle = '#ffb020'; pctx.fillText('F_front', 34, h - 3); pctx.fillStyle = '#ff4d6d'; pctx.fillText('F_rear', 84, h - 3); pctx.fillStyle = '#37d5ff'; pctx.fillText('v (dashed)', 130, h - 3);
+}
+
+/* ---------- main loop ---------- */
+let last = performance.now(), acc = 0; const HSTEP = 1 / 240;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (!sim.paused) {
+    acc += dt * sim.speed;
+    while (acc >= HSTEP) { eff = stepBike(P, ctrl, S, HSTEP); acc -= HSTEP; }
+    if (S.t - lastHist >= 1 / 30 || lastHist < 0) { lastHist = S.t; hist.push([S.t, out.Ff, out.Fr, S.v]); if (hist.length > 600) hist.shift(); }
+    if (sim.auto && ((S.rest > 1.5) || S.v < -1.5 || Math.abs(S.v) > 16 || S.t > 40)) restart();
+  }
+  eff = Object.assign({}, ctrl, { drive: effectiveDrive(P, ctrl, S.v) });
+  out = solveBike(P, eff, S.v);
+  // arrow scale
+  let mx = Math.max(Math.abs(out.Ff), Math.abs(out.Fr), show.push ? Math.abs(ctrl.P) : 0, show.push ? Math.abs(out.Dr) : 0);
+  const target = autoScale.on ? (mx > 0.5 ? clamp(1.1 / mx, 0.0004, 0.2) : fscale) : autoScale.manual / 100;
+  fscale += (target - fscale) * (autoScale.on ? 0.2 : 1);
+  cam.target = [S.x + 0.55, 0.55, 0];
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#16213a'); g.addColorStop(0.55, '#0e1320'); g.addColorStop(1, '#0b0f1a'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  const C = makeCamera(cam, W, H);
+  drawScene(ctx, buildFrame(C, S, P, eff, out, { show, fscale }));
+  updateHUD(false); drawPlot();
+  requestAnimationFrame(frame);
+}
+applyScenario(0); updateHUD(true); requestAnimationFrame(frame);
+</script>
+</body>
+</html>

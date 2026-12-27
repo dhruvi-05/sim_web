@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Prism Minimum Deviation Lab</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 system-ui,sans-serif;background:#0e1420;color:#e6edf7}
+header{padding:12px 16px}h1{margin:0;font-size:20px}header p{margin:2px 0 0;color:#9fb0c8}
+main{display:grid;grid-template-columns:270px minmax(0,1fr);gap:12px;padding:0 16px 16px}
+.card{background:#172033;border:1px solid #2a3750;border-radius:10px;padding:12px}
+h2{font-size:14px;margin:0 0 8px;color:#8fc1ff}
+label{display:block;margin:9px 0 2px}label b{float:right}
+input[type=range],select{width:100%}
+select,input[type=number]{background:#0e1420;color:inherit;border:1px solid #3a4a68;border-radius:6px;padding:5px}
+button{background:#2f6fe0;color:#fff;border:0;border-radius:6px;padding:7px 10px;cursor:pointer;margin:4px 4px 0 0}
+button.alt{background:#33425f}
+canvas{display:block;width:100%;border-radius:8px}
+#scene{height:430px;background:#090d16;touch-action:none;cursor:grab}
+#graph{height:380px;background:#fff}
+.stack{display:flex;flex-direction:column;gap:12px;min-width:0}
+.two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px}
+.live{display:flex;flex-wrap:wrap;gap:14px;margin-top:8px;font-variant-numeric:tabular-nums}
+#msg{color:#ffc65c;min-height:20px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td,th{border-bottom:1px solid #2a3750;padding:3px;text-align:right}
+.scroll{max-height:300px;overflow:auto}
+#result{font-size:15px}
+@media(max-width:850px){main,.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header><h1>Prism Minimum Deviation Lab</h1><p>Vary the angle of incidence, record the deviation, plot δ against i, and find the refractive index.</p></header>
+<main>
+<aside class="stack">
+ <div class="card"><h2>Apparatus (kept constant in one run)</h2>
+  <label>Prism material</label>
+  <select id="mat"></select>
+  <label>Angle of prism A <b id="Av"></b></label><input id="A" type="range" min="30" max="75" value="60">
+  <label>Light (wavelength)</label>
+  <select id="wl">
+   <option value="656">Red, 656 nm</option><option value="589" selected>Sodium yellow, 589 nm</option>
+   <option value="546">Green, 546 nm</option><option value="486">Blue, 486 nm</option><option value="405">Violet, 405 nm</option>
+  </select>
+  <label>Reading error (± degrees)</label>
+  <select id="err"><option value="0">None (ideal)</option><option value="0.25" selected>0.25 (good lab work)</option><option value="0.5">0.5 (school protractor)</option></select>
+ </div>
+ <div class="card"><h2>Run the experiment</h2>
+  <label>Angle of incidence i (independent) <b id="iv"></b></label><input id="i" type="range" min="20" max="89" step="0.5" value="40">
+  <button id="rec">Record reading</button><button id="auto">Auto run</button>
+  <label>Auto run step</label>
+  <select id="step"><option>2</option><option selected>5</option><option>10</option></select>
+  <button id="clear" class="alt">Clear readings</button>
+  <label><input type="checkbox" id="theory"> Show theory curve and true n</label>
+ </div>
+</aside>
+<section class="stack">
+ <div class="card">
+  <canvas id="scene"></canvas>
+  <button class="alt" id="top">Top view</button><button class="alt" id="iso">3D view</button>
+  <label style="display:inline-block;margin:0 10px"><input type="checkbox" id="pins" checked> Pins P, Q, R, S</label>
+  <span style="color:#9fb0c8">Drag to rotate, scroll or pinch to zoom.</span>
+  <div class="live" id="live"></div><div id="msg"></div>
+ </div>
+ <div class="two">
+  <div class="card"><h2>Deviation δ against angle of incidence i</h2><canvas id="graph"></canvas>
+   <label style="display:inline-block;margin-right:10px"><input type="checkbox" id="labels" checked> Show (i, δ) values</label><button class="alt" id="png">Download graph (PNG)</button></div>
+  <div class="card"><h2>Observation table</h2><div class="scroll"><table><thead><tr><th>#</th><th>i (°)</th><th>e (°)</th><th>δ (°)</th></tr></thead><tbody id="rows"></tbody></table></div>
+   <button class="alt" id="csv">Download table (CSV)</button></div>
+ </div>
+ <div class="card"><h2>Result</h2><div id="result"></div></div>
+ <div class="card"><h2>Theory and procedure</h2>
+  <p>sin i = n sin r₁ &nbsp;·&nbsp; r₁ + r₂ = A &nbsp;·&nbsp; n sin r₂ = sin e &nbsp;·&nbsp; δ = i + e − A</p>
+  <p>At minimum deviation δm: i = e, r₁ = r₂ = A/2, and the ray inside is parallel to the base (equilateral or isosceles prism).</p>
+  <p><b>n = sin((A + δm)/2) / sin(A/2)</b></p>
+  <ol>
+  <li>Fix a white sheet on the drawing board, place the prism and trace its outline ABC.</li>
+  <li>Draw a normal on face AB and an incident line at angle i to it.</li>
+  <li>Fix pins P and Q upright on the incident line, a few centimetres apart.</li>
+  <li>Look through face AC and fix pins R and S so that they appear in one straight line with the images of P and Q.</li>
+  <li>Remove the prism and pins. Join R and S to get the emergent ray, and extend it back to meet the extended incident ray. The angle between them is δ (press Record reading).</li>
+  <li>Repeat for at least 6 values of i on both sides of the minimum, plot δ against i, read δm and calculate n.</li></ol>
+ </div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id),D=Math.PI/180;
+// Cauchy model n = a + b/λ² (λ in µm); typical textbook-level values
+const MATS=[["Crown glass",1.5046,.0042],["Flint glass",1.5958,.00885],["Dense flint glass",1.7280,.01342],["Water (hollow prism)",1.3240,.0031],["Acrylic",1.4780,.0046],["Fused silica",1.4580,.00354],["Unknown sample X",1.6300,.0090]];
+MATS.forEach((m,k)=>$("mat").add(new Option(m[0],k)));
+let data=[],timer=null;
+const A=()=>+$("A").value;
+const N=()=>{const m=MATS[$("mat").value],l=$("wl").value/1000;return m[1]+m[2]/(l*l)};
+function trace(i,a=A(),n=N()){
+ const r1=Math.asin(Math.sin(i*D)/n)/D,r2=a-r1,s=n*Math.sin(r2*D);
+ if(Math.abs(s)>1)return{r1,r2,tir:true};
+ const e=Math.asin(s)/D;return{r1,r2,e,d:i+e-a,tir:false};
+}
+/* ---------- 3D scene ---------- */
+const sc=$("scene"),g=sc.getContext("2d");
+let yaw=-18*D,pitch=48*D,zoom=1,W,H;
+function fit(c){const r=c.getBoundingClientRect(),q=devicePixelRatio||1;c.width=r.width*q;c.height=r.height*q;const x=c.getContext("2d");x.setTransform(q,0,0,q,0,0);return[r.width,r.height]}
+// world: x to the right, y up, z away from viewer
+function P([x,y,z]){
+ const cx=x*Math.cos(yaw)-z*Math.sin(yaw),cz=x*Math.sin(yaw)+z*Math.cos(yaw);
+ const cy=y*Math.cos(pitch)+cz*Math.sin(pitch),depth=cz*Math.cos(pitch)-y*Math.sin(pitch);
+ const f=Math.min(W/8.6,H/6.3)*zoom*14/(14+depth);
+ return[W/2+cx*f,H/2-cy*f,depth];
+}
+function path(pts,close){g.beginPath();pts.forEach((p,k)=>{const q=P(p);k?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1])});if(close)g.closePath()}
+function line(pts,color,w=1,dash=[]){path(pts);g.strokeStyle=color;g.lineWidth=w;g.setLineDash(dash);g.stroke();g.setLineDash([])}
+function text(p,t,color){const q=P(p);g.font="bold 13px system-ui";g.textAlign="center";g.lineWidth=3;g.strokeStyle="#090d16";g.strokeText(t,q[0],q[1]);g.fillStyle=color;g.fillText(t,q[0],q[1])}
+const V=(p,y=0)=>[p[0],y,p[1]];
+const go=(p,ang,len)=>[p[0]+len*Math.cos(ang*D),p[1]+len*Math.sin(ang*D)];
+function hit(p,ang,a,b){ // distance along ray to segment ab
+ const dx=Math.cos(ang*D),dy=Math.sin(ang*D),ex=b[0]-a[0],ey=b[1]-a[1],den=dx*ey-dy*ex;
+ if(Math.abs(den)<1e-9)return Infinity;
+ const t=((a[0]-p[0])*ey-(a[1]-p[1])*ex)/den,u=((a[0]-p[0])*dy-(a[1]-p[1])*dx)/den;
+ return t>1e-6&&u>=0&&u<=1?t:Infinity;
+}
+function arc(c,a0,a1,r,color,label){
+ const pts=[];for(let k=0;k<=24;k++)pts.push(V(go(c,a0+(a1-a0)*k/24,r)));
+ line(pts,color,2);text(V(go(c,(a0+a1)/2,r+.22)),label,color);
+}
+function pins(list){ // upright lab pins standing on the drawing sheet, far ones first
+ list.map(([p,n])=>({p,n,z:P(V(p))[2]})).sort((a,b)=>b.z-a.z).forEach(({p,n})=>{
+  line([V(p,-.55),V(p,.5)],"#e8edf5",2.5);
+  const foot=P(V(p,-.55)),head=P(V(p,.5));
+  g.beginPath();g.arc(foot[0],foot[1],2.5,0,7);g.fillStyle="#8796b3";g.fill();
+  g.beginPath();g.arc(head[0],head[1],6,0,7);g.fillStyle=n<"R"?"#ff5a5a":"#3fd07a";g.fill();g.strokeStyle="#fff";g.lineWidth=1;g.stroke();
+  text(V(p,.75),n,"#fff");
+ });
+}
+function draw(){
+ [W,H]=fit(sc);g.clearRect(0,0,W,H);
+ const a=A(),h=a/2,i=+$("i").value,t=trace(i);
+ const height=2.3,half=height*Math.tan(h*D),off=-height*.55;
+ const apex=[0,height+off],BL=[-half,off],BR=[half,off];
+ // graduated table
+ const floor=-.55,ring=[];for(let k=0;k<72;k++)ring.push([3.2*Math.cos(k*5*D),floor,3.2*Math.sin(k*5*D)]);
+ path(ring,true);g.fillStyle="#121b2c";g.fill();g.strokeStyle="#33425f";g.lineWidth=1;g.stroke();
+ for(let k=0;k<360;k+=10){const c=Math.cos(k*D),s=Math.sin(k*D);line([[3.2*c,floor,3.2*s],[(k%30?3.08:2.95)*c,floor,(k%30?3.08:2.95)*s]],"#5b6d8f")}
+ // prism faces, far to near
+ const lo=-.5,hi=.55,T=[apex,BL,BR];
+ const faces=[T.map(p=>V(p,lo)),T.map(p=>V(p,hi))];
+ [[0,1],[1,2],[2,0]].forEach(([p,q])=>faces.push([V(T[p],lo),V(T[q],lo),V(T[q],hi),V(T[p],hi)]));
+ faces.map(f=>({f,z:f.reduce((s,p)=>s+P(p)[2],0)/f.length})).sort((p,q)=>q.z-p.z).forEach(({f})=>{
+  path(f,true);g.fillStyle="rgba(120,185,255,.13)";g.fill();g.strokeStyle="rgba(170,215,255,.7)";g.lineWidth=1;g.stroke()});
+ // entry point, chosen so the refracted ray always meets the second face
+ const L=Math.hypot(half,height);
+ const s1=Math.min(.5*L,.88*L*Math.cos((a-t.r1)*D)/Math.cos(t.r1*D));
+ const E=go(apex,-90-h,Math.max(s1,.12*L));
+ const color={656:"#ff4b4b",589:"#ffc928",546:"#5cff6a",486:"#45b6ff",405:"#b77bff"}[$("wl").value];
+ const inAng=-h+i,midAng=-h+t.r1,src=go(E,inAng+180,2.5);
+ line([V(go(E,180-h,1)),V(go(E,-h,1))],"#8796b3",1,[5,4]);
+ line([V(E),V(go(E,inAng,3.1))],color,1.5,[6,5]); // undeviated direction
+ const glow=pts=>{g.shadowColor=color;g.shadowBlur=10;line(pts.map(p=>V(p)),color,3);g.shadowBlur=0};
+ const d2=hit(E,midAng,apex,BR),X=go(E,midAng,isFinite(d2)?d2:1);
+ glow([src,E,X]);
+ // ray box
+ const b=go(src,inAng+180,.15);const withPins=$("pins").checked,marks=[];
+ if(withPins)marks.push([go(E,inAng+180,2.15),"P"],[go(E,inAng+180,1.3),"Q"]);
+ else{line([V(b),V(src)],"#d7deea",11);text(V(b,.3),"Ray box","#d7deea")}
+ arc(E,180-h,inAng+180,.55,"#7ee8fa","i = "+i+"°");
+ if(!t.tir){
+  const outAng=h-t.e,end=go(X,outAng,2.6);
+  glow([X,end]);
+  if(withPins)marks.push([go(X,outAng,1.35),"R"],[go(X,outAng,2.2),"S"]);
+  line([V(go(X,h+180,1)),V(go(X,h,1))],"#8796b3",1,[5,4]);
+  arc(X,outAng,h,.55,"#8dffb0","e = "+t.e.toFixed(1)+"°");
+  // emergent ray traced back to meet the incident direction
+  const u=[Math.cos(inAng*D),Math.sin(inAng*D)],v=[Math.cos(outAng*D),Math.sin(outAng*D)];
+  const den=u[0]*v[1]-u[1]*v[0];
+  if(Math.abs(den)>1e-6){
+   const k=((X[0]-E[0])*v[1]-(X[1]-E[1])*v[0])/den,M=[E[0]+u[0]*k,E[1]+u[1]*k];
+   line([V(X),V(M)],color,1.5,[3,4]);arc(M,outAng,inAng,.8,"#ff9ecb","δ = "+t.d.toFixed(1)+"°");
+  }
+ }else{
+  const ref=2*(h+90)-midAng; // mirror in the second face
+  const d=Math.min(hit(X,ref,BL,BR),hit(X,ref,apex,BL));
+  if(isFinite(d))glow([X,go(X,ref,d)]);
+ }
+ pins(marks);
+ text(V(apex,hi+.15),"A = "+a+"°","#fff");
+}
+/* ---------- experiment ---------- */
+function update(){
+ $("Av").textContent=A()+"°";$("iv").textContent=$("i").value+"°";
+ const t=trace(+$("i").value);
+ $("live").innerHTML=`<span>r₁ = ${t.r1.toFixed(2)}°</span><span>r₂ = ${t.r2.toFixed(2)}°</span><span>e = ${t.tir?"—":t.e.toFixed(2)+"°"}</span><span>δ = ${t.tir?"—":t.d.toFixed(2)+"°"}</span>`;
+ const none=A()>=2*Math.asin(1/N())/D;
+ $("msg").textContent=none?"No ray can emerge: A is more than twice the critical angle. Reduce A.":t.tir?"Total internal reflection at the second face. Increase i.":"";
+ draw();
+}
+function record(){
+ const i=+$("i").value,t=trace(i);
+ if(t.tir||data.some(p=>p.i===i))return;
+ const err=+$("err").value,noisy=x=>Math.round((x+(Math.random()*2-1)*err)*100)/100;
+ const d=noisy(t.d);
+ data.push({i,d,e:Math.round((d+A()-i)*100)/100});data.sort((a,b)=>a.i-b.i);refresh();
+}
+// least-squares polynomial through the readings near the lowest one
+function fitMin(){
+ if(data.length<4)return null;
+ const low=data.reduce((a,b)=>b.d<a.d?b:a);
+ let pts=data.filter(p=>Math.abs(p.i-low.i)<=12);
+ if(pts.length<4)pts=[...data].sort((a,b)=>Math.abs(a.i-low.i)-Math.abs(b.i-low.i)).slice(0,4);
+ const m=pts.length>=5?4:3,M=[...Array(m)].map(()=>Array(m+1).fill(0));
+ pts.forEach(p=>{const x=(p.i-low.i)/10;for(let r=0;r<m;r++){for(let c=0;c<m;c++)M[r][c]+=x**(r+c);M[r][m]+=p.d*x**r}});
+ for(let c=0;c<m;c++)for(let r=0;r<m;r++)if(r!==c){const f=M[r][c]/M[c][c];for(let k=c;k<=m;k++)M[r][k]-=f*M[c][k]}
+ const co=M.map((r,k)=>r[m]/r[k]),f=i=>co.reduce((s,c,k)=>s+c*((i-low.i)/10)**k,0);
+ const is=pts.map(p=>p.i),lo=Math.min(...is),hi=Math.max(...is);
+ let best=lo;for(let x=lo;x<=hi;x+=.05)if(f(x)<f(best))best=x;
+ if(best-lo<.5||hi-best<.5)return null; // minimum not bracketed
+ return{i:best,d:f(best),f,lo,hi};
+}
+function graph(){
+ const c=$("graph"),x=c.getContext("2d"),[w,h]=fit(c);
+ x.fillStyle="#fff";x.fillRect(0,0,w,h);
+ const curve=[];for(let i=20;i<=89;i+=.25){const t=trace(i);if(!t.tir)curve.push([i,t.d])}
+ const all=data.map(p=>p.d).concat(curve.map(p=>p[1]));
+ if(!all.length)return;
+ const y0=Math.floor((Math.min(...all)-2)/5)*5,y1=Math.ceil((Math.max(...all)+7)/5)*5;
+ const X=v=>45+(v-20)/70*(w-58),Y=v=>h-38-(v-y0)/(y1-y0)*(h-52);
+ x.font="11px system-ui";x.lineWidth=1;
+ const seg=(a,b,c2,d,col,dash=[])=>{x.beginPath();x.setLineDash(dash);x.strokeStyle=col;x.moveTo(a,b);x.lineTo(c2,d);x.stroke();x.setLineDash([])};
+ x.fillStyle="#333";
+ x.textAlign="center";for(let v=20;v<=90;v+=10){seg(X(v),Y(y0),X(v),Y(y1),"#e3e6ee");x.fillText(v,X(v),h-24)}
+ x.textAlign="right";const st=y1-y0>40?10:5;for(let v=y0;v<=y1;v+=st){seg(X(20),Y(v),X(90),Y(v),"#e3e6ee");x.fillText(v,39,Y(v)+4)}
+ x.textAlign="center";x.fillText("Angle of incidence i (degrees)",w/2,h-7);
+ x.save();x.translate(12,h/2);x.rotate(-Math.PI/2);x.fillText("Angle of deviation δ (degrees)",0,0);x.restore();
+ const poly=(pts,col,dash=[])=>{x.beginPath();x.setLineDash(dash);x.strokeStyle=col;x.lineWidth=2;pts.forEach((p,k)=>k?x.lineTo(X(p[0]),Y(p[1])):x.moveTo(X(p[0]),Y(p[1])));x.stroke();x.setLineDash([]);x.lineWidth=1};
+ if($("theory").checked)poly(curve,"#999",[5,4]);
+ const m=fitMin();
+ // smooth curve through the readings (monotone cubic)
+ if(data.length>1){
+  const n=data.length,s=data.slice(1).map((p,k)=>(p.d-data[k].d)/(p.i-data[k].i));
+  const t=data.map((p,k)=>k===0?s[0]:k===n-1?s[n-2]:s[k-1]*s[k]<=0?0:2/(1/s[k-1]+1/s[k]));
+  x.beginPath();x.strokeStyle="#2f6fe0";x.lineWidth=2;x.moveTo(X(data[0].i),Y(data[0].d));
+  for(let k=0;k<n-1;k++){const a=data[k],b=data[k+1],q=(b.i-a.i)/3;x.bezierCurveTo(X(a.i+q),Y(a.d+t[k]*q),X(b.i-q),Y(b.d-t[k+1]*q),X(b.i),Y(b.d))}
+  x.stroke();x.lineWidth=1;
+ }
+ // every reading: cross-marked point with its (i, δ) value
+ let ly=[];
+ data.forEach((p,k)=>{
+  const px=X(p.i),py=Y(p.d);
+  x.beginPath();x.arc(px,py,4.5,0,7);x.fillStyle="#d6336c";x.fill();
+  seg(px-7,py,px+7,py,"#111");seg(px,py-7,px,py+7,"#111");
+  if($("labels").checked){
+   const t=`(${p.i}, ${p.d.toFixed(1)})`;x.font="10px system-ui";x.textAlign="left";x.fillStyle="#222";
+   x.save();x.translate(px+3,py-9);x.rotate(-Math.PI/3);x.fillText(t,0,0);x.restore();
+  }
+ });
+ if(m){x.beginPath();x.arc(X(m.i),Y(m.d),7,0,7);x.strokeStyle="#0a8a4a";x.lineWidth=2.5;x.stroke();x.lineWidth=1;}
+ if(m){seg(X(20),Y(m.d),X(m.i),Y(m.d),"#0a8a4a",[4,3]);seg(X(m.i),Y(m.d),X(m.i),Y(y0),"#0a8a4a",[4,3]);
+  x.fillStyle="#0a8a4a";x.textAlign="left";x.fillText("δm = "+m.d.toFixed(2)+"° at i = "+m.i.toFixed(1)+"°",52,22)}
+}
+function refresh(){
+ $("rows").innerHTML=data.map((p,k)=>`<tr><td>${k+1}</td><td>${p.i}</td><td>${p.e.toFixed(2)}</td><td>${p.d.toFixed(2)}</td></tr>`).join("");
+ graph();
+ const m=fitMin(),a=A();let s;
+ if(!m)s="Record at least 4 readings, on both sides of the lowest point of the curve, to get δm.";
+ else{
+  const n=Math.sin((a+m.d)/2*D)/Math.sin(a/2*D);
+  s=`Minimum deviation δm = <b>${m.d.toFixed(2)}°</b> at i ≈ ${m.i.toFixed(1)}°<br>n = sin((${a} + ${m.d.toFixed(2)})/2) / sin(${a}/2) = <b>${n.toFixed(3)}</b>`;
+  if($("theory").checked)s+=`<br>True n = ${N().toFixed(3)} · percentage error = ${(Math.abs(n-N())/N()*100).toFixed(2)}%`;
+ }
+ $("result").innerHTML=s;
+}
+const stop=()=>{clearInterval(timer);timer=null;$("auto").textContent="Auto run"};
+function reset(){stop();data=[];update();refresh()}
+["A","mat","wl","err"].forEach(id=>$(id).oninput=reset); // readings from different setups must not mix
+$("clear").onclick=reset;
+$("i").oninput=()=>{stop();update()};
+$("rec").onclick=record;
+$("theory").onchange=refresh;
+$("pins").onchange=draw;
+$("labels").onchange=graph;
+$("auto").onclick=()=>{
+ if(timer)return stop();
+ reset();const st=+$("step").value;let i=20;while(i<89&&trace(i).tir)i+=.5;
+ if(trace(i).tir)return;
+ i=Math.ceil(i);$("auto").textContent="Stop";
+ const next=()=>{if(i>85){stop();return}$("i").value=i;update();record();i+=st};
+ next();timer=setInterval(next,450);
+};
+function download(name,url){const l=document.createElement("a");l.href=url;l.download=name;l.click()}
+$("png").onclick=()=>download("deviation_graph.png",$("graph").toDataURL());
+$("csv").onclick=()=>download("prism_readings.csv","data:text/csv;charset=utf-8,"+encodeURIComponent(`Material,${MATS[$("mat").value][0]}\nPrism angle,${A()}\nWavelength nm,${$("wl").value}\ni,e,deviation\n`+data.map(p=>`${p.i},${p.e},${p.d}`).join("\n")));
+/* ---------- view controls ---------- */
+const ptr=new Map();let gap=0;
+sc.onpointerdown=e=>{sc.setPointerCapture(e.pointerId);ptr.set(e.pointerId,[e.clientX,e.clientY])};
+sc.onpointerup=sc.onpointercancel=e=>{ptr.delete(e.pointerId);gap=0};
+sc.onpointermove=e=>{
+ const o=ptr.get(e.pointerId);if(!o)return;ptr.set(e.pointerId,[e.clientX,e.clientY]);
+ if(ptr.size===2){const[p,q]=[...ptr.values()],d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(gap)zoom=Math.min(2.5,Math.max(.5,zoom*d/gap));gap=d}
+ else{yaw+=(e.clientX-o[0])*.008;pitch=Math.min(90*D,Math.max(10*D,pitch+(e.clientY-o[1])*.008))}
+ draw();
+};
+sc.onwheel=e=>{e.preventDefault();zoom=Math.min(2.5,Math.max(.5,zoom*(e.deltaY<0?1.1:.9)));draw()};
+$("top").onclick=()=>{yaw=0;pitch=90*D;zoom=1;draw()};
+$("iso").onclick=()=>{yaw=-18*D;pitch=48*D;zoom=1;draw()};
+addEventListener("resize",()=>{draw();graph()});
+update();refresh();
+</script>
+</body>
+</html>

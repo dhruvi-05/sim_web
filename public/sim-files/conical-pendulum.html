@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bob on a String 3D</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:rgba(18,22,30,.88); --line:rgba(255,255,255,.09);
+    --text:#e8ebf1; --muted:#97a1b3; --accent:#f2b544; --blue:#5aa9ff;
+    --red:#ff6b6b; --green:#58d68d; --violet:#c38cff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+    font:13px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+  #view{position:fixed;inset:0}
+  canvas#gl{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+  canvas#gl:active{cursor:grabbing}
+
+  #hud{position:fixed;left:16px;top:16px;display:flex;flex-direction:column;gap:8px;pointer-events:none;max-width:min(380px,calc(100vw - 32px))}
+  .chip{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;backdrop-filter:blur(8px)}
+  #status{font-weight:600;font-size:14px}
+  #status .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:8px;vertical-align:middle}
+  #legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted)}
+  #legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  #breakBox{display:none;font-size:12.5px}
+  #breakBox b{color:var(--accent)}
+
+  #panel{position:fixed;right:0;top:0;bottom:0;width:340px;background:var(--panel);border-left:1px solid var(--line);
+    backdrop-filter:blur(10px);overflow-y:auto;padding:16px 16px 40px;transition:transform .25s}
+  #panel h1{font-size:16px;margin:0 0 2px}
+  #panel .sub{color:var(--muted);font-size:12px;margin-bottom:12px}
+  section{border-top:1px solid var(--line);padding:12px 0}
+  section h2{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px;font-weight:600}
+  .ctl{margin-bottom:11px}
+  .ctl .row{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3px}
+  .ctl .val{font-variant-numeric:tabular-nums;color:var(--accent);font-weight:600}
+  .ctl small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+  input[type=range]{width:100%;accent-color:var(--accent)}
+  select{width:100%;background:#1b212c;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:5px}
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  button{background:#232a37;color:var(--text);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-weight:600;cursor:pointer}
+  button:hover{background:#2c3545}
+  button.primary{background:var(--accent);color:#1a1300;border-color:transparent}
+  button.danger{background:#5a1f24;border-color:#7a2a31}
+  button.danger:hover{background:#6e252b}
+  .toggles{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px}
+  .toggles label{display:flex;gap:6px;align-items:center;cursor:pointer}
+  .seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+  .seg button{padding:6px 4px;font-weight:500;font-size:12px}
+  .seg button.on{background:var(--blue);color:#06121f;border-color:transparent}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  td{padding:3px 0;border-bottom:1px solid var(--line)}
+  td:last-child{text-align:right}
+  td.h{color:var(--muted)}
+  .ok{color:var(--green)} .warn{color:var(--accent)}
+  #graph{width:100%;height:120px;background:#121722;border-radius:8px;border:1px solid var(--line)}
+  details{margin-top:4px}
+  summary{cursor:pointer;font-weight:600}
+  details p,details li{color:#c9cfda;font-size:12.5px}
+  details ul{padding-left:18px;margin:6px 0}
+  .eq{font-family:ui-monospace,Menlo,Consolas,monospace;background:#151b26;border:1px solid var(--line);border-radius:6px;padding:6px 8px;margin:6px 0;color:#f4e3b5;font-size:12px;white-space:pre-wrap}
+  #toggle{display:none}
+  body[data-setup=plane] .only-conical, body[data-setup=conical] .only-plane{display:none}
+  .seg.two{grid-template-columns:1fr 1fr}
+  .seg.two button{padding:8px 6px;font-weight:600}
+  #err{position:fixed;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--muted)}
+
+  @media (max-width:760px){
+    #panel{top:auto;height:56vh;width:100%;border-left:none;border-top:1px solid var(--line);border-radius:14px 14px 0 0}
+    #panel.closed{transform:translateY(calc(100% - 0px))}
+    #toggle{display:block;position:fixed;right:16px;bottom:calc(56vh + 10px);z-index:5;transition:bottom .25s}
+    #toggle.closed{bottom:16px}
+    #hud{top:12px;left:12px}
+    #legend{display:none}
+  }
+</style>
+</head>
+<body data-setup="conical">
+<div id="view"><canvas id="gl"></canvas></div>
+<div id="err">Couldn't load the 3D engine (three.js).<br>Open this file once while connected to the internet.</div>
+
+<div id="hud">
+  <div class="chip" id="status"><span class="dot"></span><span id="statusText">Running — string taut</span> · t = <span id="tval">0.00</span> s</div>
+  <div class="chip" id="legend">
+    <span><i style="background:var(--red)"></i>Tension T</span>
+    <span><i style="background:var(--blue)"></i>Weight mg</span>
+    <span><i style="background:var(--green)"></i>Net force (centripetal)</span>
+    <span class="only-plane"><i style="background:#4dd0e1"></i>Normal N</span>
+    <span><i style="background:#ff9f43"></i>Friction / drag</span>
+    <span><i style="background:var(--violet)"></i>Velocity</span>
+    <span><i style="background:#fff;opacity:.7"></i>Predicted path if cut now</span>
+  </div>
+  <div class="chip" id="breakBox"></div>
+</div>
+
+<button id="toggle">Controls</button>
+
+<aside id="panel">
+  <h1>Bob on a String — 3D</h1>
+  <div class="sub">Bob on a string moving in a horizontal circle. Drag to orbit, scroll / pinch to zoom.<br>Keys: <b>Space</b> pause · <b>B</b> cut string · <b>R</b> reset</div>
+
+  <section>
+    <h2>Setup</h2>
+    <div class="seg two" id="setupSeg">
+      <button data-setup="conical" class="on">Conical<br><small style="font-weight:400">string from above</small></button>
+      <button data-setup="plane">Horizontal plane<br><small style="font-weight:400">on a table, peg at centre</small></button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Motion</h2>
+    <div class="ctl only-conical"><div class="row"><span>String angle θ (from vertical)</span><span class="val" id="vTheta"></span></div>
+      <input type="range" id="theta" min="10" max="75" step="1" value="30"></div>
+    <div class="ctl"><div class="row"><span>Radius of path r</span><span class="val" id="vR"></span></div>
+      <input type="range" id="radius" min="0.15" max="1.2" step="0.01" value="0.6">
+      <small class="only-conical">String length is derived: L = r / sin θ = <b id="vL"></b></small>
+      <small class="only-plane">String is horizontal, so string length L = r.</small></div>
+    <div class="ctl only-plane"><div class="row"><span>Initial speed v₀</span><span class="val" id="vV0"></span></div>
+      <input type="range" id="v0" min="0.5" max="6" step="0.05" value="2.5">
+      <small>On a table any speed gives a circle: the string adjusts its tension to T = m v²/r.</small></div>
+    <div class="ctl"><div class="row"><span>Mass of bob m</span><span class="val" id="vM"></span></div>
+      <input type="range" id="mass" min="0.1" max="5" step="0.1" value="1"></div>
+    <div class="ctl only-conical"><div class="row"><span>Launch speed (× ideal)</span><span class="val" id="vSF"></span></div>
+      <input type="range" id="speed" min="0.5" max="1.5" step="0.01" value="1">
+      <small>1.00 = exact speed for a horizontal circle. Other values give a wobbling (spherical-pendulum) path.</small></div>
+    <div class="ctl"><div class="row"><span>Gravity g</span><span class="val" id="vG"></span></div>
+      <select id="gsel"><option value="9.81" selected>Earth — 9.81 m/s²</option><option value="3.71">Mars — 3.71 m/s²</option><option value="1.62">Moon — 1.62 m/s²</option><option value="24.79">Jupiter — 24.79 m/s²</option></select></div>
+  </section>
+
+  <section>
+    <h2>Friction</h2>
+    <div class="ctl only-plane"><div class="row"><span>Table friction μₖ (kinetic)</span><span class="val" id="vMu"></span></div>
+      <input type="range" id="mu" min="0" max="0.6" step="0.01" value="0.05">
+      <small>Friction force μₖN = μₖmg opposes the velocity. 0 = perfectly smooth table.</small></div>
+    <div class="row only-plane" style="margin:4px 0 6px;color:var(--muted);font-size:12px">Air resistance (optional):</div>
+    <div class="ctl"><select id="dragModel">
+      <option value="linear" selected>Linear drag  F = −b·v  (slow / small bob)</option>
+      <option value="quadratic">Quadratic drag  F = −c·|v|·v  (fast / real air)</option></select></div>
+    <div class="ctl"><div class="row"><span id="bLabel">Coefficient b</span><span class="val" id="vB"></span></div>
+      <input type="range" id="drag" min="0" max="1" step="0.01" value="0">
+      <small>0 = no friction (ideal). With friction the bob loses energy and spirals down and inward.</small></div>
+  </section>
+
+  <section>
+    <h2>String</h2>
+    <div class="ctl"><div class="row"><span>Breaking tension</span><span class="val" id="vTmax"></span></div>
+      <input type="range" id="tmax" min="0" max="120" step="1" value="0">
+      <small>0 = unbreakable. If tension exceeds this, the string snaps by itself.</small></div>
+    <div class="btns">
+      <button class="danger" id="cutBtn">✂ Cut string now</button>
+      <button id="resetBtn">↺ Reset</button>
+      <button class="primary" id="playBtn">❚❚ Pause</button>
+      <button id="slowBtn">Slow-mo: off</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>View</h2>
+    <div class="seg" id="camSeg">
+      <button data-cam="free" class="on">Free</button><button data-cam="side">Side</button><button data-cam="top">Top</button><button data-cam="follow">Follow</button>
+    </div>
+    <div class="toggles" style="margin-top:10px">
+      <label><input type="checkbox" id="tForces" checked> Force arrows</label>
+      <label><input type="checkbox" id="tVel" checked> Velocity arrow</label>
+      <label><input type="checkbox" id="tTrail" checked> Path trail</label>
+      <label><input type="checkbox" id="tCone" checked> Cone & ideal circle</label>
+      <label><input type="checkbox" id="tPred" checked> Break prediction</label>
+      <label><input type="checkbox" id="tShadow" checked> Shadows</label>
+    </div>
+  </section>
+
+  <section>
+    <h2>Ideal theory (no friction)</h2>
+    <table id="theory"></table>
+  </section>
+
+  <section>
+    <h2>Live measurements</h2>
+    <table id="live"></table>
+  </section>
+
+  <section>
+    <h2>Radius &amp; speed vs time</h2>
+    <canvas id="graph"></canvas>
+    <small style="color:var(--muted)"><span style="color:var(--blue)">━</span> radius r &nbsp; <span style="color:var(--accent)">━</span> speed v &nbsp; (last 20 s)</small>
+  </section>
+
+  <section>
+    <h2>Physics used (checked)</h2>
+    <details open><summary>1 · Forces on the bob</summary>
+      <p>In the ground (inertial) frame only <b>two</b> real forces act: string tension <b>T</b> along the string and weight <b>mg</b> downward (plus air drag if friction is on). There is no separate "centripetal force" and no "centrifugal force" — the centripetal force is simply the <b>net</b> of T and mg, pointing horizontally to the centre.</p>
+      <div class="eq">Vertical:   T cos θ = m g          (no vertical acceleration)
+Horizontal: T sin θ = m v² / r     (centripetal)
+⇒ tan θ = v² / (r g)</div>
+    </details>
+    <details><summary>2 · Derived results</summary>
+      <div class="eq">L = r / sin θ           (geometry)
+v = √(g r tan θ)
+ω = √(g / (L cos θ)) = √(g / h),  h = L cos θ
+Period  P = 2π √(L cos θ / g)
+Tension T = m g / cos θ</div>
+      <ul><li>Period and angle do <b>not</b> depend on mass; tension does (T ∝ m).</li>
+      <li>θ can never reach 90°: that would need T → ∞.</li>
+      <li>Only the exact speed √(g r tan θ) gives a horizontal circle. Set "launch speed" ≠ 1 to see the bob rise/fall in a rosette (spherical pendulum).</li></ul>
+    </details>
+    <details><summary>3 · Effect of friction</summary>
+      <p>Drag acts opposite to velocity and does negative work, so kinetic + potential energy falls. With less speed, tan θ = v²/(rg) can no longer be maintained, so θ and r shrink: the bob <b>spirals down and inward</b> toward hanging straight down, while its period slowly rises toward the simple-pendulum value 2π√(L/g).</p>
+      <div class="eq">Linear:     a_drag = −(b/m) v
+Quadratic:  a_drag = −(c/m) |v| v</div>
+      <p>A heavier bob (same b) is slowed less, because a = F/m.</p>
+    </details>
+    <details><summary>4 · When the string breaks</summary>
+      <p>Tension drops to zero instantly. By Newton's 1st law the bob keeps the velocity it had at that instant — which is <b>tangent</b> to the circle (horizontal). It does <b>not</b> fly radially outward (a common misconception from "centrifugal force").</p>
+      <p>From then on only gravity (and drag) act, so the bob follows a <b>parabola</b> in the vertical plane containing that tangent:</p>
+      <div class="eq">x = v t   (horizontal, along tangent)
+y = h − ½ g t²
+Flight time   t = √(2h / g)
+Range along tangent  R = v √(2h / g)
+Landing distance from axis  d = √(r² + R²)</div>
+      <p>The white dashed curve always shows where the bob would go if cut at that moment; it rotates with the bob, always pointing along the tangent.</p>
+    </details>
+    <details><summary>5 · Motion in a horizontal plane (table setup)</summary>
+      <p><b>Why a table is needed:</b> a string whirled in air can never be exactly horizontal. Vertically, T cos θ = mg, and at θ = 90° that would need infinite tension. On a table the <b>normal force N</b> holds up the weight, so the string can be horizontal.</p>
+      <div class="eq">Vertical:    N = m g
+Horizontal:  T = m v² / r      (tension alone is the centripetal force)
+Tangential:  m dv/dt = −μₖ m g  (table friction)</div>
+      <ul><li>Any speed gives a circle, because the string length fixes r. Only the tension changes: T ∝ v².</li>
+      <li>With friction, speed falls <b>linearly</b>: v = v₀ − μₖ g t. The radius stays the same, the tension falls as v², and the bob stops after time v₀/(μₖ g) and arc length v₀²/(2 μₖ g). It doesn't depend on mass.</li>
+      <li>Compare the conical setup, where losing speed makes the bob spiral <i>inward and down</i>.</li></ul>
+      <p><b>If the string breaks:</b> the bob moves in a <b>straight line along the tangent</b> (Newton's 1st law: no centripetal force any more), slowing at μₖ g.</p>
+      <div class="eq">Stops after  d = v² / (2 μₖ g)   if d &lt; distance to edge s
+else leaves the edge with  vₑ = √(v² − 2 μₖ g s)
+and falls as a projectile:  t = √(2H/g), extra range vₑ t</div>
+    </details>
+    <details><summary>6 · How the simulation computes it</summary>
+      <p>Nothing is "animated on a circle": the bob's full 3-D equation of motion is integrated (RK4, 0.5 ms steps). The string is modelled as massless and inextensible; tension is solved every step from the constraint |x| = L:</p>
+      <div class="eq">a = g + a_drag − (T/m) x̂
+T/m = (v² + x·(g + a_drag)) / L</div>
+      <p>If T would become negative the string goes slack and the bob moves freely until the string is taut again. The live table checks T cos θ against mg and T sin θ against mv²/r, so you can see Newton's laws hold numerically.</p>
+      <p>Assumptions: point-mass bob, massless inextensible string, fixed frictionless pivot, uniform g, no bounce on landing.</p>
+    </details>
+  </section>
+</aside>
+
+<!-- ===================== PHYSICS CORE (no DOM, no three.js) ===================== -->
+<script id="physics">
+const Phys = (() => {
+  const dot = (a, b) => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+  const len = a => Math.sqrt(dot(a, a));
+  const BALL_R = 0.06;            // radius of bob (m), used for floor / table contact
+
+  // p: {setup:'conical'|'plane', theta (rad), r, m, g, dragModel, b, speedFactor, Tmax,
+  //     P (height of pivot / peg point), v0, mu, tableR}
+  function theory(p) {
+    if (p.setup === 'plane') {
+      const v = p.v0, r = p.r, w = v / r, mu = p.mu;
+      return { L: r, h: 0, v, w, period: 2 * Math.PI / w, T: p.m * v * v / r, ac: v * v / r,
+               Fc: p.m * v * v / r, N: p.m * p.g, fr: mu * p.m * p.g,
+               stopTime: mu > 0 ? v / (mu * p.g) : Infinity,
+               stopArc: mu > 0 ? v * v / (2 * mu * p.g) : Infinity, heightAboveFloor: p.P };
+    }
+    const L = p.r / Math.sin(p.theta);
+    const h = L * Math.cos(p.theta);
+    const v = Math.sqrt(p.g * p.r * Math.tan(p.theta));
+    const w = v / p.r;
+    return { L, h, v, w, period: 2 * Math.PI / w, T: p.m * p.g / Math.cos(p.theta),
+             ac: p.g * Math.tan(p.theta), Fc: p.m * p.g * Math.tan(p.theta),
+             heightAboveFloor: p.P - h };
+  }
+
+  function create(p) {
+    const th = theory(p);
+    const plane = p.setup === 'plane';
+    const st = { p, L: th.L, t: 0, mode: 'taut', tension: 0, surf: plane,
+      x: plane ? [p.r, 0, 0] : [p.r, -th.L * Math.cos(p.theta), 0],   // relative to pivot / peg
+      v: plane ? [0, 0, -p.v0] : [0, 0, -th.v * p.speedFactor],       // tangent to the circle
+      breakInfo: null, landInfo: null, stopInfo: null };
+    st.tension = tensionOf(st);
+    return st;
+  }
+
+  // acceleration from everything except the string: gravity (or table normal), table friction, air drag
+  function fAcc(p, v, surf) {
+    let k = 0;
+    if (p.b > 0) k = p.dragModel === 'quadratic' ? p.b * len(v) / p.m : p.b / p.m;
+    const a = [-k * v[0], -p.g - k * v[1], -k * v[2]];
+    if (surf) {                       // on the table: N = mg cancels gravity, kinetic friction μN opposes v
+      a[1] = 0;
+      const s = Math.hypot(v[0], v[2]);
+      if (p.mu > 0 && s > 1e-9) { a[0] -= p.mu * p.g * v[0] / s; a[2] -= p.mu * p.g * v[2] / s; }
+    }
+    return a;
+  }
+  // acceleration due to friction + drag only (for drawing the resistive force)
+  function resistAcc(st) {
+    const a = fAcc(st.p, st.v, st.surf);
+    if (!st.surf) a[1] += st.p.g;
+    return a;
+  }
+  function lambdaOf(st, x, v) {            // T/(m L), from d²/dt²(x·x)=0
+    const f = fAcc(st.p, v, st.surf);
+    return (dot(v, v) + dot(x, f)) / (st.L * st.L);
+  }
+  function tensionOf(st) { return st.p.m * lambdaOf(st, st.x, st.v) * st.L; }
+
+  function acc(st, x, v, attached) {
+    const f = fAcc(st.p, v, st.surf);
+    if (!attached) return f;
+    const lam = Math.max(0, (dot(v, v) + dot(x, f)) / (st.L * st.L));
+    return [f[0] - lam * x[0], f[1] - lam * x[1], f[2] - lam * x[2]];
+  }
+
+  function rk4(st, dt, attached) {
+    const x = st.x, v = st.v;
+    const add = (a, b, s) => [a[0] + b[0]*s, a[1] + b[1]*s, a[2] + b[2]*s];
+    const a1 = acc(st, x, v, attached), v1 = v;
+    const x2 = add(x, v1, dt/2), v2 = add(v, a1, dt/2), a2 = acc(st, x2, v2, attached);
+    const x3 = add(x, v2, dt/2), v3 = add(v, a2, dt/2), a3 = acc(st, x3, v3, attached);
+    const x4 = add(x, v3, dt),   v4 = add(v, a3, dt),   a4 = acc(st, x4, v4, attached);
+    for (let i = 0; i < 3; i++) {
+      x[i] += dt/6 * (v1[i] + 2*v2[i] + 2*v3[i] + v4[i]);
+      v[i] += dt/6 * (a1[i] + 2*a2[i] + 2*a3[i] + a4[i]);
+    }
+  }
+
+  function project(st) {                  // keep |x| = L, remove radial velocity
+    const n = len(st.x), u = [st.x[0]/n, st.x[1]/n, st.x[2]/n];
+    st.x = [u[0]*st.L, u[1]*st.L, u[2]*st.L];
+    const vr = dot(st.v, u);
+    st.v = [st.v[0] - vr*u[0], st.v[1] - vr*u[1], st.v[2] - vr*u[2]];
+  }
+
+  function cut(st, reason) {
+    if (st.breakInfo || st.mode === 'landed') return;
+    const p = st.p, x = st.x, v = st.v, speed = len(v);
+    const bi = { t: st.t, reason, pos: x.slice(), vel: v.slice(), speed, tension: st.tension,
+                 r: Math.hypot(x[0], x[2]), setup: p.setup };
+    if (p.setup === 'plane') {
+      // ideal (no air drag): slide in a straight line along the tangent, decelerating at μg
+      const u = speed > 0 ? [v[0]/speed, 0, v[2]/speed] : [1, 0, 0];
+      const xu = x[0]*u[0] + x[2]*u[2], r2 = x[0]*x[0] + x[2]*x[2];
+      const sEdge = -xu + Math.sqrt(Math.max(0, xu*xu - (r2 - p.tableR*p.tableR)));
+      const dStop = p.mu > 0 ? speed*speed / (2*p.mu*p.g) : Infinity;
+      bi.sEdge = sEdge; bi.dStop = dStop; bi.h = p.P - BALL_R;
+      if (dStop <= sEdge) {
+        bi.stopsOnTable = true; bi.idealTime = speed / (p.mu*p.g); bi.idealRange = dStop;
+        bi.idealLand = [x[0] + u[0]*dStop, x[2] + u[2]*dStop];
+      } else {
+        const ve = Math.sqrt(Math.max(0, speed*speed - 2*p.mu*p.g*sEdge));
+        const tSlide = p.mu > 0 ? (speed - ve) / (p.mu*p.g) : sEdge / Math.max(speed, 1e-9);
+        const tFall = Math.sqrt(2 * bi.h / p.g);
+        bi.stopsOnTable = false; bi.edgeSpeed = ve; bi.tSlide = tSlide; bi.tFall = tFall;
+        bi.idealTime = tSlide + tFall; bi.idealRange = sEdge + ve * tFall;
+        bi.idealLand = [x[0] + u[0]*bi.idealRange, x[2] + u[2]*bi.idealRange];
+      }
+    } else {
+      const h = p.P + x[1] - BALL_R;
+      const tf = (v[1] + Math.sqrt(v[1]*v[1] + 2*p.g*h)) / p.g;        // ideal flight time
+      bi.h = h; bi.idealTime = tf;
+      bi.idealLand = [x[0] + v[0]*tf, x[2] + v[2]*tf];
+      bi.idealRange = Math.hypot(v[0], v[2]) * tf;
+    }
+    bi.idealDist = Math.hypot(bi.idealLand[0], bi.idealLand[1]);
+    st.breakInfo = bi;
+    st.mode = 'free'; st.tension = 0;
+  }
+
+  function step(st, dt) {
+    const p = st.p;
+    if (st.mode === 'landed' || st.mode === 'stopped') return;
+    const plane = p.setup === 'plane';
+    const r = Math.hypot(st.x[0], st.x[2]);
+    st.surf = plane && st.x[1] > -1e-6 && (st.mode !== 'free' || r <= p.tableR);
+    const vPrev = st.v.slice();
+
+    if (st.mode === 'taut') {
+      rk4(st, dt, true); project(st);
+      const lam = lambdaOf(st, st.x, st.v);
+      st.tension = p.m * lam * st.L;
+      if (lam < 0) { st.mode = 'slack'; st.tension = 0; }
+      else if (p.Tmax > 0 && st.tension > p.Tmax) { st.t += dt; cut(st, 'tension exceeded ' + p.Tmax + ' N'); return; }
+    } else {                                     // slack or free: no string force
+      rk4(st, dt, false);
+      if (st.mode === 'slack' && len(st.x) >= st.L) {
+        const n = len(st.x), u = st.x.map(c => c / n), vr = dot(st.v, u);
+        if (vr > 0) st.v = st.v.map((c, i) => c - vr * u[i]);   // string jerks taut (inelastic)
+        project(st); st.mode = 'taut'; st.tension = tensionOf(st);
+      }
+      if (st.mode === 'free' && p.P + st.x[1] <= BALL_R) {
+        st.x[1] = BALL_R - p.P;
+        st.landInfo = { t: st.t + dt, flight: st.t + dt - st.breakInfo.t,
+          pos: [st.x[0], st.x[2]], dist: Math.hypot(st.x[0], st.x[2]),
+          range: Math.hypot(st.x[0] - st.breakInfo.pos[0], st.x[2] - st.breakInfo.pos[2]) };
+        st.v = [0, 0, 0]; st.mode = 'landed';
+      }
+    }
+    // kinetic friction brings the bob to rest (static friction then holds it)
+    if (st.surf && p.mu > 0 && st.mode !== 'landed') {
+      const s = Math.hypot(st.v[0], st.v[2]);
+      if (s < p.mu * p.g * dt || dot(st.v, vPrev) <= 0) {
+        st.v = [0, 0, 0]; st.tension = 0;
+        const info = { t: st.t + dt, pos: [st.x[0], st.x[2]], dist: Math.hypot(st.x[0], st.x[2]) };
+        if (st.breakInfo) {
+          info.flight = info.t - st.breakInfo.t; info.onTable = true;
+          info.range = Math.hypot(st.x[0] - st.breakInfo.pos[0], st.x[2] - st.breakInfo.pos[2]);
+          st.landInfo = info;
+        } else st.stopInfo = info;
+        st.mode = 'stopped';
+      }
+    }
+    st.t += dt;
+  }
+
+  // path from the current state if the string were removed now (same forces)
+  function predict(st, maxPts) {
+    const tmp = { p: st.p, L: st.L, x: st.x.slice(), v: st.v.slice(), mode: 'free', t: 0,
+                  surf: st.surf, breakInfo: { t: 0, pos: st.x.slice() } };
+    const pts = [tmp.x.slice()], dt = 0.004;
+    for (let i = 0; i < maxPts * 3 && pts.length < maxPts; i++) {
+      step(tmp, dt);
+      if (tmp.mode !== 'free') { pts.push(tmp.x.slice()); break; }
+      if (i % 3 === 2) pts.push(tmp.x.slice());
+    }
+    return pts;
+  }
+
+  return { theory, create, step, cut, predict, tensionOf, resistAcc, BALL_R, len, dot };
+})();
+if (typeof module !== 'undefined') module.exports = Phys;
+</script>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+<!-- ===================== RENDERING + UI ===================== -->
+<script>
+(function () {
+if (typeof THREE === 'undefined') { document.getElementById('err').style.display = 'flex'; return; }
+const $ = id => document.getElementById(id);
+const deg = Math.PI / 180;
+
+/* ---------- renderer / scene ---------- */
+const canvas = $('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1a1f29);
+scene.fog = new THREE.Fog(0x1a1f29, 14, 34);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.02, 200);
+
+// studio environment for realistic metal reflections
+(function makeEnv() {
+  const envScene = new THREE.Scene();
+  const geo = new THREE.SphereGeometry(20, 32, 16);
+  const cols = [], top = new THREE.Color(0x8fa6c4), bot = new THREE.Color(0x2a2520);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const t = (pos.getY(i) / 20 + 1) / 2; const c = bot.clone().lerp(top, t);
+    cols.push(c.r, c.g, c.b);
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  envScene.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide })));
+  const panel = (w, h, x, y, z, I) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(I, I, I), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.lookAt(0, 0, 0); envScene.add(m);
+  };
+  panel(10, 4, 0, 14, 8, 4); panel(6, 6, -14, 6, -4, 2.2); panel(6, 3, 12, 4, -10, 1.6);
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(envScene, 0.04).texture;
+})();
+
+scene.add(new THREE.HemisphereLight(0xbfd4ff, 0x3a2f24, 0.35));
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.2);
+sun.position.set(4, 9, 5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7, near: 1, far: 30 });
+sun.shadow.camera.updateProjectionMatrix();
+sun.shadow.bias = -0.0004; sun.shadow.radius = 4;
+scene.add(sun);
+
+/* floor: procedural tiles with 0.5 m grid */
+(function floor() {
+  const c = document.createElement('canvas'); c.width = c.height = 512;
+  const g = c.getContext('2d');
+  g.fillStyle = '#3b3f46'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 6000; i++) { const s = Math.random() * 30 + 50; g.fillStyle = `rgba(${s},${s},${s+4},0.25)`; g.fillRect(Math.random()*512, Math.random()*512, 2, 2); }
+  g.strokeStyle = 'rgba(255,255,255,0.13)'; g.lineWidth = 3;
+  g.strokeRect(0, 0, 512, 512);
+  g.strokeStyle = 'rgba(255,255,255,0.05)'; g.lineWidth = 1;
+  g.beginPath(); g.moveTo(256, 0); g.lineTo(256, 512); g.moveTo(0, 256); g.lineTo(512, 256); g.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(40, 40);
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy(); tex.encoding = THREE.sRGBEncoding;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.85, metalness: 0.0 }));
+  m.rotation.x = -Math.PI / 2; m.receiveShadow = true; scene.add(m);
+})();
+
+/* stand */
+const steel = new THREE.MeshStandardMaterial({ color: 0x5b6470, metalness: 0.9, roughness: 0.35 });
+const darkSteel = new THREE.MeshStandardMaterial({ color: 0x23272e, metalness: 0.6, roughness: 0.5 });
+const stand = new THREE.Group(); scene.add(stand);
+function buildStand(P, off) {
+  stand.clear();
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 0.6), darkSteel);
+  base.position.set(-off, 0.03, 0); base.castShadow = base.receiveShadow = true; stand.add(base);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, P + 0.12, 24), steel);
+  pole.position.set(-off, (P + 0.12) / 2, 0); pole.castShadow = true; stand.add(pole);
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, off + 0.1, 20), steel);
+  arm.rotation.z = Math.PI / 2; arm.position.set(-off / 2 + 0.05, P + 0.08, 0); arm.castShadow = true; stand.add(arm);
+  const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.07, 0.08), darkSteel);
+  clamp.position.set(-off, P + 0.08, 0); clamp.castShadow = true; stand.add(clamp);
+  const hook = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.08, 12), steel);
+  hook.position.set(0, P + 0.04, 0); stand.add(hook);
+  const eye = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.004, 10, 24), steel);
+  eye.position.set(0, P, 0); stand.add(eye);
+}
+
+/* table for the horizontal-plane setup */
+const TABLE_H = 0.85;                       // height of table surface (m)
+const table = new THREE.Group(); scene.add(table);
+const woodTex = (function () {
+  const c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+  const g = c.getContext('2d');
+  g.fillStyle = '#7a4f2c'; g.fillRect(0, 0, 1024, 1024);
+  for (let i = 0; i < 260; i++) {
+    const y = Math.random() * 1024, a = 0.04 + Math.random() * 0.1;
+    g.strokeStyle = Math.random() < 0.5 ? `rgba(40,20,8,${a})` : `rgba(210,160,110,${a * 0.7})`;
+    g.lineWidth = 1 + Math.random() * 4; g.beginPath(); g.moveTo(0, y);
+    for (let x = 0; x <= 1024; x += 32) g.lineTo(x, y + Math.sin(x / 140 + i) * 6 + Math.sin(x / 37 + i * 3) * 2);
+    g.stroke();
+  }
+  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 8; return t;
+})();
+function buildTable(R) {
+  table.clear();
+  const topMat = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.45, metalness: 0.0 });
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.04, 96), [
+    new THREE.MeshStandardMaterial({ color: 0x5a3a20, roughness: 0.6 }), topMat, topMat]);
+  top.position.y = TABLE_H - 0.02; top.castShadow = top.receiveShadow = true; table.add(top);
+  const legMat = new THREE.MeshStandardMaterial({ color: 0x2a2d33, metalness: 0.8, roughness: 0.35 });
+  for (let i = 0; i < 4; i++) {
+    const a = Math.PI / 4 + i * Math.PI / 2, leg = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.02, TABLE_H - 0.04, 16), legMat);
+    leg.position.set(Math.cos(a) * R * 0.7, (TABLE_H - 0.04) / 2, Math.sin(a) * R * 0.7); leg.castShadow = true; table.add(leg);
+  }
+  const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.1, 20), steel);
+  peg.position.set(0, TABLE_H + 0.05, 0); peg.castShadow = true; table.add(peg);
+  const pegCap = new THREE.Mesh(new THREE.SphereGeometry(0.018, 20, 12), steel);
+  pegCap.position.set(0, TABLE_H + 0.1, 0); table.add(pegCap);
+}
+
+/* bob + string */
+const BALL_R = Phys.BALL_R;
+const bob = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 48, 32),
+  new THREE.MeshStandardMaterial({ color: 0xd4a640, metalness: 1, roughness: 0.22 }));
+bob.castShadow = true; scene.add(bob);
+const bobCap = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.02, 12), steel);
+scene.add(bobCap);
+const stringMat = new THREE.MeshStandardMaterial({ color: 0xece4d2, roughness: 0.9 });
+const stringMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 1, 8), stringMat);
+stringMesh.castShadow = true; scene.add(stringMesh);
+const stubMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 1, 8), stringMat);
+stubMesh.visible = false; scene.add(stubMesh);
+const UP = new THREE.Vector3(0, 1, 0);
+function placeCylinder(mesh, a, b) {
+  const d = new THREE.Vector3().subVectors(b, a), l = d.length();
+  mesh.position.copy(a).addScaledVector(d, 0.5);
+  mesh.scale.set(1, Math.max(l, 1e-4), 1);
+  mesh.quaternion.setFromUnitVectors(UP, d.normalize());
+}
+
+/* cone + ideal circle */
+const coneMat = new THREE.MeshBasicMaterial({ color: 0x8fb8ff, transparent: true, opacity: 0.07, side: THREE.DoubleSide, depthWrite: false });
+let cone = null, idealRing = null, floorRing = null, axisLine = null;
+function buildGuides(p, th) {
+  [cone, idealRing, floorRing, axisLine].forEach(o => o && scene.remove(o));
+  cone = floorRing = axisLine = null;
+  if (p.setup === 'plane') {
+    const pts = []; for (let i = 0; i <= 128; i++) { const a = i / 128 * Math.PI * 2; pts.push(new THREE.Vector3(Math.cos(a) * p.r, 0, Math.sin(a) * p.r)); }
+    idealRing = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineDashedMaterial({ color: 0x8fb8ff, dashSize: 0.04, gapSize: 0.03, transparent: true, opacity: 0.7 }));
+    idealRing.computeLineDistances(); idealRing.position.y = TABLE_H + 0.002; scene.add(idealRing);
+    return;
+  }
+  cone = new THREE.Mesh(new THREE.ConeGeometry(p.r, th.h, 72, 1, true), coneMat);
+  cone.position.set(0, p.P - th.h / 2, 0); scene.add(cone);
+  const ringPts = []; for (let i = 0; i <= 128; i++) { const a = i / 128 * Math.PI * 2; ringPts.push(new THREE.Vector3(Math.cos(a) * p.r, 0, Math.sin(a) * p.r)); }
+  idealRing = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPts), new THREE.LineBasicMaterial({ color: 0x8fb8ff, transparent: true, opacity: 0.55 }));
+  idealRing.position.y = p.P - th.h; scene.add(idealRing);
+  floorRing = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPts), new THREE.LineDashedMaterial({ color: 0x8fb8ff, dashSize: 0.04, gapSize: 0.04, transparent: true, opacity: 0.4 }));
+  floorRing.computeLineDistances(); floorRing.position.y = 0.003; scene.add(floorRing);
+  axisLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, p.P, 0), new THREE.Vector3(0, 0, 0)]),
+    new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.05, gapSize: 0.05, transparent: true, opacity: 0.25 }));
+  axisLine.computeLineDistances(); scene.add(axisLine);
+}
+
+/* trail with fading vertex colours */
+const TRAIL_MAX = 2500;
+const trailGeo = new THREE.BufferGeometry();
+trailGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TRAIL_MAX * 3), 3));
+trailGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(TRAIL_MAX * 3), 3));
+const trail = new THREE.Line(trailGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95 }));
+trail.frustumCulled = false; scene.add(trail);
+let trailPts = [];
+function pushTrail(v) {
+  const last = trailPts[trailPts.length - 1];
+  if (last && last.distanceToSquared(v) < 1e-5) return;
+  const c0 = v.clone(); c0.free = v.free; trailPts.push(c0); if (trailPts.length > TRAIL_MAX) trailPts.shift();
+  const pa = trailGeo.attributes.position.array, ca = trailGeo.attributes.color.array, n = trailPts.length;
+  const cTaut = new THREE.Color(0xf2b544), cFree = new THREE.Color(0xff6b6b);
+  for (let i = 0; i < n; i++) {
+    const q = trailPts[i]; pa[i*3] = q.x; pa[i*3+1] = q.y; pa[i*3+2] = q.z;
+    const f = 0.15 + 0.85 * (i / n); const c = q.free ? cFree : cTaut;
+    ca[i*3] = c.r * f; ca[i*3+1] = c.g * f; ca[i*3+2] = c.b * f;
+  }
+  trailGeo.setDrawRange(0, n);
+  trailGeo.attributes.position.needsUpdate = trailGeo.attributes.color.needsUpdate = true;
+}
+
+/* prediction curve + landing marker */
+const PRED_MAX = 900;
+const predGeo = new THREE.BufferGeometry();
+predGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PRED_MAX * 3), 3));
+const pred = new THREE.Line(predGeo, new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.05, gapSize: 0.035, transparent: true, opacity: 0.75 }));
+pred.frustumCulled = false; scene.add(pred);
+const landMark = new THREE.Mesh(new THREE.RingGeometry(0.05, 0.075, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, side: THREE.DoubleSide }));
+landMark.rotation.x = -Math.PI / 2; scene.add(landMark);
+const idealMark = new THREE.Mesh(new THREE.RingGeometry(0.03, 0.045, 40), new THREE.MeshBasicMaterial({ color: 0x58d68d, side: THREE.DoubleSide }));
+idealMark.rotation.x = -Math.PI / 2; idealMark.visible = false; scene.add(idealMark);
+const actualMark = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.1, 40), new THREE.MeshBasicMaterial({ color: 0xff6b6b, side: THREE.DoubleSide }));
+actualMark.rotation.x = -Math.PI / 2; actualMark.visible = false; scene.add(actualMark);
+const breakMark = new THREE.Mesh(new THREE.SphereGeometry(0.018, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff6b6b }));
+breakMark.visible = false; scene.add(breakMark);
+let tangentLine = null;
+
+/* arrows */
+function arrow(color) { const a = new THREE.ArrowHelper(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, color, 0.06, 0.035); scene.add(a); return a; }
+const aT = arrow(0xff6b6b), aW = arrow(0x5aa9ff), aN = arrow(0x58d68d), aV = arrow(0xc38cff),
+      aNorm = arrow(0x4dd0e1), aFr = arrow(0xff9f43);
+function setArrow(a, origin, vec, scale, show) {
+  const l = vec.length() * scale;
+  if (!show || l < 0.01) { a.visible = false; return; }
+  a.visible = true; a.position.copy(origin); a.setDirection(vec.clone().normalize());
+  a.setLength(l, Math.min(0.07, l * 0.35), Math.min(0.04, l * 0.2));
+}
+
+/* ---------- orbit camera (custom, mouse + touch) ---------- */
+const cam = { target: new THREE.Vector3(0, 1.2, 0), dist: 5, az: 0.7, el: 0.28, mode: 'free' };
+function applyCam() {
+  const ce = Math.cos(cam.el);
+  camera.position.set(cam.target.x + cam.dist * ce * Math.sin(cam.az), cam.target.y + cam.dist * Math.sin(cam.el), cam.target.z + cam.dist * ce * Math.cos(cam.az));
+  camera.lookAt(cam.target);
+}
+const ptrs = new Map(); let pinch0 = 0, dist0 = 0;
+canvas.addEventListener('pointerdown', e => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a[0]-b[0], a[1]-b[1]); dist0 = cam.dist; } });
+canvas.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  const prev = ptrs.get(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 1) {
+    if (cam.mode === 'top' || cam.mode === 'side') setCamMode('free');
+    cam.az -= (e.clientX - prev[0]) * 0.006;
+    cam.el = Math.max(-0.1, Math.min(1.52, cam.el + (e.clientY - prev[1]) * 0.005));
+  } else if (ptrs.size === 2) {
+    const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0]-b[0], a[1]-b[1]);
+    if (pinch0 > 0) cam.dist = Math.max(0.6, Math.min(30, dist0 * pinch0 / d));
+  }
+});
+['pointerup', 'pointercancel'].forEach(t => canvas.addEventListener(t, e => { ptrs.delete(e.pointerId); pinch0 = 0; }));
+canvas.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(0.6, Math.min(30, cam.dist * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+
+function camFrame() {
+  if (params.setup === 'plane') return { ty: TABLE_H * 0.75, d: Math.max(3.2, params.tableR * 3.6), side: 0.25 };
+  return { ty: params.P * 0.55, d: Math.max(4.2, params.P * 1.75), side: 0.02 };
+}
+function setCamMode(m) {
+  cam.mode = m;
+  document.querySelectorAll('#camSeg button').forEach(b => b.classList.toggle('on', b.dataset.cam === m));
+  const f = camFrame();
+  if (m === 'top')  { cam.el = 1.52; cam.az = 0; cam.target.set(0, params.setup === 'plane' ? TABLE_H : 0.5, 0); cam.dist = f.d * 0.95; }
+  if (m === 'side') { cam.el = f.side; cam.az = 0; cam.target.set(0, f.ty, 0); cam.dist = f.d; }
+  if (m === 'free') { cam.target.set(0, f.ty, 0); }
+}
+$('camSeg').addEventListener('click', e => { if (e.target.dataset.cam) setCamMode(e.target.dataset.cam); });
+
+/* ---------- parameters / UI ---------- */
+const params = { setup: 'conical' };
+let st, th, running = true, slow = false, acc = 0, graphData = [], lastGraphT = -1;
+const fmt = (v, d = 2) => (isFinite(v) ? v.toFixed(d) : '—');
+
+function readParams() {
+  const theta = +$('theta').value * deg, r = +$('radius').value;
+  const L = r / Math.sin(theta);
+  const plane = params.setup === 'plane';
+  Object.assign(params, {
+    theta, r, m: +$('mass').value, g: +$('gsel').value,
+    dragModel: $('dragModel').value, b: +$('drag').value,
+    speedFactor: +$('speed').value, Tmax: +$('tmax').value,
+    v0: +$('v0').value, mu: +$('mu').value, tableR: r + 0.45,
+    P: plane ? TABLE_H + BALL_R : Math.max(2.2, L + 0.9)
+  });
+  $('vV0').textContent = params.v0.toFixed(2) + ' m/s';
+  $('vMu').textContent = params.mu === 0 ? 'smooth' : params.mu.toFixed(2);
+  $('vTheta').textContent = $('theta').value + '°';
+  $('vR').textContent = r.toFixed(2) + ' m';
+  $('vL').textContent = L.toFixed(2) + ' m';
+  $('vM').textContent = params.m.toFixed(1) + ' kg';
+  $('vSF').textContent = params.speedFactor.toFixed(2) + '×';
+  $('vG').textContent = params.g + ' m/s²';
+  const quad = params.dragModel === 'quadratic';
+  $('bLabel').textContent = quad ? 'Coefficient c (kg/m)' : 'Coefficient b (N·s/m)';
+  $('vB').textContent = params.b === 0 ? 'off' : params.b.toFixed(2) + (quad ? ' kg/m' : ' N·s/m');
+  $('vTmax').textContent = params.Tmax === 0 ? 'unbreakable' : params.Tmax + ' N';
+}
+
+function reset(keepCam) {
+  readParams();
+  th = Phys.theory(params);
+  st = Phys.create(params);
+  const plane = params.setup === 'plane';
+  stand.visible = !plane; table.visible = plane;
+  if (plane) buildTable(params.tableR); else buildStand(params.P, params.r + 0.55);
+  buildGuides(params, th);
+  trailPts = []; trailGeo.setDrawRange(0, 0);
+  graphData = []; lastGraphT = -1;
+  [idealMark, actualMark, breakMark].forEach(o => o.visible = false);
+  if (tangentLine) { scene.remove(tangentLine); tangentLine = null; }
+  stubMesh.visible = false; stringMesh.visible = true;
+  $('breakBox').style.display = 'none';
+  if (!keepCam) { cam.dist = camFrame().d; }
+  setCamMode(cam.mode === 'follow' ? 'follow' : cam.mode);
+  renderTheory(); visibility();
+}
+
+// parameters that define the motion restart the run; drag / break limit apply live
+['theta', 'radius', 'mass', 'speed', 'gsel', 'v0'].forEach(id => $(id).addEventListener('input', () => reset(true)));
+$('setupSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.setup === params.setup) return;
+  params.setup = b.dataset.setup; document.body.dataset.setup = params.setup;
+  document.querySelectorAll('#setupSeg button').forEach(x => x.classList.toggle('on', x === b));
+  if (cam.mode === 'follow') cam.mode = 'free';
+  reset(false); setCamMode(cam.mode);
+});
+['drag', 'dragModel', 'tmax', 'mu'].forEach(id => $(id).addEventListener('input', () => {
+  readParams(); st.p = params; th = Phys.theory(params); renderTheory();
+}));
+$('dragModel').addEventListener('change', () => { $('drag').max = $('dragModel').value === 'quadratic' ? '0.5' : '1'; readParams(); st.p = params; });
+
+$('resetBtn').onclick = () => reset(true);
+$('cutBtn').onclick = () => doCut('cut by user');
+$('playBtn').onclick = () => { running = !running; $('playBtn').textContent = running ? '❚❚ Pause' : '▶ Play'; };
+$('slowBtn').onclick = () => { slow = !slow; $('slowBtn').textContent = 'Slow-mo: ' + (slow ? '0.2×' : 'off'); };
+['tForces', 'tVel', 'tTrail', 'tCone', 'tPred', 'tShadow'].forEach(id => $(id).addEventListener('change', visibility));
+function visibility() {
+  const c = $('tCone').checked; [cone, idealRing, floorRing, axisLine].forEach(o => o && (o.visible = c));
+  trail.visible = $('tTrail').checked;
+  renderer.shadowMap.enabled = $('tShadow').checked; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; });
+}
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.code === 'Space') { e.preventDefault(); $('playBtn').click(); }
+  if (e.key === 'b' || e.key === 'B') doCut('cut by user');
+  if (e.key === 'r' || e.key === 'R') reset(true);
+});
+$('toggle').onclick = () => { $('panel').classList.toggle('closed'); $('toggle').classList.toggle('closed'); };
+
+function doCut(reason) { if (st.mode === 'taut' || st.mode === 'slack' || (st.mode === 'stopped' && !st.breakInfo)) { Phys.cut(st, reason); onBreak(); } }
+
+const isPlane = () => params.setup === 'plane';
+const surfaceY = (yCentre) => yCentre - BALL_R + 0.004;   // y of a mark lying under the bob
+
+function onBreak() {
+  const bi = st.breakInfo, P = params.P;
+  stringMesh.visible = false; stubMesh.visible = true;
+  breakMark.position.set(bi.pos[0], P + bi.pos[1], bi.pos[2]); breakMark.visible = true;
+  const idealOnTable = isPlane() && bi.stopsOnTable;
+  idealMark.position.set(bi.idealLand[0], idealOnTable ? TABLE_H + 0.004 : 0.004, bi.idealLand[1]); idealMark.visible = true;
+  // tangent direction (velocity at the break) and radius, drawn on the surface under the bob
+  const y = isPlane() ? TABLE_H + 0.003 : 0.005;
+  const vh = new THREE.Vector3(bi.vel[0], 0, bi.vel[2]); if (vh.lengthSq() < 1e-12) vh.set(1, 0, 0); vh.normalize();
+  const a = new THREE.Vector3(bi.pos[0], y, bi.pos[2]);
+  const b = a.clone().addScaledVector(vh, isPlane() ? Math.max(0.3, Math.min(bi.idealRange, bi.sEdge)) : Math.max(1, bi.idealRange * 1.25));
+  const rad = new THREE.Vector3(0, y, 0);
+  tangentLine = new THREE.Group();
+  const l1 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineDashedMaterial({ color: 0x58d68d, dashSize: 0.06, gapSize: 0.04 }));
+  const l2 = new THREE.Line(new THREE.BufferGeometry().setFromPoints([rad, a]), new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.03, gapSize: 0.03, transparent: true, opacity: 0.5 }));
+  l1.computeLineDistances(); l2.computeLineDistances(); tangentLine.add(l1, l2); scene.add(tangentLine);
+  showBreakBox();
+}
+function onEnd() {           // bob landed on the floor or slid to rest after the string broke
+  if (!st.breakInfo) return;
+  showBreakBox();
+  actualMark.position.set(st.x[0], surfaceY(params.P + st.x[1]) + 0.001, st.x[2]); actualMark.visible = true;
+}
+function showBreakBox() {
+  const bi = st.breakInfo, li = st.landInfo, box = $('breakBox');
+  box.style.display = 'block';
+  let h = `<b>String broke</b> at t = ${fmt(bi.t)} s (${bi.reason})<br>
+    Speed at break v = ${fmt(bi.speed)} m/s, tension just before was ${fmt(bi.tension, 1)} N<br>
+    Velocity is along the <b>tangent</b> (green dashed), ⟂ radius (white dashed).<br>`;
+  if (bi.speed < 1e-6) { box.innerHTML = `<b>String cut</b> at t = ${fmt(bi.t)} s — the bob was already at rest, so with no velocity and balanced forces it simply stays put (Newton's 1st law).`; return; }
+  if (bi.setup === 'plane') {
+    h += bi.stopsOnTable
+      ? `Theory (no air drag): slides straight ${fmt(bi.dStop)} m = v²/(2μg) and stops on the table after ${fmt(bi.idealTime)} s <span style="color:var(--green)">◯</span>`
+      : `Theory (no air drag): slides ${fmt(bi.sEdge)} m to the edge in ${fmt(bi.tSlide)} s, leaves at ${fmt(bi.edgeSpeed)} m/s, falls ${fmt(bi.h)} m in ${fmt(bi.tFall)} s — total ${fmt(bi.idealRange)} m <span style="color:var(--green)">◯</span>`;
+    if (li) h += li.onTable
+      ? `<br>Actual: stopped on the table after ${fmt(li.range)} m in ${fmt(li.flight)} s <span style="color:var(--red)">◯</span>`
+      : `<br>Actual: landed on the floor ${fmt(li.range)} m from the break point after ${fmt(li.flight)} s <span style="color:var(--red)">◯</span>`;
+  } else {
+    h += `Height h = ${fmt(bi.h)} m. Theory (no drag): flight ${fmt(bi.idealTime)} s, range ${fmt(bi.idealRange)} m, lands ${fmt(bi.idealDist)} m from axis <span style="color:var(--green)">◯</span>`;
+    if (li) h += `<br>Actual: flight ${fmt(li.flight)} s, range ${fmt(li.range)} m, landed ${fmt(li.dist)} m from axis <span style="color:var(--red)">◯</span>`;
+  }
+  box.innerHTML = h;
+}
+
+function renderTheory() {
+  const t = th, p = params;
+  const rows = isPlane() ? [
+    ['String length L = r', fmt(t.L) + ' m'],
+    ['Speed v₀', fmt(t.v) + ' m/s'],
+    ['Angular speed ω = v / r', fmt(t.w) + ' rad/s'],
+    ['Period 2πr / v', fmt(t.period) + ' s'],
+    ['Tension T = m v² / r', fmt(t.T) + ' N'],
+    ['Normal force N = mg', fmt(t.N) + ' N'],
+    ['Centripetal accel. v² / r', fmt(t.ac) + ' m/s²'],
+    ['Friction force μₖ m g', fmt(t.fr) + ' N'],
+    ['Time to stop v₀ / (μₖ g)', isFinite(t.stopTime) ? fmt(t.stopTime) + ' s' : 'never (smooth)'],
+    ['Arc to stop v₀² / (2μₖ g)', isFinite(t.stopArc) ? fmt(t.stopArc) + ' m (' + fmt(t.stopArc / (2 * Math.PI * p.r), 1) + ' turns)' : '∞'],
+  ] : [
+    ['String length L = r / sin θ', fmt(t.L) + ' m'],
+    ['Cone height h = L cos θ', fmt(t.h) + ' m'],
+    ['Speed v = √(g r tan θ)', fmt(t.v) + ' m/s'],
+    ['Angular speed ω = v / r', fmt(t.w) + ' rad/s'],
+    ['Period 2π√(L cos θ / g)', fmt(t.period) + ' s'],
+    ['Tension T = mg / cos θ', fmt(t.T) + ' N'],
+    ['Centripetal accel. g tan θ', fmt(t.ac) + ' m/s²'],
+    ['Centripetal force T sin θ', fmt(t.Fc) + ' N'],
+    ['Bob height above floor', fmt(t.heightAboveFloor) + ' m'],
+  ];
+  $('theory').innerHTML = rows.map(r => `<tr><td class="h">${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+}
+
+function renderLive() {
+  const x = st.x, v = st.v, p = params, plane = isPlane();
+  const r = Math.hypot(x[0], x[2]), speed = Phys.len(v), vh = Math.hypot(v[0], v[2]);
+  const ang = Math.acos(Math.max(-1, Math.min(1, -x[1] / Phys.len(x)))) / deg;
+  const taut = st.mode === 'taut';
+  const T = taut ? st.tension : 0;
+  const mg = p.m * p.g, mv2r = r > 1e-6 ? p.m * vh * vh / r : 0;
+  const KE = 0.5 * p.m * speed * speed, PE = p.m * p.g * (p.P + x[1]);
+  const close = (a, b) => Math.abs(a - b) <= 0.02 * Math.max(Math.abs(b), 0.01);
+  const chk = (a, b) => taut ? `<span class="${close(a, b) ? 'ok' : 'warn'}">${fmt(a)} vs ${fmt(b)} N</span>` : '—';
+  const onTable = plane && st.surf && st.mode !== 'landed';
+  const stateText = {
+    taut: 'String taut', slack: 'String slack',
+    free: plane ? (st.surf ? 'Sliding on table (string broken)' : 'Falling — projectile') : 'Free flight (projectile)',
+    landed: 'Landed on floor',
+    stopped: st.breakInfo ? 'At rest on table (string broken)' : 'At rest — friction used up all KE',
+  }[st.mode];
+  const rows = plane ? [
+    ['State', stateText],
+    ['Radius of path r', fmt(r, 3) + ' m'],
+    ['Speed |v|', fmt(speed) + ' m/s'],
+    ['Tension T', fmt(T) + ' N'],
+    ['T  vs  m v²/r', chk(T, mv2r)],
+    ['Normal N  vs  mg', onTable ? `<span class="ok">${fmt(mg)} vs ${fmt(mg)} N</span>` : '—'],
+    ['Table friction force', onTable && speed > 0 ? fmt(p.mu * mg) + ' N' : '0.00 N'],
+    ['Kinetic energy ½mv²', fmt(KE) + ' J'],
+  ] : [
+    ['State', stateText],
+    ['Angle from vertical', taut ? fmt(ang, 1) + '°' : '—'],
+    ['Radius of path r', fmt(r, 3) + ' m'],
+    ['Speed |v|', fmt(speed) + ' m/s'],
+    ['Tension T', fmt(T) + ' N'],
+    ['T cos θ  vs  mg', chk(T * Math.cos(ang * deg), mg)],
+    ['T sin θ  vs  m v²/r', chk(T * Math.sin(ang * deg), mv2r)],
+    ['Kinetic + potential energy', fmt(KE + PE) + ' J'],
+  ];
+  $('live').innerHTML = rows.map(r => `<tr><td class="h">${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+  $('tval').textContent = st.t.toFixed(2);
+  const dot = document.querySelector('#status .dot');
+  const s = { taut: ['Running — string taut', 'var(--green)'], slack: ['String slack', 'var(--accent)'],
+    free: [plane && st.surf ? 'String broken — sliding along the tangent' : 'String broken — projectile motion', 'var(--red)'],
+    landed: ['Bob has landed', 'var(--muted)'],
+    stopped: [st.breakInfo ? 'Bob slid to rest on the table' : 'Bob came to rest (friction)', 'var(--muted)'] }[st.mode];
+  $('statusText').textContent = running ? s[0] : 'Paused — ' + s[0].toLowerCase(); dot.style.background = s[1];
+}
+
+/* graph */
+const gc = $('graph'), gx = gc.getContext('2d');
+function drawGraph() {
+  const w = gc.clientWidth, h = gc.clientHeight, dpr = Math.min(devicePixelRatio, 2);
+  if (gc.width !== w * dpr) { gc.width = w * dpr; gc.height = h * dpr; }
+  gx.setTransform(dpr, 0, 0, dpr, 0, 0); gx.clearRect(0, 0, w, h);
+  if (graphData.length < 2) return;
+  const t1 = graphData[graphData.length - 1][0], t0 = Math.max(0, t1 - 20);
+  const v0 = th.v * (isPlane() ? 1 : params.speedFactor);
+  const maxR = Math.max(params.r * 1.1, ...graphData.map(d => d[1])), maxV = Math.max(v0 * 1.1, ...graphData.map(d => d[2]));
+  gx.strokeStyle = 'rgba(255,255,255,.06)'; gx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) { gx.beginPath(); gx.moveTo(0, h * i / 4); gx.lineTo(w, h * i / 4); gx.stroke(); }
+  const line = (k, max, col) => {
+    gx.strokeStyle = col; gx.lineWidth = 1.8; gx.beginPath(); let first = true;
+    for (const d of graphData) { if (d[0] < t0) continue;
+      const X = (d[0] - t0) / Math.max(20, t1 - t0) * w, Y = h - 6 - (d[k] / max) * (h - 12);
+      first ? gx.moveTo(X, Y) : gx.lineTo(X, Y); first = false; }
+    gx.stroke();
+  };
+  line(1, maxR, '#5aa9ff'); line(2, maxV, '#f2b544');
+  gx.fillStyle = '#97a1b3'; gx.font = '10px system-ui';
+  gx.fillText(`r max ${maxR.toFixed(2)} m · v max ${maxV.toFixed(2)} m/s`, 6, 12);
+}
+
+/* ---------- main loop ---------- */
+const clock = new THREE.Clock();
+const DT = 0.0005;
+const ended = () => st.mode === 'landed' || st.mode === 'stopped';
+function frame() {
+  requestAnimationFrame(frame);
+  const real = Math.min(clock.getDelta(), 0.05);
+  if (running && !ended()) {
+    acc += real * (slow ? 0.2 : 1);
+    const wasAttached = st.mode === 'taut' || st.mode === 'slack';
+    while (acc >= DT) {
+      Phys.step(st, DT); acc -= DT;
+      if (wasAttached && st.mode === 'free') { onBreak(); break; }
+      if (ended()) { acc = 0; onEnd(); break; }
+    }
+    if (st.t - lastGraphT > 0.05 || ended()) { graphData.push([st.t, Math.hypot(st.x[0], st.x[2]), Phys.len(st.v)]); lastGraphT = st.t; if (graphData.length > 600) graphData.shift(); }
+  }
+
+  const P = params.P, pivot = new THREE.Vector3(0, P, 0);
+  const bp = new THREE.Vector3(st.x[0], P + st.x[1], st.x[2]);
+  bob.position.copy(bp);
+  const attached = !st.breakInfo;
+  const dirUp = pivot.clone().sub(bp).normalize();
+  if (attached) {
+    placeCylinder(stringMesh, pivot, bp.clone().addScaledVector(dirUp, BALL_R + 0.012));
+    bobCap.position.copy(bp).addScaledVector(dirUp, BALL_R + 0.004);
+    bobCap.quaternion.setFromUnitVectors(UP, dirUp);
+  } else {
+    const bi = st.breakInfo;
+    bobCap.position.copy(bp).addScaledVector(dirUp, BALL_R + 0.004);   // keep the eyelet oriented as it was
+    let stubEnd;
+    if (isPlane()) {   // broken piece lies on the table, pointing where the bob was
+      const d = new THREE.Vector3(bi.pos[0], 0, bi.pos[2]).normalize();
+      stubEnd = pivot.clone().addScaledVector(d, 0.3 * st.L);
+    } else {           // hangs from the pivot and settles with a gentle sway
+      const tb = st.t - bi.t, sway = 0.25 * Math.exp(-tb * 1.5) * Math.cos(tb * 6);
+      stubEnd = pivot.clone().add(new THREE.Vector3(Math.sin(sway) * 0.35 * st.L, -Math.cos(sway) * 0.35 * st.L, 0));
+    }
+    placeCylinder(stubMesh, pivot, stubEnd);
+  }
+  const tp = bp.clone(); tp.free = !attached; pushTrail(tp);
+
+  // forces (scaled so that mg ↔ 0.35 m)
+  const m = params.m, fs = 0.35 / (m * params.g);
+  const showF = $('tForces').checked && st.mode !== 'landed';
+  const Tvec = st.mode === 'taut' ? dirUp.clone().multiplyScalar(st.tension) : new THREE.Vector3();
+  const W = new THREE.Vector3(0, -m * params.g, 0);
+  const Nvec = isPlane() && st.surf && st.mode !== 'landed' ? new THREE.Vector3(0, m * params.g, 0) : new THREE.Vector3();
+  const ra = Phys.resistAcc(st), Rvec = new THREE.Vector3(ra[0], ra[1], ra[2]).multiplyScalar(m);
+  if (ended()) Rvec.set(0, 0, 0);
+  setArrow(aT, bp, Tvec, fs, showF);
+  setArrow(aW, bp, W, fs, showF);
+  setArrow(aNorm, bp, Nvec, fs, showF);
+  setArrow(aFr, bp, Rvec, fs, showF);
+  setArrow(aN, bp, Tvec.clone().add(W).add(Nvec).add(Rvec), fs, showF && st.mode === 'taut');
+  setArrow(aV, bp, new THREE.Vector3(st.v[0], st.v[1], st.v[2]), 0.18, $('tVel').checked && !ended());
+
+  // prediction (while attached) or remaining path (after the break)
+  const showPred = $('tPred').checked && !ended();
+  pred.visible = landMark.visible = showPred;
+  if (showPred) {
+    const pts = Phys.predict(st, PRED_MAX), pa = predGeo.attributes.position.array;
+    pts.forEach((q, i) => { pa[i*3] = q[0]; pa[i*3+1] = P + q[1] + (isPlane() ? 0.004 - BALL_R : 0); pa[i*3+2] = q[2]; });
+    predGeo.setDrawRange(0, pts.length); predGeo.attributes.position.needsUpdate = true;
+    pred.computeLineDistances();
+    const e = pts[pts.length - 1]; landMark.position.set(e[0], surfaceY(P + e[1]) + 0.002, e[2]);
+  }
+
+  // camera
+  if (cam.mode === 'follow') { cam.target.lerp(bp, 0.15); }
+  applyCam();
+  renderLive();
+  drawGraph();
+  renderer.render(scene, camera);
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+if (innerWidth <= 760) { $('panel').classList.add('closed'); $('toggle').classList.add('closed'); }
+resize(); reset(false); setCamMode('free'); frame();
+})();
+</script>
+</body>
+</html>

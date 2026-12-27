@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Magnus Effect Lab</title>
+<style>
+:root{--bg:#0f1420;--panel:#171e2e;--panel2:#1e2740;--ink:#e8edf7;--mut:#93a0ba;--acc:#ffb347;--blue:#58a6ff;--red:#ff6b6b;--green:#4ade80;--line:#2a3550}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1320px;margin:0 auto;padding:14px}
+h1{font-size:22px;margin:0}
+h1 small{font-size:13px;color:var(--mut);font-weight:400;margin-left:8px}
+.sub{color:var(--mut);margin:4px 0 14px}
+h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--acc);margin:14px 0 6px}
+h3:first-child{margin-top:0}
+.grid{display:grid;grid-template-columns:330px minmax(0,1fr);gap:14px;align-items:start}
+@media(max-width:920px){.grid{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.stage{display:grid;gap:14px;min-width:0}
+.row2{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px}
+@media(max-width:1100px){.row2{grid-template-columns:1fr}}
+canvas{display:block;width:100%;border-radius:8px;background:#0d1424}
+.ctl{margin:8px 0}
+.ctl label{display:flex;justify-content:space-between;gap:8px;color:var(--ink);font-size:13px}
+.ctl output{color:var(--acc);font-variant-numeric:tabular-nums;text-align:right}
+input[type=range]{width:100%;accent-color:var(--acc);margin:2px 0 0}
+select{width:100%;background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:7px}
+.seg{display:grid;gap:6px}
+.seg.c2{grid-template-columns:1fr 1fr}
+.seg.c3{grid-template-columns:1fr 1fr 1fr}
+.seg label{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px;cursor:pointer;font-size:13px;line-height:1.25}
+.seg label:has(input:checked){border-color:var(--acc);background:#2a2f45}
+.seg input{margin-right:5px;accent-color:var(--acc)}
+.seg small{color:var(--mut);display:block;font-size:11px;margin-left:20px}
+.chk{display:flex;gap:8px;align-items:center;margin:5px 0;font-size:13px}
+.chk input{accent-color:var(--acc)}
+.btns{display:flex;gap:8px;margin-top:12px}
+button{flex:1;background:var(--acc);color:#1a1a1a;border:0;border-radius:8px;padding:9px;font-weight:600;cursor:pointer}
+button.sec{background:var(--panel2);color:var(--ink);border:1px solid var(--line)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12px;color:var(--mut)}
+.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:5px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px dashed #263150;font-size:13px}
+.kv span{color:var(--mut)}
+.kv b{font-variant-numeric:tabular-nums;text-align:right}
+.warn{color:#ffd166;font-size:12px;margin-top:6px}
+.cap{font-size:12px;color:var(--mut);margin-top:6px}
+details summary{cursor:pointer;font-weight:600;color:var(--acc)}
+.notes{font-size:13.5px}
+.notes h4{margin:14px 0 4px;color:var(--ink)}
+.notes code{background:#0d1424;padding:1px 5px;border-radius:4px;color:#ffd9a0}
+.notes table{border-collapse:collapse;width:100%;margin:6px 0}
+.notes td,.notes th{border:1px solid var(--line);padding:5px 8px;text-align:left;font-size:13px}
+.notes th{background:var(--panel2)}
+.notes ul{margin:4px 0 4px 18px;padding:0}
+.eq{background:#0d1424;border-left:3px solid var(--acc);padding:6px 10px;margin:6px 0;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Magnus Effect Lab <small>spin &middot; Bernoulli &middot; swing</small></h1>
+  <p class="sub">A spinning ball drags air around with it. The air moves faster on one side, so the pressure there is lower and the ball is pushed sideways &mdash; perpendicular to its velocity and to its spin axis.</p>
+
+  <div class="grid">
+    <!-- ================= CONTROLS ================= -->
+    <aside class="card">
+      <h3>View</h3>
+      <div class="seg c2">
+        <label><input type="radio" name="view" value="side" checked>Side view<small>vertical plane, gravity on</small></label>
+        <label><input type="radio" name="view" value="top">Top view (swing)<small>horizontal plane, gravity off</small></label>
+      </div>
+
+      <h3>Ball preset</h3>
+      <select id="preset"></select>
+
+      <h3>Spin direction</h3>
+      <div class="seg c3">
+        <label><input type="radio" name="dir" value="ccw" checked>&#8634; Anti-<br>clockwise</label>
+        <label><input type="radio" name="dir" value="cw">&#8635; Clock-<br>wise</label>
+        <label><input type="radio" name="dir" value="none">No spin</label>
+      </div>
+      <div class="cap">As you see it on screen (top view: looking down from above). Ball always moves to the right at launch.</div>
+
+      <h3>Ball &amp; motion</h3>
+      <div id="g1"></div>
+
+      <h3>Air</h3>
+      <div id="g2"></div>
+      <label class="chk"><input type="checkbox" id="drag" checked> Include air drag</label>
+
+      <h3>Display</h3>
+      <div id="g3"></div>
+      <label class="chk"><input type="checkbox" id="cVec" checked> Force vectors on ball</label>
+      <label class="chk"><input type="checkbox" id="cNo" checked> No-spin comparison ball &amp; path</label>
+      <label class="chk"><input type="checkbox" id="cStream" checked> Streamlines (flow panel)</label>
+      <label class="chk"><input type="checkbox" id="cPart" checked> Moving air particles</label>
+      <label class="chk"><input type="checkbox" id="cPress" checked> Surface pressure arrows</label>
+      <label class="chk" id="stretchWrap"><input type="checkbox" id="stretch" checked> Exaggerate sideways scale (top view)</label>
+
+      <div class="btns">
+        <button id="bRelaunch">&#10227; Relaunch</button>
+        <button id="bPause" class="sec">&#10074;&#10074; Pause</button>
+      </div>
+    </aside>
+
+    <!-- ================= STAGE ================= -->
+    <section class="stage">
+      <div class="card">
+        <canvas id="scene"></canvas>
+        <div class="legend">
+          <span><i style="background:#ffb347"></i>path with spin</span>
+          <span><i style="background:#b8c4dd"></i>path without spin</span>
+          <span><i style="background:#4ade80"></i>velocity v</span>
+          <span><i style="background:#ff6b6b"></i>Magnus force</span>
+          <span><i style="background:#58a6ff"></i>drag</span>
+          <span><i style="background:#c9d1e3"></i>weight mg</span>
+        </div>
+        <div class="warn" id="alias" style="display:none"></div>
+      </div>
+
+      <div class="row2">
+        <div class="card">
+          <h3>Zoom: air flow &amp; Bernoulli</h3>
+          <canvas id="flow"></canvas>
+          <div class="cap">Drawn in the ball's own frame (air streams past a ball that moves to the right). Idealised 2-D potential flow with exaggerated spin coupling &mdash; for insight, not exact numbers.</div>
+        </div>
+        <div class="card">
+          <h3>Live values (this instant)</h3>
+          <div id="live"></div>
+          <h3>Bernoulli check (flow panel model)</h3>
+          <div id="bern"></div>
+          <h3>Result of this launch</h3>
+          <div id="results"></div>
+        </div>
+      </div>
+
+      <div class="card notes">
+        <details open>
+          <summary>Physics used &mdash; and how it was rechecked</summary>
+
+          <h4>1. The Magnus force</h4>
+          <div class="eq">F<sub>M</sub> = &frac12; &rho; A C<sub>L</sub> v&sup2; &nbsp; direction: &omega;&#770; &times; v&#770;</div>
+          <ul>
+            <li>It is always perpendicular to the velocity <b>and</b> to the spin axis, so it bends the path without changing speed by itself.</li>
+            <li><b>Backspin</b> (ball moving right, anticlockwise on screen) &rarr; force up (lift). <b>Topspin</b> (clockwise) &rarr; force down (dip). Reversing the spin reverses the force.</li>
+            <li><b>Top view:</b> vertical spin axis &rarr; horizontal force. Anticlockwise seen from above curves the ball to its <b>left</b>, clockwise to its right.</li>
+          </ul>
+
+          <h4>2. Bernoulli's theorem &mdash; what it does and doesn't say</h4>
+          <div class="eq">p + &frac12; &rho; v&sup2; = constant along a streamline (steady, incompressible, inviscid flow)</div>
+          <ul>
+            <li>In the ball's frame the air streams past. On the side where the surface moves <i>with</i> the air, the air speed is larger; on the other side it is smaller. Larger speed &rArr; lower pressure, so the net push is toward the fast-air side.</li>
+            <li>For a cylinder in potential flow the surface speed is <code>|2v sin&theta; + &omega;r|</code>, so <code>p &minus; p&infin; = &frac12;&rho;v&sup2;(1 &minus; (2 sin&theta; + G)&sup2;)</code> with <code>G = &omega;r/v</code> (times the visual factor &kappa;). That is what the red/blue arrows show.</li>
+            <li><b>Caveat (important):</b> Bernoulli explains the pressure difference but not <i>why</i> the speeds differ. The cause is viscosity: the rough, spinning surface drags the boundary layer along, the wake is deflected to one side, and by Newton's third law the air pushes the ball the other way. Both descriptions (pressure difference / momentum change of the air) are the same force seen two ways.</li>
+          </ul>
+
+          <h4>3. Consistency checks that were run</h4>
+          <ul>
+            <li>Integrating the Bernoulli surface pressure of the cylinder model gives lift per unit length <code>&rho; v &Gamma;</code> with <code>&Gamma; = 2&pi; r (&omega;r)</code> &mdash; the Kutta&ndash;Joukowski law. Matches numerically (see the check in the build log).</li>
+            <li>Sign check: anticlockwise spin with the ball moving right gives force &uarr; in both the trajectory code and the flow panel; clockwise gives &darr;. Zero spin, zero air density, or a vacuum gives zero Magnus force.</li>
+            <li>Dimensional check of <code>&frac12;&rho;Av&sup2;C<sub>L</sub></code> gives newtons; acceleration = force / mass.</li>
+          </ul>
+
+          <h4>4. The lift coefficient</h4>
+          <div class="eq">S = r&omega; / v &nbsp;(spin parameter) &nbsp; C<sub>L</sub> &asymp; 1 / (2.02 + 0.981 / S)</div>
+          <p>This empirical fit comes from baseball wind-tunnel and trajectory data (spin parameter about 0.05&ndash;0.4). Real C<sub>L</sub> also depends on Reynolds number, surface roughness and seams, so treat values outside that range, or for other balls, as estimates. C<sub>L</sub> saturates for large S (it never grows without limit).</p>
+
+          <h4>5. Simplifications</h4>
+          <ul>
+            <li>Spin axis fixed and perpendicular to the plane of motion; spin rate constant (real balls lose spin slowly).</li>
+            <li>Constant drag coefficient (real C<sub>D</sub> changes with speed, e.g. the drag crisis near Re &asymp; 2&times;10<sup>5</sup>). No wind, no seam effects. Cricket-ball "conventional swing" is mainly a seam/boundary-layer effect, not Magnus.</li>
+            <li>Top view: ball assumed to stay at constant height, so gravity is ignored.</li>
+            <li>The flow panel is a 2-D idealisation; a real ball has a 3-D wake and entrains far less circulation than the &kappa; slider shows at high values. Use &kappa; = 1 for the least exaggerated picture.</li>
+            <li>Screen aliasing: at high spin the stripes can look slow or backwards, like a wheel in a film. Lower the playback speed.</li>
+          </ul>
+        </details>
+      </div>
+    </section>
+  </div>
+</div>
+
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const clamp=(a,lo,hi)=>Math.max(lo,Math.min(hi,a));
+const GR=9.81, MU=1.81e-5;
+
+//<<PHYS  (pure physics: no DOM)
+function forceAccel(vx,vy,P,spin){
+  const sp=Math.hypot(vx,vy)||1e-9;
+  const A=Math.PI*P.r*P.r;
+  const q=0.5*P.rho*A;
+  let ax=0, ay=P.side?-GR:0;
+  if(P.drag){ const fd=q*P.cd*sp; ax-=fd*vx/P.m; ay-=fd*vy/P.m; }
+  if(spin && P.w!==0){
+    const S=P.r*Math.abs(P.w)/sp;
+    const CL=1/(2.02+0.981/S);
+    const fm=q*CL*sp*sp;
+    const s=Math.sign(P.w);               // +1 = anticlockwise on screen
+    ax+=fm*s*(-vy/sp)/P.m;                // (omega_hat x v_hat), omega along +z
+    ay+=fm*s*( vx/sp)/P.m;
+  }
+  return [ax,ay];
+}
+function rk4(s,dt,P,spin){
+  const f=(x,y,vx,vy)=>{const a=forceAccel(vx,vy,P,spin);return [vx,vy,a[0],a[1]];};
+  const k1=f(s[0],s[1],s[2],s[3]);
+  const k2=f(s[0]+dt/2*k1[0],s[1]+dt/2*k1[1],s[2]+dt/2*k1[2],s[3]+dt/2*k1[3]);
+  const k3=f(s[0]+dt/2*k2[0],s[1]+dt/2*k2[1],s[2]+dt/2*k2[2],s[3]+dt/2*k2[3]);
+  const k4=f(s[0]+dt*k3[0],s[1]+dt*k3[1],s[2]+dt*k3[2],s[3]+dt*k3[3]);
+  return s.map((v,i)=>v+dt/6*(k1[i]+2*k2[i]+2*k3[i]+k4[i]));
+}
+function simulate(P,spin){
+  const dt=0.004;
+  const T=[0],X=[0],Y=[P.side?P.h0:0],VX=[P.v0*Math.cos(P.ang)],VY=[P.v0*Math.sin(P.ang)];
+  let s=[X[0],Y[0],VX[0],VY[0]], t=0;
+  for(let n=0;n<8000;n++){
+    const s2=rk4(s,dt,P,spin);
+    let f=null;
+    if(P.side && s2[1]<0) f=s[1]/(s[1]-s2[1]);
+    else if(!P.side && s2[0]>=P.D) f=(P.D-s[0])/(s2[0]-s[0]);
+    if(f!==null){
+      T.push(t+f*dt);
+      X.push(s[0]+f*(s2[0]-s[0])); Y.push(s[1]+f*(s2[1]-s[1]));
+      VX.push(s[2]+f*(s2[2]-s[2])); VY.push(s[3]+f*(s2[3]-s[3]));
+      if(P.side) Y[Y.length-1]=0;
+      break;
+    }
+    t+=dt; s=s2;
+    T.push(t);X.push(s[0]);Y.push(s[1]);VX.push(s[2]);VY.push(s[3]);
+    if(!P.side && Math.hypot(s[2],s[3])<0.5) break;
+  }
+  return {t:T,x:X,y:Y,vx:VX,vy:VY};
+}
+//>>PHYS
+
+/* ---------- potential flow around a spinning cylinder (nondimensional) ----------
+   radius=1, free-stream speed=1 directed toward -x (ball moves +x), G = surface speed
+   of rotation / free-stream speed, G>0 anticlockwise.                                */
+function flowVel(x,y,G){
+  const r2=x*x+y*y, r=Math.sqrt(r2), c=x/r, s=y/r;
+  const vr=-(1-1/r2)*c;
+  const vt=(1+1/r2)*s+G/r;
+  return [vr*c-vt*s, vr*s+vt*c];
+}
+
+/* ---------- UI definitions ---------- */
+const SL=[
+ {grp:'g1',id:'v',  label:'Linear speed v',        min:2, max:80, step:0.5,val:25},
+ {grp:'g1',id:'w',  label:'Angular speed |ω|',     min:0, max:600,step:5,  val:50},
+ {grp:'g1',id:'r',  label:'Ball radius r',         min:1, max:15, step:0.1,val:11},
+ {grp:'g1',id:'m',  label:'Ball mass m',           min:2, max:1000,step:1, val:430},
+ {grp:'g1',id:'ang',label:'Launch elevation angle',min:-10,max:60,step:1,  val:12},
+ {grp:'g1',id:'dist',label:'Target distance',      min:8, max:60, step:1,  val:20},
+ {grp:'g2',id:'rho',label:'Air density ρ',         min:0, max:1.5,step:0.025,val:1.225},
+ {grp:'g2',id:'cd', label:'Drag coefficient C_D',  min:0.1,max:0.8,step:0.01,val:0.30},
+ {grp:'g3',id:'ts', label:'Playback speed',        min:0.05,max:2, step:0.05,val:0.5},
+ {grp:'g3',id:'kap',label:'Flow-panel spin coupling κ',min:1,max:6,step:0.25,val:3}
+];
+const PRESETS={
+ football:{n:'Football (soccer)',r:11,  m:430, v:25,w:50, ang:12,cd:0.30},
+ tennis:  {n:'Tennis ball',      r:3.35,m:58,  v:28,w:200,ang:8, cd:0.55},
+ baseball:{n:'Baseball',         r:3.7, m:145, v:38,w:200,ang:5, cd:0.35},
+ cricket: {n:'Cricket ball',     r:3.6, m:160, v:33,w:100,ang:3, cd:0.40},
+ golf:    {n:'Golf ball',        r:2.13,m:46,  v:65,w:260,ang:12,cd:0.27},
+ tt:      {n:'Table-tennis ball',r:2.0, m:2.7, v:15,w:400,ang:5, cd:0.50},
+ beach:   {n:'Light beach ball', r:15,  m:60,  v:12,w:30, ang:20,cd:0.47}
+};
+
+const state={view:'side',paused:false};
+let P,path,pathNo,V,SC,FL,FLu=80;
+let tSim=0,phase='run',holdT=0,pAng=0,flowDirty=true,Gc=0,lastLive=0;
+const flowCache=document.createElement('canvas');
+
+function buildSliders(){
+  for(const d of SL){
+    const el=document.createElement('div'); el.className='ctl'; el.id='ctl_'+d.id;
+    el.innerHTML=`<label for="${d.id}"><span id="lb_${d.id}">${d.label}</span><output id="o_${d.id}"></output></label>`+
+      `<input type="range" id="${d.id}" min="${d.min}" max="${d.max}" step="${d.step}" value="${d.val}">`;
+    $(d.grp).appendChild(el);
+    $(d.id).addEventListener('input',onParam);
+  }
+  const sel=$('preset');
+  sel.innerHTML='<option value="">Custom</option>'+Object.entries(PRESETS).map(([k,p])=>`<option value="${k}">${p.n}</option>`).join('');
+  sel.value='football';
+  sel.addEventListener('change',()=>{
+    const p=PRESETS[sel.value]; if(!p) return;
+    $('r').value=p.r;$('m').value=p.m;$('v').value=p.v;$('w').value=p.w;$('cd').value=p.cd;
+    $('ang').value= state.view==='side'?p.ang:0;
+    onParam(true);
+  });
+}
+function fmtOut(){
+  const w=+$('w').value;
+  $('o_v').textContent=(+$('v').value).toFixed(1)+' m/s';
+  $('o_w').textContent=w+' rad/s ('+Math.round(w*60/(2*Math.PI))+' rpm)';
+  $('o_r').textContent=(+$('r').value).toFixed(1)+' cm';
+  $('o_m').textContent=(+$('m').value)+' g';
+  $('o_ang').textContent=(+$('ang').value)+'°';
+  $('o_dist').textContent=(+$('dist').value)+' m';
+  $('o_rho').textContent=(+$('rho').value).toFixed(3)+' kg/m³';
+  $('o_cd').textContent=(+$('cd').value).toFixed(2);
+  $('o_ts').textContent=(+$('ts').value).toFixed(2)+'×';
+  $('o_kap').textContent='×'+(+$('kap').value).toFixed(2);
+}
+function setViewUI(){
+  const side=state.view==='side';
+  const a=$('ang');
+  if(side){a.min=-10;a.max=60;a.value=PRESETS[$('preset').value]?PRESETS[$('preset').value].ang:12;$('lb_ang').textContent='Launch elevation angle';}
+  else{a.min=-15;a.max=15;a.value=0;$('lb_ang').textContent='Launch direction (° from target line)';}
+  $('ctl_dist').style.display=side?'none':'';
+  $('stretchWrap').style.display=side?'none':'';
+}
+function readP(){
+  const dir=document.querySelector('input[name=dir]:checked').value;
+  const sg=dir==='ccw'?1:dir==='cw'?-1:0;
+  const mag=+$('w').value;
+  return {side:state.view==='side',v0:+$('v').value,ang:+$('ang').value*Math.PI/180,
+    w:sg*mag,wmag:sg===0?0:mag,r:+$('r').value/100,m:+$('m').value/1000,rho:+$('rho').value,
+    cd:+$('cd').value,drag:$('drag').checked,D:+$('dist').value,kap:+$('kap').value,ts:+$('ts').value,h0:1.0};
+}
+
+/* ---------- canvas helpers ---------- */
+function fit(c,hCss){
+  const dpr=Math.min(2,window.devicePixelRatio||1);
+  const w=Math.max(200,c.clientWidth);
+  c.width=Math.round(w*dpr); c.height=Math.round(hCss*dpr); c.style.height=hCss+'px';
+  const ctx=c.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  return {c,ctx,w,h:hCss,dpr};
+}
+function resize(){
+  SC=fit($('scene'),400); FL=fit($('flow'),430);
+  FLu=Math.min(FL.w/7.2,FL.h/4.7);
+  flowCache.width=FL.c.width; flowCache.height=FL.c.height;
+  if(P){computeView();}
+  flowDirty=true;
+}
+function niceStep(span,target){
+  const raw=span/target, p=Math.pow(10,Math.floor(Math.log10(raw))), f=raw/p;
+  return (f<1.5?1:f<3.5?2:f<7.5?5:10)*p;
+}
+function arrow(ctx,x0,y0,x1,y1,color,wd){
+  const dx=x1-x0,dy=y1-y0,L=Math.hypot(dx,dy); if(L<3) return;
+  const hx=dx/L,hy=dy/L; wd=wd||2.5;
+  ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=wd;ctx.setLineDash([]);
+  ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1-hx*7,y1-hy*7);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x1-hx*10+hy*5,y1-hy*10-hx*5);ctx.lineTo(x1-hx*10-hy*5,y1-hy*10+hx*5);ctx.closePath();ctx.fill();
+}
+/* zebra-striped ball. ang: anticlockwise-positive (maths convention) */
+function drawBall(ctx,cx,cy,R,ang){
+  ctx.save(); ctx.translate(cx,cy);
+  ctx.beginPath();ctx.arc(0,0,R,0,Math.PI*2);ctx.clip();
+  ctx.fillStyle='#f6f6f6';ctx.fillRect(-R,-R,2*R,2*R);
+  ctx.save(); ctx.rotate(-ang);
+  const bw=R/3.2; ctx.fillStyle='#151515';
+  for(let k=-4;k<=4;k++) ctx.fillRect(-R,k*2*bw,2*R,bw);
+  ctx.fillStyle='#ff5a36';ctx.beginPath();ctx.arc(R*0.62,-bw*0.5,R*0.13,0,Math.PI*2);ctx.fill();
+  ctx.restore();
+  const g=ctx.createRadialGradient(-R*0.35,-R*0.35,R*0.05,0,0,R);
+  g.addColorStop(0,'rgba(255,255,255,.38)');g.addColorStop(.5,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(0,0,0,.5)');
+  ctx.fillStyle=g;ctx.fillRect(-R,-R,2*R,2*R);
+  ctx.restore();
+  ctx.strokeStyle='rgba(0,0,0,.7)';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(cx,cy,R,0,Math.PI*2);ctx.stroke();
+}
+
+/* ---------- compute / restart ---------- */
+function recompute(){
+  P=readP();
+  path=simulate(P,true); pathNo=simulate(P,false);
+  computeView(); updateResults(); flowDirty=true;
+}
+function restart(){tSim=0;phase='run';holdT=0;}
+function onParam(fromPreset){
+  if(fromPreset!==true && $('preset').value && event && event.target && SL.some(d=>d.id===event.target.id) && ['v','w','r','m','cd'].includes(event.target.id)) $('preset').value='';
+  fmtOut(); recompute(); restart();
+}
+
+function computeView(){
+  const w=SC.w,h=SC.h,L=50,R=18,T=24,B=44, pw=w-L-R, ph=h-T-B;
+  let xmax=0,ymin=Infinity,ymax=-Infinity;
+  for(const p of [path,pathNo]) for(let i=0;i<p.x.length;i++){
+    if(p.x[i]>xmax)xmax=p.x[i]; if(p.y[i]<ymin)ymin=p.y[i]; if(p.y[i]>ymax)ymax=p.y[i];}
+  if(P.side){
+    xmax=Math.max(xmax,6); ymax=Math.max(ymax,2.5);
+    const s=Math.min(pw/(xmax*1.04),ph/(ymax*1.15));
+    V={sx:s,sy:s,ox:L,oy:h-B,L,R,T,B};
+  }else{
+    xmax=Math.max(xmax,P.D); ymin=Math.min(ymin,0); ymax=Math.max(ymax,0);
+    const span=Math.max(ymax-ymin,1.0), yc=(ymax+ymin)/2;
+    const sx0=pw/(xmax*1.03), sSide=ph/(span*1.7);
+    let sx,sy;
+    if($('stretch').checked){sx=sx0;sy=sSide;} else {sx=sy=Math.min(sx0,sSide);}
+    V={sx,sy,ox:L,oy:T+ph/2+yc*sy,L,R,T,B};
+  }
+  V.xmax=xmax;
+}
+
+/* ---------- sampling ---------- */
+function sample(p,t){
+  const T=p.t,n=T.length;
+  if(t>=T[n-1]) return {x:p.x[n-1],y:p.y[n-1],vx:p.vx[n-1],vy:p.vy[n-1],i:n-1};
+  let lo=0,hi=n-1;
+  while(hi-lo>1){const mid=(lo+hi)>>1; if(T[mid]<=t)lo=mid; else hi=mid;}
+  const f=(t-T[lo])/(T[hi]-T[lo]);
+  const L=(a)=>a[lo]+f*(a[hi]-a[lo]);
+  return {x:L(p.x),y:L(p.y),vx:L(p.vx),vy:L(p.vy),i:lo};
+}
+function forcesAt(vx,vy){
+  const sp=Math.hypot(vx,vy), A=Math.PI*P.r*P.r, q=0.5*P.rho*A;
+  const S=sp>0?P.r*P.wmag/sp:0, CL=S>0?1/(2.02+0.981/S):0;
+  return {sp,S,CL,FM:q*CL*sp*sp,FD:P.drag?q*P.cd*sp*sp:0,W:P.side?P.m*GR:0,Re:P.rho*sp*2*P.r/MU};
+}
+
+/* ---------- main scene ---------- */
+function drawScene(cur,curNo,F){
+  const {ctx,w,h}=SC; const {sx,sy,ox,oy}=V;
+  const X=x=>ox+x*sx, Y=y=>oy-y*sy;
+  ctx.clearRect(0,0,w,h);
+  const xs=niceStep(V.xmax,8);
+  if(P.side){
+    const gr=ctx.createLinearGradient(0,0,0,oy);gr.addColorStop(0,'#0b2545');gr.addColorStop(1,'#2b6a9a');
+    ctx.fillStyle=gr;ctx.fillRect(0,0,w,oy);ctx.fillStyle='#2f6b3a';ctx.fillRect(0,oy,w,h-oy);
+  }else{
+    ctx.fillStyle='#1d4b2a';ctx.fillRect(0,0,w,h);
+    ctx.fillStyle='rgba(255,255,255,.045)';
+    for(let k=0;k*xs<V.xmax*1.1;k+=2) ctx.fillRect(X(k*xs),0,xs*sx,h);
+  }
+  ctx.font='11px system-ui,sans-serif';ctx.fillStyle='rgba(255,255,255,.75)';ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=1;ctx.setLineDash([]);
+  ctx.textAlign='center';
+  for(let x=0;x<=V.xmax*1.05;x+=xs){
+    ctx.beginPath();ctx.moveTo(X(x),V.T);ctx.lineTo(X(x),P.side?oy:h-V.B);ctx.stroke();
+    ctx.fillText(+x.toFixed(2)+' m',X(x),h-V.B+(P.side?18:16));
+  }
+  ctx.textAlign='right';
+  const yTopVis=(oy-V.T)/sy, yBotVis=P.side?0:(oy-(h-V.B))/sy;
+  const ys=niceStep(yTopVis-yBotVis,5);
+  for(let y=Math.ceil(yBotVis/ys)*ys;y<=yTopVis;y+=ys){
+    ctx.beginPath();ctx.moveTo(V.L,Y(y));ctx.lineTo(w-V.R,Y(y));ctx.stroke();
+    ctx.fillText(+y.toFixed(2),V.L-6,Y(y)+4);
+  }
+  ctx.textAlign='left';ctx.fillStyle='rgba(255,255,255,.9)';ctx.font='12px system-ui,sans-serif';
+  if(P.side){
+    ctx.fillText('SIDE VIEW  ·  height (m) vs distance (m)  ·  gravity on',V.L+4,16);
+    ctx.strokeStyle='#d9f2d0';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,oy);ctx.lineTo(w,oy);ctx.stroke();
+  }else{
+    const k=sy/sx;
+    ctx.fillText('TOP VIEW  ·  looking down  ·  ball moves →  ·  up = ball\'s left'+(k>1.05?'  ·  sideways scale ×'+k.toFixed(1):''),V.L+4,16);
+    ctx.strokeStyle='rgba(255,255,255,.35)';ctx.setLineDash([4,5]);ctx.beginPath();ctx.moveTo(V.L,Y(0));ctx.lineTo(w-V.R,Y(0));ctx.stroke();
+    ctx.setLineDash([]);ctx.strokeStyle='#fff';ctx.lineWidth=2.5;ctx.setLineDash([8,5]);
+    ctx.beginPath();ctx.moveTo(X(P.D),V.T);ctx.lineTo(X(P.D),h-V.B);ctx.stroke();ctx.setLineDash([]);
+    ctx.fillStyle='#fff';ctx.textAlign='right';ctx.fillText('target line '+P.D+' m',X(P.D)-6,V.T+14);ctx.textAlign='left';
+  }
+  // paths
+  const poly=(p,upto,step)=>{ctx.beginPath();for(let i=0;i<=upto;i+=step){const px=X(p.x[i]),py=Y(p.y[i]); i===0?ctx.moveTo(px,py):ctx.lineTo(px,py);}};
+  if($('cNo').checked){
+    ctx.setLineDash([7,6]);ctx.strokeStyle='rgba(184,196,221,.85)';ctx.lineWidth=2;
+    poly(pathNo,pathNo.x.length-1,2);ctx.lineTo(X(pathNo.x[pathNo.x.length-1]),Y(pathNo.y[pathNo.y.length-1]));ctx.stroke();ctx.setLineDash([]);
+  }
+  ctx.strokeStyle='rgba(255,179,71,.28)';ctx.lineWidth=3;poly(path,path.x.length-1,2);ctx.stroke();
+  ctx.strokeStyle='#ffb347';ctx.lineWidth=3.5;poly(path,cur.i,2);ctx.lineTo(X(cur.x),Y(cur.y));ctx.stroke();
+  // end markers
+  const ex=path.x[path.x.length-1], ey=path.y[path.y.length-1];
+  ctx.fillStyle='#ffb347';ctx.beginPath();ctx.arc(X(ex),Y(ey),4,0,7);ctx.fill();
+  ctx.font='12px system-ui,sans-serif';ctx.textAlign='center';
+  ctx.fillText(P.side?('lands '+ex.toFixed(1)+' m'):('y = '+ey.toFixed(2)+' m'),X(ex),Y(ey)+(P.side?-10:-10));
+  const nx=pathNo.x[pathNo.x.length-1], ny=pathNo.y[pathNo.y.length-1];
+  if($('cNo').checked){ctx.fillStyle='#b8c4dd';ctx.beginPath();ctx.arc(X(nx),Y(ny),3.5,0,7);ctx.fill();
+    ctx.fillText(P.side?('no spin '+nx.toFixed(1)+' m'):('no spin y = '+ny.toFixed(2)+' m'),X(nx),Y(ny)+(P.side?18:18));}
+  // balls
+  const Rpx=9+P.r*100*1.1;
+  if($('cNo').checked){
+    ctx.fillStyle='rgba(200,210,230,.28)';ctx.strokeStyle='rgba(220,230,250,.8)';ctx.lineWidth=1.5;ctx.setLineDash([3,3]);
+    ctx.beginPath();ctx.arc(X(curNo.x),Y(curNo.y)-(P.side?Rpx:0),Rpx,0,7);ctx.fill();ctx.stroke();ctx.setLineDash([]);
+  }
+  const bx=X(cur.x), by=Y(cur.y)-(P.side?Rpx:0);
+  drawBall(ctx,bx,by,Rpx,P.w*tSim);
+  // vectors
+  if($('cVec').checked){
+    const sp=F.sp||1, vxn=cur.vx/sp, vyn=cur.vy/sp;
+    arrow(ctx,bx,by,bx+vxn*(Rpx+36),by-vyn*(Rpx+36),'#4ade80',2.5);
+    const fmax=Math.max(F.FM,F.FD,F.W,1e-9), sc=70/fmax, s=Math.sign(P.w);
+    const fm=F.FM*sc;
+    if(F.FM>0) arrow(ctx,bx,by,bx+s*(-vyn)*fm,by-s*vxn*fm,'#ff6b6b',3.5);
+    if(F.FD>0) arrow(ctx,bx,by,bx-vxn*F.FD*sc,by+vyn*F.FD*sc,'#58a6ff',2.5);
+    if(F.W>0)  arrow(ctx,bx,by,bx,by+F.W*sc,'#c9d1e3',2.5);
+  }
+}
+
+/* ---------- flow panel ---------- */
+const NP=260, parts=[];
+function spawn(p,init){
+  const xm=FL.w/2/FLu+0.1, ym=FL.h/2/FLu;
+  p.x=init?(Math.random()*2-1)*xm:xm+Math.random()*0.3;
+  p.y=(Math.random()*2-1)*ym; p.px=p.x;p.py=p.y;
+}
+for(let i=0;i<NP;i++){const p={};parts.push(p);}
+let partsInit=false;
+const hue=q=>210-190*clamp((q-0.4)/1.9,0,1);
+
+function buildFlowCache(G){
+  const ctx=flowCache.getContext('2d'); ctx.setTransform(FL.dpr,0,0,FL.dpr,0,0);
+  ctx.clearRect(0,0,FL.w,FL.h);
+  const u=FLu,cx=FL.w/2,cy=FL.h*0.52, xm=FL.w/2/u+0.1, ym=cy/u+0.1;
+  ctx.lineWidth=1.4;ctx.lineCap='round';
+  for(let y0=-ym;y0<=ym;y0+=0.17){
+    let x=xm,y=y0;
+    for(let n=0;n<750;n++){
+      const v=flowVel(x,y,G), sp=Math.hypot(v[0],v[1]); if(sp<1e-6)break;
+      const ds=0.03, mx=x+v[0]/sp*ds/2,my=y+v[1]/sp*ds/2, w=flowVel(mx,my,G), ws=Math.hypot(w[0],w[1])||1;
+      const nx=x+w[0]/ws*ds, ny=y+w[1]/ws*ds;
+      if(nx*nx+ny*ny<1.0004) break;
+      ctx.strokeStyle=`hsla(${hue(sp)},85%,62%,.6)`;
+      ctx.beginPath();ctx.moveTo(cx+x*u,cy-y*u);ctx.lineTo(cx+nx*u,cy-ny*u);ctx.stroke();
+      x=nx;y=ny;
+      if(Math.abs(x)>xm+0.2||Math.abs(y)>ym+0.3) break;
+    }
+  }
+  Gc=G; flowDirty=false;
+}
+
+function drawFlow(dt,F,G){
+  const {ctx,w,h}=FL, u=FLu, cx=w/2, cy=h*0.52;
+  if(!partsInit){for(const p of parts)spawn(p,true);partsInit=true;}
+  if(flowDirty||Math.abs(G-Gc)>0.02) buildFlowCache(G);
+  ctx.clearRect(0,0,w,h);ctx.fillStyle='#0d1424';ctx.fillRect(0,0,w,h);
+  if($('cStream').checked) ctx.drawImage(flowCache,0,0,w,h);
+  const vac=P.rho<0.01;
+  // particles
+  if($('cPart').checked){
+    const xm=w/2/u+0.1, ym=cy/u+0.1, k=dt*P.ts*1.6;
+    ctx.lineWidth=1.8;ctx.lineCap='round';
+    for(const p of parts){
+      if(!state.paused){
+        const v=flowVel(p.x,p.y,G); p.px=p.x;p.py=p.y; p.x+=v[0]*k;p.y+=v[1]*k;
+        if(p.x*p.x+p.y*p.y<1.03||Math.abs(p.x)>xm+0.3||Math.abs(p.y)>ym+0.3) spawn(p,false);
+      }
+      const sp=Math.hypot(...flowVel(p.x,p.y,G));
+      ctx.strokeStyle=`hsla(${hue(sp)},90%,75%,.95)`;
+      ctx.beginPath();ctx.moveTo(cx+p.px*u,cy-p.py*u);ctx.lineTo(cx+p.x*u,cy-p.y*u);ctx.stroke();
+    }
+  }
+  if(!state.paused) pAng=(pAng+P.w*dt*P.ts)%(Math.PI*2);
+  drawBall(ctx,cx,cy,u,pAng);
+  // pressure arrows (Bernoulli: p - p_inf = 1/2 rho v^2 (1 - (vs/v)^2))
+  if($('cPress').checked){
+    for(let k=0;k<36;k++){
+      const th=k*Math.PI/18, vs=2*Math.sin(th)+G, Cp=1-vs*vs, len=Math.min(0.62,0.075*Math.abs(Cp));
+      if(len<0.03) continue;
+      const c=Math.cos(th), s=Math.sin(th);
+      if(Cp>0) arrow(ctx,cx+c*(1+len)*u,cy-s*(1+len)*u,cx+c*1.03*u,cy-s*1.03*u,'#ff6b6b',1.8);
+      else     arrow(ctx,cx+c*1.03*u,cy-s*1.03*u,cx+c*(1+len)*u,cy-s*(1+len)*u,'#58a6ff',1.8);
+    }
+  }
+  // spin arc
+  const sg=Math.sign(P.w);
+  if(sg!==0){
+    const rad=u*0.62; ctx.strokeStyle='#ffb347';ctx.lineWidth=3;ctx.beginPath();
+    const a0=-0.3*Math.PI, a1=-0.7*Math.PI;
+    if(sg>0) ctx.arc(cx,cy,rad,a0,a1,true); else ctx.arc(cx,cy,rad,a1,a0,false);
+    ctx.stroke();
+    const ae=sg>0?a1:a0, ex=cx+rad*Math.cos(ae), ey=cy+rad*Math.sin(ae);
+    const tx=sg>0?Math.sin(ae):-Math.sin(ae), ty=sg>0?-Math.cos(ae):Math.cos(ae);
+    ctx.fillStyle='#ffb347';ctx.beginPath();ctx.moveTo(ex+tx*9,ey+ty*9);ctx.lineTo(ex-ty*5,ey+tx*5);ctx.lineTo(ex+ty*5,ey-tx*5);ctx.closePath();ctx.fill();
+  }
+  // labels
+  ctx.font='12px system-ui,sans-serif';ctx.textAlign='left';ctx.fillStyle='rgba(255,255,255,.85)';
+  ctx.fillText('Ball\'s frame: air streams ←  (ball moves →)',10,18);
+  if(Math.abs(G)>0.02 && !vac){
+    const s=Math.sign(G); ctx.textAlign='center';
+    ctx.fillStyle='#58a6ff';ctx.fillText('faster air ⇒ LOWER pressure',cx,cy-s*(1.85*u)+4);
+    ctx.fillStyle='#ff6b6b';ctx.fillText('slower air ⇒ HIGHER pressure',cx,cy+s*(1.85*u)+4);
+    const L=clamp(14+20*Math.abs(G),0,1.2*u+60);
+    arrow(ctx,cx,cy-s*u*0.15,cx,cy-s*(u*0.15+L+u*0.5),'#ff3b3b',4);
+    ctx.fillStyle='#ff6b6b';ctx.textAlign='left';ctx.fillText('Magnus force',cx+10,cy-s*(u*0.15+L+u*0.5)+(s>0?14:-4));
+  }else if(!vac){
+    ctx.textAlign='center';ctx.fillStyle='#9fb0d0';ctx.fillText('no spin ⇒ symmetric flow ⇒ no sideways force',cx,h-14);
+  }
+  if(vac){ctx.textAlign='center';ctx.fillStyle='#ffd166';ctx.fillText('ρ ≈ 0 (vacuum): no air ⇒ no Magnus force',cx,h-14);}
+  // legend
+  ctx.textAlign='left';
+  arrow(ctx,12,h-34,52,h-34,'#4ade80',2.5);ctx.fillStyle='#4ade80';ctx.fillText('ball v',58,h-30);
+  ctx.fillStyle='#ff6b6b';ctx.fillText('▮ high p (push in)',12,h-12);
+  ctx.fillStyle='#58a6ff';ctx.fillText('▮ low p (suction)',122,h-12);
+  ctx.fillStyle='#ffb347';ctx.fillText(sg>0?'↺ anticlockwise':sg<0?'↻ clockwise':'',w-130,h-12);
+}
+
+/* ---------- readouts ---------- */
+function kv(a,b){return `<div class="kv"><span>${a}</span><b>${b}</b></div>`;}
+function updateResults(){
+  const L=path.t.length-1, Ln=pathNo.t.length-1;
+  const e={T:path.t[L],x:path.x[L],y:path.y[L],h:Math.max(...path.y)};
+  const n={T:pathNo.t[Ln],x:pathNo.x[Ln],y:pathNo.y[Ln],h:Math.max(...pathNo.y)};
+  let html;
+  if(P.side){
+    html=kv('Range (with spin)',e.x.toFixed(2)+' m')+kv('Range (no spin)',n.x.toFixed(2)+' m')+
+      kv('Spin changes range by',(e.x-n.x>=0?'+':'')+(e.x-n.x).toFixed(2)+' m')+
+      kv('Peak height (spin / none)',e.h.toFixed(2)+' / '+n.h.toFixed(2)+' m')+
+      kv('Flight time (spin / none)',e.T.toFixed(2)+' / '+n.T.toFixed(2)+' s');
+  }else{
+    const side=y=>Math.abs(y)<0.005?'on the line':(y>0?'to the left':'to the right');
+    html=kv('Sideways shift at target',Math.abs(e.y).toFixed(2)+' m '+side(e.y))+
+      kv('Without spin',Math.abs(n.y).toFixed(2)+' m '+side(n.y))+
+      kv('Swing caused by spin',(e.y-n.y>=0?'+':'')+(e.y-n.y).toFixed(2)+' m')+
+      kv('Time to target (spin)',e.T.toFixed(2)+' s');
+  }
+  $('results').innerHTML=html;
+}
+function updateLive(cur,F,G){
+  const fast=F.sp*(2+Math.abs(G)), slow=F.sp*Math.abs(2-Math.abs(G));
+  const dp=0.5*P.rho*(fast*fast-slow*slow);
+  $('live').innerHTML=
+    kv('Time',tSim.toFixed(2)+' s')+kv('Speed v',F.sp.toFixed(1)+' m/s')+
+    kv('Spin parameter S = rω/v',F.S.toFixed(3))+kv('Lift coefficient C_L',F.CL.toFixed(3))+
+    kv('Magnus force',F.FM.toFixed(2)+' N')+kv('Drag force',F.FD.toFixed(2)+' N')+
+    (P.side?kv('Weight mg',F.W.toFixed(2)+' N'):'')+
+    kv('Magnus accel. / g',(F.FM/P.m/GR).toFixed(2))+
+    kv('Reynolds number',F.Re.toExponential(2));
+  $('bern').innerHTML=
+    kv('Air speed, fast side',fast.toFixed(1)+' m/s')+kv('Air speed, slow side',slow.toFixed(1)+' m/s')+
+    kv('p(slow) − p(fast) = ½ρ(v₁²−v₂²)',dp.toFixed(0)+' Pa')+
+    `<div class="cap">Uses the idealised flow with κ = ${P.kap.toFixed(2)}; the trajectory itself uses the empirical C_L above.</div>`;
+  const al=$('alias'), r=Math.abs(P.w)*P.ts/60;
+  if(r>1.6){al.style.display='';al.textContent='⚠ At this spin and playback speed the stripes can look slow or reversed on screen (aliasing). Lower the playback speed to see the true rotation.';}
+  else al.style.display='none';
+}
+
+/* ---------- loop ---------- */
+let last=performance.now();
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(!state.paused){
+    const Tend=path.t[path.t.length-1];
+    if(phase==='run'){tSim+=dt*P.ts; if(tSim>=Tend){tSim=Tend;phase='hold';holdT=1.2;}}
+    else{holdT-=dt; if(holdT<=0) restart();}
+  }
+  const cur=sample(path,tSim), curNo=sample(pathNo,tSim), F=forcesAt(cur.vx,cur.vy);
+  const G=clamp(P.kap*Math.sign(P.w)*F.S,-6,6);
+  drawScene(cur,curNo,F);
+  drawFlow(dt,F,G);
+  if(now-lastLive>120){updateLive(cur,F,G);lastLive=now;}
+  requestAnimationFrame(frame);
+}
+
+/* ---------- init ---------- */
+buildSliders();
+document.querySelectorAll('input[name=dir]').forEach(e=>e.addEventListener('change',()=>{recompute();restart();}));
+document.querySelectorAll('input[name=view]').forEach(e=>e.addEventListener('change',()=>{
+  state.view=document.querySelector('input[name=view]:checked').value; setViewUI(); fmtOut(); recompute(); restart();}));
+['drag'].forEach(id=>$(id).addEventListener('change',()=>{recompute();restart();}));
+$('stretch').addEventListener('change',()=>computeView());
+$('bRelaunch').addEventListener('click',()=>{restart();state.paused=false;$('bPause').innerHTML='&#10074;&#10074; Pause';});
+$('bPause').addEventListener('click',()=>{state.paused=!state.paused;$('bPause').innerHTML=state.paused?'&#9654; Play':'&#10074;&#10074; Pause';});
+setViewUI(); fmtOut();
+resize(); recompute(); restart();
+if(window.ResizeObserver){new ResizeObserver(()=>{resize();}).observe($('scene').parentElement);}
+else window.addEventListener('resize',resize);
+requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

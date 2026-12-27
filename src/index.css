@@ -1,0 +1,72 @@
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Design tokens. Components use semantic names (bg-page, text-ink ...) so
+   light/dark switching needs no per-element dark: classes. */
+:root,
+.dark {
+  --navy: #43302e;
+  --electric: #c1dbe8;
+  --cyan: #fff1b5;
+  --page: #fff1b5;         /* Buttermilk background */
+  --soft: #c1dbe8;         /* Pastel Blue */
+  --card: #fff9dc;         /* Light Buttermilk card */
+  --line: #d8c88a;
+  --ink: #43302e;          /* Old Burgundy text */
+  --muted: #5e4744;        /* Softer Old Burgundy */
+  --accent: #43302e;       /* Old Burgundy */
+  --accent-soft: #c1dbe8;  /* Pastel Blue */
+  --on-accent: #fff1b5;    /* Buttermilk */
+  --ok: #0f7a4d;
+  --warn-bg: #c1dbe8;
+  --warn-ink: #43302e;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-soft: var(--soft);
+  --color-card: var(--card);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-navy: var(--navy);
+  --color-electric: var(--electric);
+  --color-cyan: var(--cyan);
+  --color-ok: var(--ok);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-ink: var(--warn-ink);
+  --font-display: "Bricolage Grotesque Variable", "IBM Plex Sans", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.02em; line-height: 1.12; }
+
+:focus-visible { outline: 3px solid var(--cyan); outline-offset: 2px; border-radius: 6px; }
+
+.prose-copy p { max-width: 68ch; }
+.container-x { width: 100%; max-width: 76rem; margin-inline: auto; padding-inline: 1.25rem; }
+@media (min-width: 768px) { .container-x { padding-inline: 2rem; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

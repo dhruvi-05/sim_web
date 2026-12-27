@@ -1,0 +1,647 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buoyancy &amp; Temperature - 3D Simulation</title>
+<style>
+:root{
+  --bg:#0d1520; --panel:#152130; --panel2:#1b2a3c; --line:#2a3d54; --text:#e7eef6; --muted:#93a5ba;
+  --accent:#4fc3f7; --obj:#ffb74d; --liq:#4fc3f7; --good:#81c784; --bad:#ef6c6c;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:10px 16px;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+header h1{font-size:17px;margin:0}
+header span{color:var(--muted);font-size:12.5px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:12px;padding:12px;align-items:start}
+@media (max-width:980px){.layout{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.stage{position:relative;height:min(66vh,640px);min-height:380px;overflow:hidden;border-radius:10px}
+#view{width:100%;height:100%;display:block;touch-action:none;cursor:grab;border-radius:10px}
+#view:active{cursor:grabbing}
+.toolbar{position:absolute;right:8px;top:8px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:70%}
+button,select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:5px 10px;font:inherit;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primary{background:#1d6f95;border-color:#2b8fbb}
+.hint{position:absolute;left:10px;bottom:8px;font-size:11.5px;color:var(--muted);pointer-events:none}
+.badge{position:absolute;left:10px;top:10px;padding:6px 10px;border-radius:8px;background:#0b1118cc;border:1px solid var(--line);font-size:13px;max-width:60%}
+.badge b{font-size:15px}
+.badge .warn{color:#ffcc66}
+section.ctl{padding:0}
+details{border-bottom:1px solid var(--line)}
+details:last-child{border-bottom:none}
+summary{cursor:pointer;padding:10px 12px;font-weight:600;list-style:none;display:flex;justify-content:space-between}
+summary::after{content:"+";color:var(--muted)}
+details[open] summary::after{content:"-"}
+.body{padding:2px 12px 12px}
+.row{display:grid;grid-template-columns:1fr auto;gap:2px 8px;margin:8px 0}
+.row label{color:var(--muted);font-size:12.5px}
+.row input[type=number]{width:78px;background:#0d1520;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 6px;font:inherit;text-align:right}
+.row input[type=range]{grid-column:1/3;width:100%;accent-color:var(--accent)}
+.row.sel{grid-template-columns:auto 1fr;align-items:center}
+.chk{display:flex;gap:6px;align-items:center;margin:6px 0;color:var(--muted)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.m{background:#0f1927;border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.m small{display:block;color:var(--muted);font-size:11.5px}
+.m b{font-size:15px;font-variant-numeric:tabular-nums}
+.m.o b{color:var(--obj)} .m.l b{color:var(--liq)} .m.g b{color:var(--good)} .m.r b{color:var(--bad)}
+.note{color:var(--muted);font-size:12px;margin:6px 0 0}
+.bottom{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+@media (max-width:980px){.bottom{grid-template-columns:1fr}}
+.chartwrap{padding:10px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.tabs button.on{background:#1d6f95;border-color:#2b8fbb}
+#chart{width:100%;height:270px;display:block}
+.logwrap{padding:10px}
+.logbtns{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+.logbtns input{width:60px;background:#0d1520;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:inherit}
+.tbl{max-height:240px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:12px;font-variant-numeric:tabular-nums}
+th,td{padding:4px 7px;text-align:right;white-space:nowrap;border-bottom:1px solid #223247}
+th{position:sticky;top:0;background:var(--panel2);color:var(--muted);font-weight:600}
+td:last-child,th:last-child{text-align:left}
+.eq{font-family:ui-monospace,Consolas,monospace;font-size:12px;color:#c8d6e6;background:#0f1927;border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<header>
+  <h1>Buoyancy &amp; Temperature - 3D Simulation</h1>
+  <span>Raise or lower the temperature and watch a floating block and its liquid expand, change density, and shift the immersed depth.</span>
+</header>
+
+<div class="layout">
+  <div class="card stage" id="stage">
+    <canvas id="view"></canvas>
+    <div class="badge" id="badge"></div>
+    <div class="toolbar">
+      <button id="vFront">Front</button><button id="vIso">3D</button><button id="vTop">Top</button>
+      <button id="vReset">Reset view</button>
+    </div>
+    <div class="hint">Drag: rotate · Wheel / pinch: zoom · Right-drag: pan</div>
+  </div>
+
+  <section class="card ctl" id="ctl">
+    <details open><summary>Temperature</summary><div class="body" id="sTemp"></div></details>
+    <details open><summary>Floating object</summary><div class="body" id="sObj"></div></details>
+    <details open><summary>Liquid &amp; container</summary><div class="body" id="sLiq"></div></details>
+    <details open><summary>Measurements (live)</summary><div class="body">
+      <div class="grid2" id="readouts"></div>
+      <div class="eq" id="eqbox"></div>
+    </div></details>
+    <details open><summary>Measurement tools</summary><div class="body" id="sTools"></div></details>
+    <details><summary>View options</summary><div class="body" id="sView"></div></details>
+  </section>
+
+  <div class="bottom">
+    <div class="card chartwrap">
+      <div class="tabs" id="tabs"></div>
+      <canvas id="chart"></canvas>
+      <p class="note">Hover over the graph to read values at any temperature. The dashed line is the current temperature.</p>
+    </div>
+    <div class="card logwrap">
+      <div class="logbtns">
+        <button class="primary" id="btnRec">Record reading</button>
+        <span style="color:var(--muted)">Sweep step</span><input id="sweepStep" type="number" value="10" min="1" max="50">
+        <span style="color:var(--muted)">°C</span>
+        <button id="btnSweep">Sweep &amp; record</button>
+        <button id="btnCsv">Download CSV</button>
+        <button id="btnClr">Clear</button>
+      </div>
+      <div class="tbl"><table id="log"><thead></thead><tbody></tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= PHYSICS ================= */
+const G = 9.81;
+const CONT = { side: 0.24, height: 0.30 };          // container: 24 cm x 24 cm, 30 cm tall (fixed)
+const AC = CONT.side * CONT.side;
+const TMIN = -10, TMAX = 200;
+
+// parameters in SI (alpha in 1/K)
+const PAR = { T0: 20, rho_o: 900, a_o: 110e-6, L0: 0.10, h0: 0.10, rho_l: 1000, a_l: 600e-6, Vl: 0.008 };
+let T = 20;
+
+/* Model:
+   - Object: isotropic linear expansion  L = L0(1+aT dT),  V = V0 (1+a dT)^3, mass constant -> rho = rho0/(1+a dT)^3
+   - Liquid: same law with its own linear coefficient (volumetric gamma = 3a), liquid mass constant.
+   - Container fixed (its own expansion neglected).
+   - Free floating: weight = buoyant force -> draft d = m/(rho_l A). If the object is denser it rests on the bottom. */
+function solve(Tc, P = PAR) {
+  const dT = Tc - P.T0;
+  const fo = Math.max(1 + P.a_o * dT, 0.05), fl = Math.max(1 + P.a_l * dT, 0.05);
+  const L = P.L0 * fo, h = P.h0 * fo, Ao = L * L, V = Ao * h;
+  const m = P.rho_o * P.L0 * P.L0 * P.h0;
+  const rho_o = m / V, rho_l = P.rho_l / (fl ** 3), Vl = P.Vl * fl ** 3;
+  const dEq = m / (rho_l * Ao);
+  const sinks = dEq > h * (1 + 1e-12);
+  let d, H, bottom, grounded = false;
+  if (!sinks) { d = dEq; H = (Vl + Ao * d) / AC; bottom = H - d; if (bottom < 0) grounded = true; }
+  else        { d = h;   H = (Vl + Ao * h) / AC; bottom = 0;   if (H < h) grounded = true; }
+  if (grounded) { H = Vl / (AC - Ao); d = Math.min(H, h); bottom = 0; }
+  const Fb = rho_l * G * Ao * d, W = m * G;
+  let N = Math.max(0, W - Fb); if (N < 1e-9 * W) N = 0;
+  const overflow = H > CONT.height;
+  let state;
+  if (N > 0 && grounded && d < h) state = "Resting on bottom (partly immersed)";
+  else if (N > 0) state = "Sunk - resting on bottom";
+  else if (d >= h * 0.9999) state = "Neutral - just fully immersed";
+  else state = "Floating";
+  return { dT, fo, fl, L, h, Ao, V, m, rho_o, rho_l, Vl, d, H, bottom, Fb, W, N, frac: d / h, grounded, sinks, overflow, state };
+}
+// temperature at which rho_o = rho_l (neutral buoyancy)
+function neutralT(P = PAR) {
+  const k = Math.cbrt(P.rho_l / P.rho_o);
+  const den = P.a_l - k * P.a_o;
+  if (Math.abs(den) < 1e-13) return null;
+  const dT = (k - 1) / den;
+  if (1 + P.a_o * dT <= 0 || 1 + P.a_l * dT <= 0) return null;
+  return P.T0 + dT;
+}
+
+/* ================= UI HELPERS ================= */
+const $ = id => document.getElementById(id);
+const ctrls = {};
+function slider(parent, id, label, min, max, step, val, unit, onInput) {
+  const row = document.createElement("div"); row.className = "row";
+  row.innerHTML = `<label for="${id}">${label}</label><span><input type="number" id="${id}_n" min="${min}" max="${max}" step="${step}"> ${unit}</span><input type="range" id="${id}" min="${min}" max="${max}" step="${step}">`;
+  parent.appendChild(row);
+  const r = row.querySelector("#" + id), n = row.querySelector("#" + id + "_n");
+  const set = v => { r.value = v; n.value = v; };
+  set(val);
+  r.addEventListener("input", () => { n.value = r.value; onInput(+r.value, "user"); });
+  n.addEventListener("change", () => { let v = Math.min(max, Math.max(min, +n.value || 0)); set(v); onInput(v, "user"); });
+  ctrls[id] = { set, get: () => +r.value };
+  return ctrls[id];
+}
+function select(parent, id, label, opts, onChange) {
+  const row = document.createElement("div"); row.className = "row sel";
+  row.innerHTML = `<label for="${id}">${label}</label><select id="${id}"></select>`;
+  parent.appendChild(row);
+  const s = row.querySelector("select");
+  opts.forEach((o, i) => { const e = document.createElement("option"); e.value = i; e.textContent = o.name; s.appendChild(e); });
+  s.addEventListener("change", () => onChange(opts[+s.value]));
+  return s;
+}
+function checkbox(parent, id, label, val, onChange) {
+  const l = document.createElement("label"); l.className = "chk";
+  l.innerHTML = `<input type="checkbox" id="${id}" ${val ? "checked" : ""}> ${label}`;
+  parent.appendChild(l);
+  l.querySelector("input").addEventListener("change", e => onChange(e.target.checked));
+  return l.querySelector("input");
+}
+
+/* ================= CONTROLS ================= */
+const OPT = { ruler: true, forces: true, bob: true, probeOn: true };
+let probeDepthCm = 5, playing = false, playDir = 1, playSpeed = 8;
+let version = 0; const bump = () => { version++; };
+
+// --- temperature
+{
+  const p = $("sTemp");
+  slider(p, "T", "Temperature T", TMIN, TMAX, 0.5, T, "°C", v => { T = v; refresh(); });
+  slider(p, "T0", "Reference temperature T₀ (all given data valid here)", 0, 40, 1, PAR.T0, "°C", v => { PAR.T0 = v; bump(); refresh(); });
+  const b = document.createElement("div"); b.style.cssText = "display:flex;gap:8px;align-items:center;margin-top:6px";
+  b.innerHTML = `<button id="play" class="primary">▶ Auto heat / cool</button><span style="color:var(--muted);font-size:12px">speed</span><input id="spd" type="range" min="1" max="40" value="8" style="flex:1;accent-color:var(--accent)">`;
+  p.appendChild(b);
+  $("play").onclick = () => { playing = !playing; $("play").textContent = playing ? "❚❚ Pause" : "▶ Auto heat / cool"; };
+  $("spd").oninput = e => playSpeed = +e.target.value;
+}
+
+// --- object
+const OBJ_PRESETS = [
+  { name: "Demo block (ρ 900, α 110)", rho: 900, a: 110, col: [232, 190, 110] },
+  { name: "Paraffin wax", rho: 900, a: 130, col: [235, 220, 150] },
+  { name: "HDPE plastic", rho: 950, a: 120, col: [205, 215, 225] },
+  { name: "Oak wood", rho: 700, a: 30, col: [170, 120, 70] },
+  { name: "Cork", rho: 240, a: 40, col: [200, 160, 110] },
+  { name: "Aluminium", rho: 2700, a: 23, col: [190, 200, 210] },
+  { name: "Steel", rho: 7850, a: 12, col: [140, 150, 165] },
+  { name: "Custom", rho: null, a: null, col: [232, 190, 110] },
+];
+let objCol = OBJ_PRESETS[0].col;
+let objSel, liqSel;
+{
+  const p = $("sObj");
+  objSel = select(p, "objPreset", "Material preset", OBJ_PRESETS, o => {
+    if (o.rho == null) return;
+    ctrls.rho_o.set(o.rho); ctrls.a_o.set(o.a); PAR.rho_o = o.rho; PAR.a_o = o.a * 1e-6; objCol = o.col; bump(); refresh();
+  });
+  slider(p, "rho_o", "Density ρₒ at T₀", 100, 12000, 10, PAR.rho_o, "kg/m³", v => { PAR.rho_o = v; objSel.value = OBJ_PRESETS.length - 1; bump(); refresh(); });
+  slider(p, "a_o", "Linear expansion coeff. αₒ", 0, 800, 1, PAR.a_o * 1e6, "×10⁻⁶ /K", v => { PAR.a_o = v * 1e-6; objSel.value = OBJ_PRESETS.length - 1; bump(); refresh(); });
+  slider(p, "L0", "Base side L₀ (square base)", 4, 14, 0.5, PAR.L0 * 100, "cm", v => { PAR.L0 = v / 100; bump(); refresh(); });
+  slider(p, "h0", "Height h₀", 4, 14, 0.5, PAR.h0 * 100, "cm", v => { PAR.h0 = v / 100; bump(); refresh(); });
+  p.insertAdjacentHTML("beforeend", `<p class="note">Block dimensions grow as L = L₀(1+αΔT); its mass stays fixed, so density falls as ρ = ρ₀/(1+αΔT)³.</p>`);
+}
+
+// --- liquid
+const LIQ_PRESETS = [
+  { name: "Demo liquid (ρ 1000, α 600)", rho: 1000, a: 600, col: [60, 150, 230] },
+  { name: "Glycerin", rho: 1260, a: 162, col: [150, 210, 190] },
+  { name: "Vegetable oil", rho: 920, a: 233, col: [235, 200, 70] },
+  { name: "Ethanol", rho: 789, a: 367, col: [150, 190, 235] },
+  { name: "Mercury", rho: 13534, a: 60, col: [170, 175, 185] },
+  { name: "Water (approx.)", rho: 998, a: 70, col: [70, 160, 235] },
+  { name: "Custom", rho: null, a: null, col: [60, 150, 230] },
+];
+let liqCol = LIQ_PRESETS[0].col;
+{
+  const p = $("sLiq");
+  liqSel = select(p, "liqPreset", "Liquid preset", LIQ_PRESETS, o => {
+    if (o.rho == null) return;
+    ctrls.rho_l.set(o.rho); ctrls.a_l.set(o.a); PAR.rho_l = o.rho; PAR.a_l = o.a * 1e-6; liqCol = o.col; bump(); refresh();
+  });
+  slider(p, "rho_l", "Density ρₗ at T₀", 500, 14000, 10, PAR.rho_l, "kg/m³", v => { PAR.rho_l = v; liqSel.value = LIQ_PRESETS.length - 1; bump(); refresh(); });
+  slider(p, "a_l", "Linear expansion coeff. αₗ", 0, 1500, 1, PAR.a_l * 1e6, "×10⁻⁶ /K", v => { PAR.a_l = v * 1e-6; liqSel.value = LIQ_PRESETS.length - 1; bump(); refresh(); });
+  slider(p, "Vl", "Liquid volume at T₀", 2, 14, 0.1, PAR.Vl * 1000, "litres", v => { PAR.Vl = v / 1000; bump(); refresh(); });
+  p.insertAdjacentHTML("beforeend", `<p class="note">Liquid volumetric coefficient γ = 3αₗ. Container: 24 × 24 × 30 cm (assumed rigid). Liquid that rises above 30 cm is flagged as overflow.</p>`);
+}
+
+// --- tools
+{
+  const p = $("sTools");
+  slider(p, "probe", "Depth probe below surface", 0, 28, 0.1, probeDepthCm, "cm", v => { probeDepthCm = v; refresh(); });
+  p.insertAdjacentHTML("beforeend", `<div class="grid2" id="probeOut" style="margin-top:6px"></div>
+  <p class="note">A graduated ruler (1 cm divisions) runs along a tank corner with markers for liquid level, block bottom and block top. Use "Record reading" / "Sweep &amp; record" below the scene to log data and export CSV.</p>`);
+}
+// --- view options
+{
+  const p = $("sView");
+  checkbox(p, "oRuler", "Show ruler and level markers", OPT.ruler, v => OPT.ruler = v);
+  checkbox(p, "oForces", "Show force arrows (weight, buoyant force, normal reaction)", OPT.forces, v => OPT.forces = v);
+  checkbox(p, "oProbe", "Show depth probe", OPT.probeOn, v => OPT.probeOn = v);
+  checkbox(p, "oBob", "Animate settling / bobbing", OPT.bob, v => OPT.bob = v);
+}
+
+/* ================= READOUTS ================= */
+const RO = [
+  ["Temperature", "T", "o"], ["Temp. change ΔT", "dT", ""],
+  ["Block density ρₒ", "rho_o", "o"], ["Liquid density ρₗ", "rho_l", "l"],
+  ["Block side L", "L", "o"], ["Block height h", "h", "o"],
+  ["Block volume", "V", "o"], ["Liquid volume", "Vl", "l"],
+  ["Immersed depth d", "d", "g"], ["Immersed fraction", "frac", "g"],
+  ["Immersed volume", "Vsub", "g"], ["Liquid level H", "H", "l"],
+  ["Buoyant force Fb", "Fb", "g"], ["Weight W", "W", "r"],
+  ["Net / normal force", "N", ""], ["Neutral temp.", "Tn", ""],
+];
+$("readouts").innerHTML = RO.map(r => `<div class="m ${r[2]}"><small>${r[0]}</small><b id="ro_${r[1]}">-</b></div>`).join("");
+function setRO(k, s) { $("ro_" + k).textContent = s; }
+let S = solve(T);
+function refresh() {
+  S = solve(T);
+  setRO("T", T.toFixed(1) + " °C"); setRO("dT", (S.dT >= 0 ? "+" : "") + S.dT.toFixed(1) + " K");
+  setRO("rho_o", S.rho_o.toFixed(1) + " kg/m³"); setRO("rho_l", S.rho_l.toFixed(1) + " kg/m³");
+  setRO("L", (S.L * 100).toFixed(3) + " cm"); setRO("h", (S.h * 100).toFixed(3) + " cm");
+  setRO("V", (S.V * 1e6).toFixed(1) + " cm³"); setRO("Vl", (S.Vl * 1e3).toFixed(3) + " L");
+  setRO("d", (S.d * 100).toFixed(2) + " cm"); setRO("frac", (S.frac * 100).toFixed(1) + " %");
+  setRO("Vsub", (S.Ao * S.d * 1e6).toFixed(1) + " cm³"); setRO("H", (Math.min(S.H, CONT.height) * 100).toFixed(2) + " cm" + (S.overflow ? " (overflow)" : ""));
+  setRO("Fb", S.Fb.toFixed(3) + " N"); setRO("W", S.W.toFixed(3) + " N");
+  setRO("N", S.N > 0 ? "N = " + S.N.toFixed(3) + " N (bottom)" : "0 (equilibrium)");
+  const Tn = neutralT(); setRO("Tn", Tn == null ? "none" : Tn.toFixed(1) + " °C");
+  $("eqbox").textContent =
+`Fb = ρₗ·g·A·d = ${S.rho_l.toFixed(1)} × 9.81 × ${(S.Ao * 1e4).toFixed(1)} cm² × ${(S.d * 100).toFixed(2)} cm
+   = ${S.Fb.toFixed(3)} N     W = m·g = ${S.m.toFixed(4)} kg × 9.81 = ${S.W.toFixed(3)} N
+Floating:  d / h = ρₒ / ρₗ = ${(S.rho_o / S.rho_l).toFixed(4)}  ${S.rho_o / S.rho_l > 1 ? "(>1: sinks)" : ""}
+Neutral temperature:  ρₒ(T) = ρₗ(T)  at  ${Tn == null ? "no T in physical range" : Tn.toFixed(1) + " °C"}`;
+  // probe
+  const depth = probeDepthCm / 100, Hm = Math.min(S.H, CONT.height);
+  const dEff = Math.min(depth, Hm), pg = S.rho_l * G * dEff;
+  $("probeOut").innerHTML =
+    `<div class="m l"><small>Probe depth</small><b>${(dEff * 100).toFixed(1)} cm</b></div>
+     <div class="m l"><small>Gauge pressure ρgh</small><b>${(pg / 1000).toFixed(3)} kPa</b></div>
+     <div class="m l"><small>Absolute pressure</small><b>${((pg + 101325) / 1000).toFixed(3)} kPa</b></div>
+     <div class="m g"><small>Pressure at block base</small><b>${(S.rho_l * G * S.d / 1000).toFixed(3)} kPa</b></div>`;
+  const pr = $("probe"); pr.max = Math.max(1, Math.floor(Hm * 100)); if (+pr.value > +pr.max) { pr.value = pr.max; probeDepthCm = +pr.max; }
+  ctrls.T.set(T);
+  // badge
+  $("badge").innerHTML = `<b>${S.state}</b><br>Immersed: ${(S.frac * 100).toFixed(1)} %  ·  T = ${T.toFixed(1)} °C` +
+    (S.overflow ? `<br><span class="warn">⚠ Liquid level above 30 cm: overflow</span>` : "");
+  drawChart();
+}
+
+/* ================= 3D ENGINE (canvas, perspective, painter's algorithm) ================= */
+const cv = $("view"), cx = cv.getContext("2d");
+let W_ = 800, H_ = 600, dpr = 1;
+const cam = { yaw: 0.62, pitch: 0.38, dist: 80, tx: 0, ty: 13, tz: 0 };
+const CAM_DEF = { ...cam };
+function fit() {
+  const r = cv.getBoundingClientRect(); dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W_ = Math.max(200, r.width); H_ = Math.max(200, r.height);
+  cv.width = W_ * dpr; cv.height = H_ * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+new ResizeObserver(fit).observe(cv); fit();
+const FOV = 38 * Math.PI / 180;
+let eye, bf, br, bu, focal;
+function setupCam() {
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  eye = [cam.tx + cam.dist * cp * Math.sin(cam.yaw), cam.ty + cam.dist * sp, cam.tz + cam.dist * cp * Math.cos(cam.yaw)];
+  const f = norm([cam.tx - eye[0], cam.ty - eye[1], cam.tz - eye[2]]);
+  const r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
+  bf = f; br = r; bu = u;
+  focal = 0.5 * Math.min(H_, W_ * 1.15) / Math.tan(FOV / 2);
+}
+function norm(a) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function proj(p) {
+  const v = [p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]];
+  const z = Math.max(dot(v, bf), 1);
+  return [W_ / 2 + dot(v, br) / z * focal, H_ / 2 - dot(v, bu) / z * focal, z];
+}
+function boxFaces(x0, y0, z0, x1, y1, z1) {
+  const v = [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]];
+  const F = [
+    { n: [0, -1, 0], i: [0, 1, 2, 3], k: "bot" }, { n: [0, 1, 0], i: [4, 7, 6, 5], k: "top" },
+    { n: [0, 0, -1], i: [0, 4, 5, 1], k: "w-z" }, { n: [0, 0, 1], i: [3, 2, 6, 7], k: "w+z" },
+    { n: [-1, 0, 0], i: [0, 3, 7, 4], k: "w-x" }, { n: [1, 0, 0], i: [1, 5, 6, 2], k: "w+x" },
+  ];
+  return F.map(f => {
+    const pts = f.i.map(k => v[k]);
+    const c = [0, 0, 0]; pts.forEach(p => { c[0] += p[0] / 4; c[1] += p[1] / 4; c[2] += p[2] / 4; });
+    const front = dot(f.n, [eye[0] - c[0], eye[1] - c[1], eye[2] - c[2]]) > 0;
+    return { n: f.n, k: f.k, pts, front, c };
+  });
+}
+const LIGHT = norm([-0.45, 0.85, 0.5]);
+function shade(col, n, k = 1) {
+  const s = (0.42 + 0.58 * Math.max(0, dot(n, LIGHT))) * k;
+  return [Math.min(255, col[0] * s), Math.min(255, col[1] * s), Math.min(255, col[2] * s)];
+}
+const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${a})`;
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+function poly(pts, fill, stroke, lw = 1) {
+  cx.beginPath(); pts.forEach((p, i) => { const q = proj(p); i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1]); }); cx.closePath();
+  if (fill) { cx.fillStyle = fill; cx.fill(); }
+  if (stroke) { cx.strokeStyle = stroke; cx.lineWidth = lw; cx.stroke(); }
+}
+function line3(a, b, color, lw = 1, dash) {
+  const p = proj(a), q = proj(b);
+  cx.beginPath(); cx.moveTo(p[0], p[1]); cx.lineTo(q[0], q[1]); cx.strokeStyle = color; cx.lineWidth = lw;
+  cx.setLineDash(dash || []); cx.stroke(); cx.setLineDash([]);
+}
+function text(s, x, y, color = "#e7eef6", align = "left", size = 12, bold = false) {
+  cx.font = `${bold ? "600 " : ""}${size}px system-ui,Segoe UI,Roboto,sans-serif`; cx.textAlign = align; cx.textBaseline = "middle";
+  const w = cx.measureText(s).width, ax = align === "left" ? x : align === "right" ? x - w : x - w / 2;
+  cx.fillStyle = "rgba(10,16,24,.65)"; cx.fillRect(ax - 3, y - size * .75, w + 6, size * 1.5);
+  cx.fillStyle = color; cx.fillText(s, x, y);
+}
+function arrow3(a, b, color, label) {
+  const p = proj(a), q = proj(b);
+  const dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy); if (len < 3) return;
+  const ux = dx / len, uy = dy / len, hs = Math.min(12, len * .45);
+  cx.strokeStyle = color; cx.fillStyle = color; cx.lineWidth = 3.5; cx.lineCap = "round";
+  cx.beginPath(); cx.moveTo(p[0], p[1]); cx.lineTo(q[0] - ux * hs * .6, q[1] - uy * hs * .6); cx.stroke();
+  cx.beginPath(); cx.moveTo(q[0], q[1]); cx.lineTo(q[0] - ux * hs - uy * hs * .55, q[1] - uy * hs + ux * hs * .55);
+  cx.lineTo(q[0] - ux * hs + uy * hs * .55, q[1] - uy * hs - ux * hs * .55); cx.closePath(); cx.fill();
+  if (label) text(label, q[0], q[1] + (uy >= 0 ? 14 : -14), color, "center", 12, true);
+}
+
+// camera interaction
+{
+  const ptrs = new Map(); let lastPinch = 0;
+  cv.addEventListener("contextmenu", e => e.preventDefault());
+  cv.addEventListener("pointerdown", e => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, b: e.button }); lastPinch = 0; });
+  cv.addEventListener("pointerup", e => ptrs.delete(e.pointerId));
+  cv.addEventListener("pointercancel", e => ptrs.delete(e.pointerId));
+  cv.addEventListener("pointermove", e => {
+    const p = ptrs.get(e.pointerId); if (!p) return;
+    const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+    if (ptrs.size === 2) {
+      const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y);
+      if (lastPinch) cam.dist = Math.min(220, Math.max(50, cam.dist * lastPinch / d)); lastPinch = d; return;
+    }
+    if (p.b === 2 || e.shiftKey) {
+      const k = cam.dist * 0.0016; cam.tx -= br[0] * dx * k; cam.tz -= br[2] * dx * k; cam.ty = Math.max(0, Math.min(40, cam.ty + dy * k));
+    } else { cam.yaw -= dx * 0.008; cam.pitch = Math.min(1.5, Math.max(0.06, cam.pitch + dy * 0.008)); }
+  });
+  cv.addEventListener("wheel", e => { e.preventDefault(); cam.dist = Math.min(220, Math.max(50, cam.dist * Math.exp(e.deltaY * 0.001))); }, { passive: false });
+  const view = (y, p) => { Object.assign(cam, CAM_DEF, { yaw: y, pitch: p }); };
+  $("vFront").onclick = () => view(0, 0.06);
+  $("vIso").onclick = () => view(0.62, 0.38);
+  $("vTop").onclick = () => view(0, 1.5);
+  $("vReset").onclick = () => Object.assign(cam, CAM_DEF);
+}
+
+/* ===== animated display state (spring) ===== */
+const D = { bottom: 0, H: 0, vb: 0, vH: 0, init: false };
+function stepSpring(dt) {
+  const tb = S.bottom * 100, tH = Math.min(S.H, CONT.height) * 100;
+  if (!D.init || !OPT.bob) { D.bottom = tb; D.H = tH; D.vb = D.vH = 0; D.init = true; return; }
+  const n = Math.max(1, Math.ceil(dt / 0.008)), h = dt / n;
+  for (let i = 0; i < n; i++) {
+    D.vb += ((tb - D.bottom) * 140 - D.vb * 7) * h; D.bottom += D.vb * h;
+    D.vH += ((tH - D.H) * 220 - D.vH * 16) * h; D.H += D.vH * h;
+  }
+  if (D.bottom < 0) { D.bottom = 0; D.vb = Math.max(0, D.vb); }
+}
+
+function render() {
+  setupCam();
+  const w = W_, h = H_;
+  const bg = cx.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, "#16273a"); bg.addColorStop(1, "#0a121c");
+  cx.fillStyle = bg; cx.fillRect(0, 0, w, h);
+
+  const hot = Math.max(0, Math.min(1, (T - PAR.T0) / 120)), cold = Math.max(0, Math.min(1, (PAR.T0 - T) / 30));
+  const lc = mix(mix(liqCol, [255, 110, 60], hot * 0.55), [170, 215, 255], cold * 0.5);
+  const oc = mix(mix(objCol, [255, 90, 50], hot * 0.35), [190, 220, 255], cold * 0.4);
+
+  const HW = CONT.side * 50, CH = CONT.height * 100;       // half-width and wall height, cm
+  const Lc = S.L * 100, hc = S.h * 100, half = Lc / 2;
+  const level = D.H, bottom = D.bottom, top = bottom + hc;
+
+  // floor with grid
+  poly([[-45, -0.05, -45], [45, -0.05, -45], [45, -0.05, 45], [-45, -0.05, 45]], "rgba(30,48,68,.55)");
+  for (let i = -40; i <= 40; i += 10) { line3([i, -0.05, -40], [i, -0.05, 40], "rgba(120,150,180,.16)"); line3([-40, -0.05, i], [40, -0.05, i], "rgba(120,150,180,.16)"); }
+
+  // container glass: bottom + back walls
+  const cont = boxFaces(-HW, 0, -HW, HW, CH, HW);
+  const glassEdge = "rgba(190,225,255,.55)";
+  poly(cont[0].pts, "rgba(180,220,255,.10)", glassEdge);
+  cont.filter(f => f.k.startsWith("w") && !f.front).forEach(f => poly(f.pts, "rgba(180,220,255,.06)", glassEdge));
+
+  // liquid back faces
+  const liq = boxFaces(-HW, 0, -HW, HW, level, HW);
+  liq.filter(f => !f.front && f.k !== "top").forEach(f => poly(f.pts, rgba(shade(lc, f.n, 1.0), .30)));
+
+  // submerged part of block
+  const subTop = Math.min(top, level), emerged = top > level + 1e-6;
+  const drawBlock = (y0, y1, skip) => {
+    boxFaces(-half, y0, -half, half, y1, half).filter(f => f.front && !skip.includes(f.k)).forEach(f => {
+      poly(f.pts, rgba(shade(oc, f.n), 1), "rgba(20,25,35,.75)", 1);
+    });
+  };
+  if (subTop > bottom + 1e-6) drawBlock(bottom, subTop, emerged ? ["top"] : []);
+
+  // liquid front faces
+  liq.filter(f => f.front).forEach(f => {
+    const isTop = f.k === "top";
+    poly(f.pts, rgba(shade(lc, f.n, isTop ? 1.15 : 1.0), isTop ? .34 : .40), rgba(mix(lc, [255, 255, 255], .5), .7), 1.2);
+  });
+  // emerged part of block + waterline ring
+  if (emerged) drawBlock(Math.max(bottom, level), top, ["bot"]);
+  if (level > bottom && level < top) {
+    const a = [[-half, level, -half], [half, level, -half], [half, level, half], [-half, level, half]];
+    poly(a, null, "rgba(230,245,255,.85)", 1.6);
+  }
+
+  // container front walls (light glass)
+  cont.filter(f => f.k.startsWith("w") && f.front).forEach(f => poly(f.pts, "rgba(200,230,255,.05)", glassEdge, 1.2));
+  line3([-HW, 0, -HW], [-HW, CH, -HW], "rgba(220,240,255,.45)"); // edges for clarity
+
+  // ---------- overlays ----------
+  // ruler along nearest-left vertical corner
+  const corners = [[-HW, -HW], [HW, -HW], [HW, HW], [-HW, HW]].map(c => ({ c, p: proj([c[0], 0, c[1]]) }));
+  corners.sort((a, b) => a.p[2] - b.p[2]);
+  const front2 = corners.slice(0, 2).sort((a, b) => a.p[0] - b.p[0]);
+  const rc = front2[0];                       // left-most of the two near corners
+  const sx = Math.sign(rc.c[0]) || 1, sz = Math.sign(rc.c[1]) || 1;
+  const rx = rc.c[0] + sx * 1.4, rz = rc.c[1] + sz * 1.4;
+  const centerPx = proj([0, 0, 0])[0];
+  const side = proj([rx, 0, rz])[0] < centerPx ? -1 : 1;  // which side of screen the labels go
+  if (OPT.ruler) {
+    line3([rx, 0, rz], [rx, CH, rz], "rgba(255,255,255,.8)", 1.4);
+    for (let y = 0; y <= CH + 0.01; y += 1) {
+      const major = y % 5 === 0, tl = major ? 1.6 : 0.8;
+      line3([rx, y, rz], [rx + sx * tl, y, rz], "rgba(255,255,255,.75)", major ? 1.3 : 0.8);
+      if (major) { const q = proj([rx + sx * tl, y, rz]); text(String(y), q[0] + side * 12, q[1], "#cfe0f0", "center", 10); }
+    }
+    text("cm", proj([rx, CH + 2.2, rz])[0], proj([rx, CH + 2.2, rz])[1], "#9fb4ca", "center", 10);
+    const marks = [[level, "#4fc3f7", `level ${(Math.min(S.H, CONT.height) * 100).toFixed(2)}`],
+      [bottom, "#ffb74d", `block base ${(S.bottom * 100).toFixed(2)}`], [top, "#ffb74d", `block top ${(S.bottom * 100 + hc).toFixed(2)}`]]
+      .map(m => ({ a: proj([rx, m[0], rz]), col: m[1], lab: m[2] })).sort((a, b) => a.a[1] - b.a[1]);
+    marks.forEach((m, i) => { m.ly = m.a[1]; if (i && m.ly < marks[i - 1].ly + 16) m.ly = marks[i - 1].ly + 16; });
+    marks.forEach(m => {
+      const bx = m.a[0] + side * 46;
+      cx.strokeStyle = m.col; cx.fillStyle = m.col; cx.lineWidth = 1.6;
+      cx.beginPath(); cx.moveTo(m.a[0], m.a[1]); cx.lineTo(bx - side * 6, m.ly); cx.lineTo(bx, m.ly); cx.stroke();
+      cx.beginPath(); cx.arc(m.a[0], m.a[1], 3.5, 0, 7); cx.fill();
+      text(m.lab, bx + side * 4, m.ly, m.col, side < 0 ? "right" : "left", 11, true);
+    });
+  }
+
+  // depth probe
+  if (OPT.probeOn) {
+    const dep = Math.min(probeDepthCm, Math.min(S.H, CONT.height) * 100);
+    const px = 0, pz = HW - 2.2, py = Math.max(0, level - dep);
+    line3([px, level, pz], [px, py, pz], "rgba(255,120,120,.9)", 1.4, [4, 3]);
+    const q = proj([px, py, pz]);
+    cx.fillStyle = "#ff6b6b"; cx.beginPath(); cx.arc(q[0], q[1], 6, 0, 7); cx.fill();
+    cx.strokeStyle = "#fff"; cx.lineWidth = 1.5; cx.stroke();
+    text(`${dep.toFixed(1)} cm · ${(S.rho_l * G * dep / 100 / 1000).toFixed(2)} kPa`, q[0] + 12, q[1], "#ff9b9b", "left", 11, true);
+  }
+
+  // force arrows
+  if (OPT.forces) {
+    const Fmax = Math.max(S.W, S.Fb, S.N, 1e-9), sc = 16 / Fmax;
+    const xw = half + 2.3, yc = bottom + hc / 2, yb = bottom + Math.min(S.d * 100, hc) / 2;
+    arrow3([xw, yc, 0], [xw, yc - S.W * sc, 0], "#ff6b6b", `W ${S.W.toFixed(2)} N`);
+    if (S.Fb > Fmax * 0.003) arrow3([-xw, yb, 0], [-xw, yb + S.Fb * sc, 0], "#7ee08a", `Fb ${S.Fb.toFixed(2)} N`);
+    if (S.N > 0) arrow3([-xw, 0.2, 3.5], [-xw, 0.2 + S.N * sc, 3.5], "#b39ddb", `N ${S.N.toFixed(2)} N`);
+  }
+
+  // HUD
+  const t = `T = ${T.toFixed(1)} °C`;
+  text(t, w / 2, h - 18, "#e7eef6", "center", 13, true);
+}
+
+let last = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (playing) {
+    let nt = T + playDir * playSpeed * dt;
+    if (nt > TMAX) { nt = TMAX; playDir = -1; } if (nt < TMIN) { nt = TMIN; playDir = 1; }
+    T = nt; refresh();
+  }
+  stepSpring(dt); render(); requestAnimationFrame(loop);
+}
+
+/* ================= CHARTS ================= */
+const TABS = [
+  { name: "Densities", unit: "kg/m³", series: [{ n: "Block ρₒ", c: "#ffb74d", f: s => s.rho_o }, { n: "Liquid ρₗ", c: "#4fc3f7", f: s => s.rho_l }], neutral: true },
+  { name: "Immersed fraction", unit: "%", fixed: [0, 105], series: [{ n: "Immersed %", c: "#81c784", f: s => 100 * s.frac }] },
+  { name: "Forces", unit: "N", series: [{ n: "Buoyant force Fb", c: "#81c784", f: s => s.Fb }, { n: "Weight W", c: "#ef6c6c", f: s => s.W }] },
+  { name: "Depth & level", unit: "cm", series: [{ n: "Immersed depth d", c: "#81c784", f: s => s.d * 100 }, { n: "Liquid level H", c: "#4fc3f7", f: s => Math.min(s.H, CONT.height) * 100 }, { n: "Block height h", c: "#ffb74d", f: s => s.h * 100 }] },
+];
+let tab = 0, hoverT = null, cache = null, cacheVer = -1;
+$("tabs").innerHTML = TABS.map((t, i) => `<button data-i="${i}" class="${i === 0 ? "on" : ""}">${t.name}</button>`).join("");
+$("tabs").onclick = e => { const b = e.target.closest("button"); if (!b) return; tab = +b.dataset.i; [...$("tabs").children].forEach((c, i) => c.classList.toggle("on", i === tab)); drawChart(); };
+const chv = $("chart");
+chv.addEventListener("mousemove", e => { const r = chv.getBoundingClientRect(); const x = e.clientX - r.left; hoverT = TMIN + (x - 56) / (r.width - 56 - 12) * (TMAX - TMIN); if (hoverT < TMIN || hoverT > TMAX) hoverT = null; drawChart(); });
+chv.addEventListener("mouseleave", () => { hoverT = null; drawChart(); });
+new ResizeObserver(() => drawChart()).observe(chv);
+function drawChart() {
+  const r = chv.getBoundingClientRect(); if (r.width < 10) return;
+  const d = Math.min(window.devicePixelRatio || 1, 2); chv.width = r.width * d; chv.height = r.height * d;
+  const c = chv.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0);
+  const W = r.width, H = r.height, pl = 56, pr = 12, pt = 14, pb = 30;
+  if (cacheVer !== version || !cache) { cache = []; for (let i = 0; i <= 200; i++) { const t = TMIN + (TMAX - TMIN) * i / 200; cache.push(solve(t)); } cacheVer = version; }
+  const tb = TABS[tab];
+  let lo = Infinity, hi = -Infinity;
+  tb.series.forEach(s => cache.forEach(st => { const v = s.f(st); lo = Math.min(lo, v); hi = Math.max(hi, v); }));
+  if (tb.fixed) { lo = tb.fixed[0]; hi = tb.fixed[1]; } else { const pad = (hi - lo) * .12 || Math.abs(hi) * .05 || 1; lo -= pad; hi += pad; if (tb.unit === "N" || tb.unit === "cm") lo = Math.max(0, lo); }
+  const X = t => pl + (t - TMIN) / (TMAX - TMIN) * (W - pl - pr), Y = v => H - pb - (v - lo) / (hi - lo) * (H - pb - pt);
+  c.clearRect(0, 0, W, H); c.font = "11px system-ui"; c.textBaseline = "middle";
+  c.strokeStyle = "rgba(140,170,200,.18)"; c.fillStyle = "#93a5ba"; c.lineWidth = 1;
+  for (let i = 0; i <= 5; i++) { const v = lo + (hi - lo) * i / 5, y = Y(v); c.beginPath(); c.moveTo(pl, y); c.lineTo(W - pr, y); c.stroke(); c.textAlign = "right"; c.fillText(Math.abs(v) >= 100 ? v.toFixed(0) : v.toFixed(2), pl - 6, y); }
+  for (let t = 0; t <= TMAX; t += 20) { const x = X(t); c.beginPath(); c.moveTo(x, pt); c.lineTo(x, H - pb); c.stroke(); c.textAlign = "center"; c.fillText(t, x, H - pb + 12); }
+  c.textAlign = "center"; c.fillText("Temperature (°C)   ·   y: " + tb.unit, (pl + W - pr) / 2, H - 6);
+  tb.series.forEach(s => { c.beginPath(); c.strokeStyle = s.c; c.lineWidth = 2.4; cache.forEach((st, i) => { const x = X(TMIN + (TMAX - TMIN) * i / 200), y = Y(s.f(st)); i ? c.lineTo(x, y) : c.moveTo(x, y); }); c.stroke(); });
+  // neutral temperature marker
+  const Tn = neutralT();
+  if (tb.neutral && Tn != null && Tn >= TMIN && Tn <= TMAX) {
+    c.setLineDash([2, 4]); c.strokeStyle = "#ffd54f"; c.beginPath(); c.moveTo(X(Tn), pt); c.lineTo(X(Tn), H - pb); c.stroke(); c.setLineDash([]);
+    c.fillStyle = "#ffd54f"; c.textAlign = "left"; c.fillText(`ρₒ = ρₗ at ${Tn.toFixed(1)} °C`, Math.min(X(Tn) + 5, W - 120), pt + 8);
+  }
+  // current T
+  c.setLineDash([6, 4]); c.strokeStyle = "#e7eef6"; c.beginPath(); c.moveTo(X(T), pt); c.lineTo(X(T), H - pb); c.stroke(); c.setLineDash([]);
+  tb.series.forEach(s => { c.fillStyle = s.c; c.beginPath(); c.arc(X(T), Y(s.f(S)), 4.5, 0, 7); c.fill(); });
+  // legend
+  let lx = pl + 8; c.textAlign = "left";
+  tb.series.forEach(s => { c.fillStyle = s.c; c.fillRect(lx, H - pb - 22, 12, 3); c.fillStyle = "#cfe0f0"; c.fillText(s.n, lx + 16, H - pb - 20); lx += 24 + c.measureText(s.n).width + 6; });
+  // hover
+  if (hoverT != null) {
+    const st = solve(hoverT), x = X(hoverT);
+    c.strokeStyle = "rgba(255,255,255,.5)"; c.beginPath(); c.moveTo(x, pt); c.lineTo(x, H - pb); c.stroke();
+    const lines = [`T = ${hoverT.toFixed(1)} °C`, ...tb.series.map(s => `${s.n}: ${s.f(st).toFixed(3)}`), st.state];
+    const bw = Math.max(...lines.map(l => c.measureText(l).width)) + 14, bh = lines.length * 15 + 8;
+    let bx = x + 10; if (bx + bw > W - 4) bx = x - bw - 10; const by = pt + 6;
+    c.fillStyle = "rgba(8,14,22,.92)"; c.fillRect(bx, by, bw, bh); c.strokeStyle = "#2a3d54"; c.strokeRect(bx, by, bw, bh);
+    c.fillStyle = "#e7eef6"; c.textAlign = "left"; lines.forEach((l, i) => c.fillText(l, bx + 7, by + 12 + i * 15));
+  }
+}
+
+/* ================= DATA LOG ================= */
+const COLS = ["T (°C)", "ρ block (kg/m³)", "ρ liquid (kg/m³)", "Block side L (cm)", "Block height h (cm)", "Immersed depth d (cm)", "Immersed fraction (%)", "Liquid level H (cm)", "Buoyant force Fb (N)", "Weight W (N)", "Normal force N (N)", "State"];
+const rows = [];
+$("log").querySelector("thead").innerHTML = "<tr>" + COLS.map(c => `<th>${c}</th>`).join("") + "</tr>";
+function rowOf(t) {
+  const s = solve(t);
+  return [t.toFixed(1), s.rho_o.toFixed(2), s.rho_l.toFixed(2), (s.L * 100).toFixed(3), (s.h * 100).toFixed(3), (s.d * 100).toFixed(3), (s.frac * 100).toFixed(2), (Math.min(s.H, CONT.height) * 100).toFixed(3), s.Fb.toFixed(4), s.W.toFixed(4), s.N.toFixed(4), s.state];
+}
+function renderLog() {
+  const tb = $("log").querySelector("tbody");
+  tb.innerHTML = rows.map(r => "<tr>" + r.map(c => `<td>${c}</td>`).join("") + "</tr>").join("");
+  tb.parentElement.parentElement.scrollTop = 1e9;
+}
+$("btnRec").onclick = () => { rows.push(rowOf(T)); renderLog(); };
+$("btnSweep").onclick = () => {
+  const step = Math.max(1, +$("sweepStep").value || 10);
+  for (let t = TMIN; t <= TMAX + 1e-9; t += step) rows.push(rowOf(t));
+  renderLog();
+};
+$("btnClr").onclick = () => { rows.length = 0; renderLog(); };
+$("btnCsv").onclick = () => {
+  if (!rows.length) rows.push(rowOf(T)), renderLog();
+  const meta = `# rho_block0=${PAR.rho_o} kg/m3; alpha_block=${(PAR.a_o * 1e6).toFixed(1)}e-6 /K; L0=${PAR.L0 * 100} cm; h0=${PAR.h0 * 100} cm; rho_liquid0=${PAR.rho_l} kg/m3; alpha_liquid=${(PAR.a_l * 1e6).toFixed(1)}e-6 /K; liquid_volume0=${PAR.Vl * 1000} L; T0=${PAR.T0} C`;
+  const csv = meta + "\n" + COLS.map(c => `"${c}"`).join(",") + "\n" + rows.map(r => r.map(c => `"${c}"`).join(",")).join("\n");
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "buoyancy_temperature_data.csv"; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+
+refresh(); renderLog(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>
