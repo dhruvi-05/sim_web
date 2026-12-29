@@ -13,9 +13,6 @@ const WhyUs = C("WhyUs"), FAQ = C("FAQ"), Disclaimer = C("Disclaimer"), Privacy 
 const Login = lazy(() => import("./pages/Account").then((m) => ({ default: m.Login })));
 const Account = lazy(() => import("./pages/Account").then((m) => ({ default: m.Account })));
 const ResetPassword = lazy(() => import("./pages/Account").then((m) => ({ default: m.ResetPassword })));
-const Pricing = lazy(() => import("./pages/Pricing").then((m) => ({ default: m.Pricing })));
-const FreeDemo = lazy(() => import("./pages/Pricing").then((m) => ({ default: m.FreeDemo })));
-const RefundPolicy = lazy(() => import("./pages/Pricing").then((m) => ({ default: m.RefundPolicy })));
 const Feedback = lazy(() => import("./pages/Forms").then((m) => ({ default: m.Feedback })));
 const RequestSimulation = lazy(() => import("./pages/Forms").then((m) => ({ default: m.RequestSimulation })));
 const ComplexConceptsPage = lazy(() => import("./pages/Tracks").then((m) => ({ default: m.ComplexConceptsPage })));
@@ -49,12 +46,9 @@ export default function App() {
             <Route path="/feedback" element={<Feedback />} />
             <Route path="/request-simulation" element={<RequestSimulation />} />
             <Route path="/disclaimer" element={<Disclaimer />} />
-            <Route path="/pricing" element={<Pricing />} />
-            <Route path="/free-demo" element={<FreeDemo />} />
             <Route path="/login" element={<Login />} />
             <Route path="/account" element={<Account />} />
             <Route path="/reset-password" element={<ResetPassword />} />
-            <Route path="/refund-policy" element={<RefundPolicy />} />
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/terms" element={<Terms />} />
             <Route path="*" element={<NotFound />} />

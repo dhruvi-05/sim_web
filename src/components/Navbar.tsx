@@ -9,7 +9,6 @@ const LINKS = [
   { to: "/why-luvuphysics", label: "Why LuvUphysics?" },
   { to: "/3d-labs", label: "3D Labs" },
   { to: "/complex-concepts", label: "Explore Simulations" },
-  { to: "/pricing", label: "Pricing" },
   { to: "/request-simulation", label: "Request Simulation" },
   { to: "/feedback", label: "Feedback" },
   { to: "/faq", label: "FAQs" },

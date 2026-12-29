@@ -28,7 +28,7 @@ const Ctx = createContext<AccessState | null>(null);
 // Never active in a production build.
 const DEV_UNLOCK = import.meta.env.DEV && import.meta.env.VITE_UNLOCK_ALL === "1";
 
-const NONE = { access: false, expires: null as number | null, admin: false, paymentsReady: false };
+const NONE = { access: true, expires: null as number | null, admin: false, paymentsReady: false };
 
 async function load() {
   try {

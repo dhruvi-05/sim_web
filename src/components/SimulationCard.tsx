@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, Check, Lock } from "lucide-react";
-import { useAccess } from "../lib/access";
+import { ArrowRight } from "lucide-react";
 import { getCategory, type Simulation } from "../data/simulations";
 import { categoryIcon } from "../lib/icons";
 import { StatusBadge, Tag } from "./ui";
@@ -22,15 +21,8 @@ export function Thumb({ sim, className = "" }: { sim: Simulation; className?: st
 }
 
 /** Free demo / locked / unlocked marker for a live simulation. */
-export function AccessBadge({ sim }: { sim: Simulation }) {
-  const { access, loading } = useAccess();
-  if (sim.status !== "live") return null;
-  if (sim.free) return <span className="inline-flex items-center rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">Free demo</span>;
-  // While we are still asking the server about the account, reserve the space instead of flashing "Paid".
-  if (loading) return <span className="invisible inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold" aria-hidden="true">Unlocked</span>;
-  return access
-    ? <span className="inline-flex items-center gap-1 rounded-full bg-ok/15 px-2.5 py-0.5 text-xs font-semibold text-ok"><Check className="h-3 w-3" aria-hidden="true" /> Unlocked</span>
-    : <span className="inline-flex items-center gap-1 rounded-full border border-line px-2.5 py-0.5 text-xs font-semibold text-muted"><Lock className="h-3 w-3" aria-hidden="true" /> Paid</span>;
+export function AccessBadge({ sim: _sim }: { sim: Simulation }) {
+  return null;
 }
 
 export function SimulationCard({ sim }: { sim: Simulation }) {

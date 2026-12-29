@@ -100,10 +100,5 @@ export default function middleware(request: Request): Response {
   if (verdict === "deny") {
     return new Response("Forbidden", { status: 403, headers: { "Cache-Control": "no-store", Vary: VARY, "X-Robots-Tag": "noindex" } });
   }
-  // The file may be loaded by our own viewer. Paid simulations additionally need a valid pass.
-  const slug = slugOf(new URL(request.url).pathname);
-  if (!FREE_SLUGS.includes(slug) && !hasAccess(request.headers.get("cookie"))) {
-    return new Response("Payment required", { status: 402, headers: { "Cache-Control": "no-store", Vary: VARY, "X-Robots-Tag": "noindex" } });
-  }
   return next({ headers: SIM_HEADERS });
 }
