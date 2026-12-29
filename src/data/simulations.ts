@@ -456,7 +456,7 @@ export const SIMULATIONS: Simulation[] = [
   },
   {
     id: "sim043", title: "Buoyancy and Temperature", slug: "buoyancy-temperature", category: "thermal-physics", status: "live",
-    file: "/sim-files/buoyancy-temperature.html", thumbnail: "/assets/thumbnails/buoyancy-temperature.jpg", recordsReadings: true,
+    file: "/sim-files/buoyancy-temperature.html", thumbnail: "/assets/thumbnails/buoyancy-temperature.jpg",
     description: "Raise or lower the temperature and watch a floating block and its liquid expand, change density and shift the immersed depth, then record readings or sweep the temperature.",
     levels: [],
     keywords: ["buoyancy", "thermal expansion", "temperature", "floating", "density", "immersed depth", "archimedes", "expansion coefficient", "practical", "lab"],
@@ -1005,6 +1005,137 @@ export const SIMULATIONS: Simulation[] = [
     observations: [
       "Friction on a resting block adjusts itself up to a limit of μs·N.",
       "This simulation loads Three.js from the internet (jsDelivr), so it needs a connection.",
+    ],
+  },
+  {
+    id: "sim060", title: "Convex Lens: 3D Candle Image Formation", slug: "convex-lens-candle", category: "optics", status: "live",
+    file: "/sim-files/convex-lens-candle.html", thumbnail: "/assets/thumbnails/convex-lens-candle.png", recordsReadings: true,
+    description: "Explore image formation by a convex lens in 3D with a moving candle, screen, principal rays, and object-image velocity relation.",
+    levels: [],
+    keywords: ["convex lens", "candle", "image formation", "thin lens", "magnification", "ray diagram", "optics", "3d"],
+    objectives: [
+      "Verify the thin-lens formula 1/u + 1/v = 1/f and magnification m = −v/u.",
+      "Observe real inverted images on the screen and virtual erect images when u < f.",
+      "Verify the longitudinal velocity relation v_i = m² v_o.",
+    ],
+    equations: [
+      { label: "Thin-lens equation", lines: ["1/u + 1/v = 1/f", "m = −v/u"] },
+      { label: "Image velocity", lines: ["v_i = m² · v_o"] },
+    ],
+    observations: [
+      "When u < f, the image is virtual, erect, and magnified on the same side as the candle.",
+    ],
+  },
+  {
+    id: "sim061", title: "2D Convex Lens Parallax Lab", slug: "convex-lens-parallax-2d", category: "optics", status: "live",
+    file: "/sim-files/convex-lens-parallax-2d.html", thumbnail: "/assets/thumbnails/convex-lens-parallax-2d.png", recordsReadings: true,
+    description: "Find the focal length of a convex lens by removing parallax between the inverted image and an image needle on a 2D optical bench.",
+    levels: [],
+    keywords: ["convex lens", "parallax", "u-v method", "focal length", "optical bench", "optics", "2d", "lab"],
+    objectives: [
+      "Remove parallax between the image needle tip and the inverted image tip.",
+      "Determine the focal length f = uv / (u − v) from multiple u–v readings.",
+    ],
+    equations: [
+      { label: "Focal length (u–v method)", lines: ["1/f = 1/v − 1/u", "f = uv / (u − v)"] },
+    ],
+    observations: [
+      "No relative movement between the two tips as the eye moves means parallax is removed.",
+    ],
+  },
+  {
+    id: "sim062", title: "Refractive Index of a Glass Slab: Travelling Microscope Lab", slug: "travelling-microscope", category: "optics", status: "live",
+    file: "/sim-files/travelling-microscope.html", thumbnail: "/assets/thumbnails/travelling-microscope.png", recordsReadings: true,
+    description: "Measure the refractive index of a glass slab using a 3D travelling microscope and the apparent-depth method with vernier readings and lycopodium powder.",
+    levels: [],
+    keywords: ["travelling microscope", "refractive index", "glass slab", "apparent depth", "vernier", "lycopodium", "optics", "3d", "lab"],
+    objectives: [
+      "Focus on the ink cross without the slab (R1), through the slab (R2), and on lycopodium powder on top (R3).",
+      "Read the vertical vernier scale and calculate μ = (R3 − R1) / (R3 − R2).",
+      "Observe how backlash, working distance, dispersion, and spherical aberration affect measurements.",
+    ],
+    equations: [
+      { label: "Apparent depth & refractive index", lines: ["μ = Real depth / Apparent depth", "μ = (R₃ − R₁) / (R₃ − R₂)"] },
+    ],
+    observations: [
+      "Approaching focus from the same direction each time cancels screw backlash.",
+      "This simulation loads Three.js from the internet (jsDelivr), so it needs a connection.",
+    ],
+  },
+  {
+    id: "sim063", title: "3D Concave Lens Parallax Lab", slug: "concave-lens-parallax-3d", category: "optics", status: "live",
+    file: "/sim-files/concave-lens-parallax-3d.html", thumbnail: "/assets/thumbnails/concave-lens-parallax-3d.png", recordsReadings: true,
+    description: "Find the focal length of a concave lens using a convex lens on a 3D optical bench by removing parallax in two steps.",
+    levels: [],
+    keywords: ["concave lens", "parallax", "optical bench", "focal length", "convex lens", "combination", "optics", "3d"],
+    objectives: [
+      "Locate the real inverted image formed by the convex lens alone and remove parallax with the image needle.",
+      "Insert the concave lens between the convex lens and the image, then shift the image needle to the new image position.",
+      "Record object and image distances for the concave lens and compute its focal length f = uv / (u − v).",
+    ],
+    equations: [
+      { label: "Thin-lens & concave lens formula", lines: ["1/v − 1/u = 1/f", "f = uv / (u − v)"] },
+    ],
+    observations: [
+      "The real image from the convex lens acts as a virtual object for the concave lens.",
+      "Move the eye left and right in eye-end view to confirm zero relative shift between the image and needle tips.",
+    ],
+  },
+  {
+    id: "sim064", title: "2D Concave Lens Parallax Lab", slug: "concave-lens-parallax-2d", category: "optics", status: "live",
+    file: "/sim-files/concave-lens-parallax-2d.html", thumbnail: "/assets/thumbnails/concave-lens-parallax-2d.png", recordsReadings: true,
+    description: "Find the focal length of a concave lens using an auxiliary convex lens on a 2D virtual optical bench with eye-view parallax testing.",
+    levels: [],
+    keywords: ["concave lens", "parallax", "optical bench", "focal length", "convex lens", "optics", "2d"],
+    objectives: [
+      "Align the object needle, convex lens, and image needle along the principal axis and remove parallax.",
+      "Add the concave lens and shift the image needle to locate the shifted real image.",
+      "Use the recorded u and v values relative to the concave lens to determine its focal length.",
+    ],
+    equations: [
+      { label: "Concave lens focal length", lines: ["1/v − 1/u = 1/f", "f = uv / (u − v)"] },
+    ],
+    observations: [
+      "Because the concave lens diverges the converging rays, the final image shifts further away from the lens.",
+      "Matching the needle tip height to the principal axis makes parallax removal accurate.",
+    ],
+  },
+  {
+    id: "sim065", title: "2D Concave Mirror Parallax Lab", slug: "concave-mirror-parallax-2d", category: "optics", status: "live",
+    file: "/sim-files/concave-mirror-parallax-2d.html", thumbnail: "/assets/thumbnails/concave-mirror-parallax-2d.png", recordsReadings: true,
+    description: "Determine the focal length of a concave mirror on a 2D optical bench by removing parallax between the inverted real image and an image needle.",
+    levels: [],
+    keywords: ["concave mirror", "parallax", "optical bench", "focal length", "mirror formula", "optics", "2d"],
+    objectives: [
+      "Place the object needle beyond the focal point F and align both needle tips on the principal axis.",
+      "Move the image needle and test parallax in the eye view until the inverted image and needle tip move together.",
+      "Record u and v readings and verify f = uv / (u + v) (magnitudes).",
+    ],
+    equations: [
+      { label: "Mirror formula", lines: ["1/v + 1/u = 1/f", "f = uv / (u + v) (for real image magnitudes)"] },
+    ],
+    observations: [
+      "When the image needle is at the true image plane, shifting the eye left or right produces no relative displacement.",
+      "You can record multiple (u, v) pairs and export them as CSV.",
+    ],
+  },
+  {
+    id: "sim066", title: "3D Concave Mirror Parallax Lab", slug: "concave-mirror-parallax-3d", category: "optics", status: "live",
+    file: "/sim-files/concave-mirror-parallax-3d.html", thumbnail: "/assets/thumbnails/concave-mirror-parallax-3d.png", recordsReadings: true,
+    description: "Determine the focal length of a concave mirror on an interactive 3D optical bench with a live eye-view inset for parallax testing.",
+    levels: [],
+    keywords: ["concave mirror", "parallax", "optical bench", "focal length", "mirror formula", "optics", "3d"],
+    objectives: [
+      "Orbit the 3D optical bench and position the object and image needles along the scale.",
+      "Use the eye-view inset while shifting the eye left and right to eliminate parallax between the inverted image and needle.",
+      "Record u and v values across trials to calculate the mirror's focal length.",
+    ],
+    equations: [
+      { label: "Mirror formula", lines: ["1/v + 1/u = 1/f", "f = uv / (u + v) (for real image magnitudes)"] },
+    ],
+    observations: [
+      "The inset view shows what the observer sees along the optical bench as the eye moves horizontally.",
+      "Zero parallax occurs only when the image needle tip coincides with the real inverted image.",
     ],
   },
 

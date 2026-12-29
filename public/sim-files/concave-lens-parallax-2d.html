@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Focal Length of a Concave Lens - Virtual Optical Bench</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:#1d252e;color:#e9eef3;font-size:14px}
+main{max-width:1240px;margin:auto;padding:12px}
+h1{font-size:20px;margin:4px 0 10px}h2{font-size:15px;margin:0 0 8px;color:#ffd479}
+canvas{display:block;width:100%;border-radius:10px;touch-action:none}
+.tabs button{margin:0 6px 8px 0}
+button{background:#34495e;color:#fff;border:1px solid #5b7188;border-radius:7px;padding:8px 12px;cursor:pointer;font:inherit}
+button:hover{background:#41607d}button.on{background:#d98a1f;border-color:#ffd479;color:#111}
+button:disabled{opacity:.4;cursor:default}
+.panel{background:#27323e;border-radius:10px;padding:12px;margin-top:10px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.row{display:grid;grid-template-columns:110px 36px 1fr 36px 68px;gap:6px;align-items:center;margin:5px 0}
+.row button{padding:4px 0}input[type=range]{width:100%}
+#status{margin-top:10px;padding:10px 12px;border-radius:8px;background:#10171f;border-left:5px solid #ffd479}
+table{width:100%;border-collapse:collapse;text-align:center}
+th,td{border:1px solid #526579;padding:5px}
+</style>
+</head>
+<body>
+<main>
+<h1>Focal length of a concave lens using a convex lens (parallax method)</h1>
+<div class="tabs">
+ <button id="t1">Part I: Convex lens only</button>
+ <button id="t2">Part II: Add concave lens</button>
+</div>
+<canvas id="bench" width="1200" height="470"></canvas>
+<div id="status"></div>
+
+<div class="grid">
+ <div class="panel">
+  <h2>Eye view (parallax test)</h2>
+  <canvas id="eye" width="560" height="430"></canvas>
+  <div class="row"><span>Move eye L ↔ R</span><button data-e="-1">◀</button><input id="eyeS" type="range" min="-1" max="1" step="0.02" value="0"><button data-e="1">▶</button><span id="eyeV"></span></div>
+  <button id="sway">Sway eye automatically</button>
+  <button id="hintB">Show hint</button>
+  <p id="hint"></p>
+  <button id="rec2">Record reading</button> <button id="auto">⚡ Auto remove parallax and record</button>
+  <p id="msg2" role="status"></p>
+ </div>
+ <div class="panel">
+  <h2>Bench controls</h2>
+  <div id="rows"></div>
+  <p>
+   <b>Needle height:</b>
+   <select id="which"><option value="both">Both needles</option><option value="o">Object needle</option><option value="n">Image needle</option></select>
+   <button id="up">▲ Up</button> <button id="down">▼ Down</button>
+  </p>
+  <p><button id="rays" class="on">Image and rays on bench</button></p>
+  <p><button id="rec" class="on">Record reading</button> <button id="new">New observation</button> <button id="reset">Reset all</button></p>
+ </div>
+</div>
+
+<div class="panel">
+ <h2>Observation table (all positions in cm)</h2>
+ <div style="overflow-x:auto"><table>
+  <thead><tr><th>No.</th><th>Object O</th><th>Convex L₁</th><th>Image I (Part I)</th><th>Concave L₂</th><th>Image I′ (Part II)</th><th>u = L₂I</th><th>v = L₂I′</th><th>f = uv/(u−v)</th></tr></thead>
+  <tbody id="tb"></tbody>
+ </table></div>
+ <p id="res"></p>
+ <button id="reveal">Reveal actual focal length</button> <span id="act"></span>
+</div>
+
+<div class="panel">
+ <h2>Principle and procedure</h2>
+ <p><b>Parallax:</b> move your eye sideways. If the image tip and the needle tip are at different distances, they separate and move in <b>opposite directions</b> relative to each other. The one moving <b>with</b> your eye is <b>farther</b> from the eye; the one moving <b>against</b> it is nearer. When they stay together for every eye position, both are at the same place: parallax is removed.</p>
+ <p><b>Part I:</b> raise both needle tips to the principal axis. Keep O beyond the focus of the convex lens. Move the image needle until there is no parallax with the inverted image. Record I.</p>
+ <p><b>Part II:</b> do not move O or L₁. Place the concave lens between L₁ and I. I is now a <b>virtual object</b> for the concave lens. The new image I′ is farther from L₂. Remove parallax again and record I′.</p>
+ <p><b>Formula</b> (new Cartesian sign convention, light left to right): 1/f = 1/v − 1/u, with u = +L₂I and v = +L₂I′. So f = uv/(u − v), which is negative for a concave lens.</p>
+ <p><small>Thin lenses and an ideal bench (no index error) are assumed. Sideways parallax shift and vertical sizes are magnified so they can be seen.</small></p>
+</div>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const F1=15, TOL=0.101, LEN=5, UMIN=10, UMAX=13;
+let F2,S,part,eye,obs,cur,sway=null,showRays=true,showHint=false,msg="";
+
+function reset(){
+  F2=-(20+Math.floor(Math.random()*13)*0.5);
+  S={O:20,L1:50,N:70,L2:70,ho:-1,hn:-1.5};
+  obs=[];cur={};part=1;eye=0;msg="";$("act").textContent="";
+}
+
+/* ---------- optics (ray transfer matrices) ---------- */
+const mul=(a,b)=>[a[0]*b[0]+a[1]*b[2],a[0]*b[1]+a[1]*b[3],a[2]*b[0]+a[3]*b[2],a[2]*b[1]+a[3]*b[3]];
+const gap=d=>[1,d,0,1], lens=f=>[1,0,-1/f,1];
+function concaveIn(){return part===2}
+function image(){
+  let seq=[gap(S.L1-S.O),lens(F1)],last=S.L1;
+  if(part===2){seq.push(gap(S.L2-S.L1),lens(F2));last=S.L2}
+  let M=[1,0,0,1];seq.forEach(m=>M=mul(m,M));
+  if(Math.abs(M[3])<1e-9)return null;
+  const s=-M[1]/M[3], m=M[0]+s*M[2];
+  return {pos:last+s,s,m,real:s>0};
+}
+function visible(I){
+  return !!I&&I.real&&I.pos>(part===1?S.L1:S.L2)&&I.pos<150;
+}
+
+/* ---------- bench drawing ---------- */
+const bc=$("bench"),g=bc.getContext("2d");
+const X=cm=>50+cm*7.3, AY=205, VS=9, Y=h=>AY-h*VS;
+
+function metal(x0,x1,a="#4b545c",b="#eef2f5"){const q=g.createLinearGradient(x0,0,x1,0);q.addColorStop(0,a);q.addColorStop(.45,b);q.addColorStop(1,a);return q}
+function box(x,y,w,h,fill,r=3){g.fillStyle=fill;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
+function line(x1,y1,x2,y2,c,w=1,d=[]){g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([])}
+function text(t,x,y,c="#222",f="13px system-ui",a="center"){g.fillStyle=c;g.font=f;g.textAlign=a;g.fillText(t,x,y)}
+
+function upright(cm,label,top){
+  const x=X(cm);
+  box(x-6,top,12,372-top,metal(x-6,x+6));
+  box(x-11,335,22,12,metal(x-11,x+11,"#333","#aaa"));
+  g.fillStyle="#222";g.beginPath();g.arc(x+13,341,5,0,7);g.fill();
+  box(x-22,370,44,28,metal(x-22,x+22,"#1d2227","#6d7780"),5);
+  g.fillStyle="#c9a24a";g.beginPath();g.arc(x+15,388,5,0,7);g.fill();
+  line(x,398,x,417,"#d11",2);
+  text(label,x,450,"#111","bold 13px system-ui");
+  text(cm.toFixed(1),x,465,"#333","12px system-ui");
+}
+/* arrow needle from base to tip */
+function arrow(x,yTip,yBase,col,w=4,ctx=g){
+  const d=yBase>yTip?1:-1;
+  ctx.strokeStyle=col;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,yBase);ctx.lineTo(x,yTip+d*10);ctx.stroke();
+  ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(x,yTip);ctx.lineTo(x-8,yTip+d*15);ctx.lineTo(x+8,yTip+d*15);ctx.closePath();ctx.fill();
+}
+function needle(cm,h,label,col){
+  const x=X(cm),base=Y(h-LEN);
+  upright(cm,label,base+10);
+  arrow(x,Y(h),base,col,4);
+  box(x-11,base-3,22,18,metal(x-11,x+11,"#6b5318","#ffe29a"),3);
+  g.fillStyle="#333";g.beginPath();g.arc(x+13,base+6,4,0,7);g.fill();
+}
+function glass(cm,concave,label){
+  const x=X(cm),R=72;
+  upright(cm,label,AY+R+4);
+  g.strokeStyle="#8a6a22";g.lineWidth=7;g.beginPath();g.ellipse(x,AY,15,R+4,0,0,7);g.stroke();
+  g.strokeStyle="#e8c86b";g.lineWidth=2;g.stroke();
+  const q=g.createLinearGradient(x-14,AY-R,x+14,AY+R);
+  q.addColorStop(0,"rgba(190,235,255,.8)");q.addColorStop(.5,"rgba(90,170,220,.35)");q.addColorStop(1,"rgba(225,248,255,.8)");
+  g.fillStyle=q;g.strokeStyle="#2b6f94";g.lineWidth=1.5;g.beginPath();
+  if(concave){g.moveTo(x-12,AY-R);g.lineTo(x+12,AY-R);g.quadraticCurveTo(x,AY,x+12,AY+R);g.lineTo(x-12,AY+R);g.quadraticCurveTo(x,AY,x-12,AY-R)}
+  else{g.moveTo(x,AY-R);g.quadraticCurveTo(x+24,AY,x,AY+R);g.quadraticCurveTo(x-24,AY,x,AY-R)}
+  g.fill();g.stroke();
+  line(x-6,AY-45,x-4,AY-5,"rgba(255,255,255,.9)",2);
+}
+/* trace a ray from (cm,h) with slope k through the elements */
+function ray(k,I){
+  let z=S.O,y=S.ho-LEN,els=[[S.L1,F1]];
+  if(concaveIn())els.push([S.L2,F2]);
+  const pts=[[X(z),Y(y)]];
+  for(const [p,f] of els){y+=k*(p-z);z=p;pts.push([X(z),Y(y)]);k-=y/f}
+  const end=Math.min(150,I.pos);y+=k*(end-z);pts.push([X(end),Y(y)]);
+  g.strokeStyle="rgba(214,60,40,.65)";g.lineWidth=1.4;g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.stroke();
+}
+
+function drawBench(I){
+  const sky=g.createLinearGradient(0,0,0,470);sky.addColorStop(0,"#f4f7f9");sky.addColorStop(.75,"#dfe6ea");sky.addColorStop(.76,"#b98a57");sky.addColorStop(1,"#d3a874");
+  g.fillStyle=sky;g.fillRect(0,0,1200,470);
+  box(30,376,1140,12,"#6f7a83");box(30,378,1140,4,"#eef2f5");
+  box(30,396,1140,30,metal(30,1170,"#9aa4ac","#e9edf0"));
+  box(36,426,40,14,"#30363b");box(1124,426,40,14,"#30363b");
+  for(let c=0;c<=150;c++){const x=X(c),big=c%10===0;line(x,397,x,397+(big?12:c%5===0?9:5),"#111",1);if(big)text(c,x,423,"#111","11px system-ui")}
+  line(20,AY,1180,AY,"#555",1,[9,5,2,5]);
+  text("Principal axis",1178,AY-6,"#555","12px system-ui","right");
+  needle(S.O,S.ho,"Object O","#a32020");
+  glass(S.L1,false,"Convex L₁");
+  if(part>1)glass(S.L2,true,"Concave L₂");
+  needle(S.N,S.hn,"Image needle","#14406e");
+  if(showRays&&visible(I)){
+    const h=S.ho-LEN,d=S.L1-S.O;ray(0,I);ray(-h/d,I);
+    g.globalAlpha=.6;
+    arrow(X(I.pos),Y(I.m*S.ho),Y(I.m*(S.ho-LEN)),"#7b2fbe",5);
+    g.globalAlpha=1;
+    text(part===1?"Inverted image I":"Inverted image I′",X(I.pos),Math.max(16,Y(I.m*(S.ho-LEN))-8),"#6a1fb0","bold 13px system-ui");
+  }
+  text("Light travels →",60,24,"#444","13px system-ui","left");
+  text("👁 Eye is at the RIGHT end, looking left",1180,24,"#444","13px system-ui","right");
+}
+
+/* ---------- eye view ---------- */
+const ec=$("eye"),h=ec.getContext("2d");
+function drawEye(I){
+  h.fillStyle="#cfd8de";h.fillRect(0,0,560,430);
+  const cx=280,cy=190,R=170,v=12;
+  h.fillStyle="#eaf6fb";h.beginPath();h.arc(cx,cy,R,0,7);h.fill();
+  h.strokeStyle="#8a6a22";h.lineWidth=14;h.stroke();
+  if(part>1){h.strokeStyle="#4b8fb5";h.lineWidth=3;h.beginPath();h.arc(cx,cy,R-22,0,7);h.stroke()}
+  h.setLineDash([8,6]);h.strokeStyle="#777";h.lineWidth=1;h.beginPath();h.moveTo(20,cy);h.lineTo(540,cy);h.stroke();h.setLineDash([]);
+  const ok=visible(I);
+  /* positive d: needle is nearer to the eye than the image */
+  const d=ok?S.N-I.pos:0;
+  const half=90*Math.tanh(d/3);          /* relative shift (parallax) */
+  const common=55*Math.exp(-d*d);        /* shared shift, seen once they coincide */
+  const xi=cx+eye*(common+half), xn=cx+eye*(common-half);
+  if(ok){
+    h.save();h.beginPath();h.arc(cx,cy,R-8,0,7);h.clip();
+    h.globalAlpha=.75;
+    arrow(xi,cy-I.m*S.ho*v,cy-I.m*(S.ho-LEN)*v,"#7b2fbe",12,h);
+    h.restore();
+  }
+  arrow(xn,cy-S.hn*v,430,"#14406e",6,h);
+  h.font="bold 14px system-ui";h.textAlign="left";
+  h.fillStyle="#7b2fbe";h.fillText("■ Inverted image",12,414);
+  h.fillStyle="#14406e";h.textAlign="right";h.fillText("Image needle ■",548,414);
+  if(ok&&Math.abs(d)<=TOL){
+    const level=Math.abs(S.ho)<.05&&Math.abs(S.hn)<.05;
+    h.fillStyle=level?"#0a6b2d":"#a34700";h.textAlign="center";
+    h.fillText(level?"✔ No parallax: ready to record":"No parallax, but put both needle tips on the axis",cx,16);
+  }
+  if(!ok){h.fillStyle="#a00";h.textAlign="center";h.fillText("No image can be caught on the bench here",cx,40)}
+}
+
+/* ---------- controls ---------- */
+const defs=[["O","Object O",0,60],["L1","Convex L₁",45,80],["L2","Concave L₂",30,130],["N","Image needle",40,148]];
+defs.forEach(([k,n,a,b])=>{
+  const r=document.createElement("div");r.className="row";r.id="r"+k;
+  r.innerHTML=`<span>${n}</span><button>−</button><input type="range" min="${a}" max="${b}" step="0.1"><button>+</button><span></span>`;
+  $("rows").appendChild(r);
+  const [m,p]=r.querySelectorAll("button");
+  m.onclick=()=>set(k,S[k]-0.1);p.onclick=()=>set(k,S[k]+0.1);
+  r.querySelector("input").oninput=e=>set(k,+e.target.value);
+});
+const locked=k=>(k==="O"&&part>1)||(k==="L1"&&part>1);
+function set(k,val){
+  if(locked(k))return;
+  const d=defs.find(x=>x[0]===k);
+  let a=d[2],b=d[3];
+  if(k==="O"){a=S.L1-40;b=S.L1-27}
+  if(k==="L2"){a=cur.I-UMAX;b=cur.I-UMIN}
+  if(k==="N")a=(part===2?S.L2:S.L1)+4;
+  const v=Math.round(Math.min(b,Math.max(a,val))*10)/10;
+  if(v===S[k])return;
+  S[k]=v;
+  if(k==="L1")S.O=Math.round(Math.min(S.L1-27,Math.max(S.L1-40,S.O))*10)/10;
+  if(k==="O"||k==="L1"){delete cur.I;S.N=Math.max(S.N,S.L1+4)}
+  msg="";draw();
+}
+function goto(p){
+  if(p===2&&cur.I===undefined){
+    msg="Part II is locked. In Part I, remove parallax and press Record reading first.";
+    draw();alert(msg);return;
+  }
+  part=p;msg="";
+  if(p===2){S.L2=Math.round((cur.I-11.5)*10)/10;S.N=cur.I;eye=0}
+  draw();
+}
+[1,2].forEach(p=>$("t"+p).onclick=()=>goto(p));
+
+function move(dy){
+  const w=$("which").value,c=v=>Math.round(Math.min(2,Math.max(-3,v+dy))*10)/10;
+  let o=w!=="n",n=w!=="o";
+  if(w==="both"&&Math.abs(S.ho-S.hn)>0.05){o=dy>0?S.ho<S.hn:S.ho>S.hn;n=!o}
+  if(o)S.ho=c(S.ho);
+  if(n)S.hn=c(S.hn);
+  msg="";draw();
+}
+$("up").onclick=()=>move(.1);$("down").onclick=()=>move(-.1);
+
+$("rec").onclick=()=>{
+  const I=image();
+  const tips=Math.abs(S.ho)<0.05&&Math.abs(S.hn)<0.05;
+  if(!tips)msg="Not recorded: bring the needle tip(s) exactly to the principal axis with ▲ / ▼.";
+  else if(!visible(I))msg="Not recorded: no usable image. Change the lens positions.";
+  else if(Math.abs(S.N-I.pos)>TOL)msg="Not recorded: parallax is still present. Move your eye and adjust further.";
+  else if(part===1){cur={O:S.O,L1:S.L1,I:S.N};msg="I recorded at "+S.N.toFixed(1)+" cm. Now press Part II."}
+  else{
+    const u=cur.I-S.L2,v=S.N-S.L2;
+    obs.push({...cur,L2:S.L2,I2:S.N,u,v,f:u*v/(u-v)});msg="Observation "+obs.length+" recorded.";
+  }
+  draw();
+};
+$("rec2").onclick=$("rec").onclick;
+$("auto").onclick=()=>{
+  const I=image();
+  if(!visible(I)){msg="No image on the bench. Adjust the lens positions first.";draw();return}
+  const main=document.querySelector("main"),from=S.N,to=Math.round(I.pos*10)/10,ho=S.ho,hn=S.hn,e0=eye,STEPS=60;
+  let i=0;main.inert=true;msg="Removing parallax…";
+  const timer=setInterval(()=>{
+    const t=++i/STEPS,k=1-(1-t)*(1-t);
+    S.ho=ho*(1-k);S.hn=hn*(1-k);
+    S.N=Math.round((from+(to-from)*k)*10)/10;
+    eye=Math.sin(t*4*Math.PI);
+    if(i<STEPS){draw();return}
+    clearInterval(timer);main.inert=false;
+    S.ho=S.hn=0;S.N=to;eye=e0;
+    $("rec").onclick();
+  },30);
+};
+$("new").onclick=()=>{
+  cur={};part=1;
+  S.O=Math.round(S.L1-27-Math.random()*13);S.N=60;S.ho=-1;S.hn=-1.5;
+  msg="New object position. Repeat Part I, then Part II.";draw();
+};
+$("reset").onclick=()=>{reset();draw()};
+$("rays").onclick=e=>{showRays=!showRays;e.target.classList.toggle("on",showRays);draw()};
+$("hintB").onclick=()=>{showHint=!showHint;draw()};
+$("reveal").onclick=()=>$("act").textContent="Actual f = "+F2.toFixed(1)+" cm";
+$("eyeS").oninput=e=>{eye=+e.target.value;draw()};
+document.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{eye=Math.max(-1,Math.min(1,eye+0.25*b.dataset.e));draw()});
+$("sway").onclick=e=>{
+  if(sway){clearInterval(sway);sway=null;eye=0}
+  else{let t=0;sway=setInterval(()=>{t+=.07;eye=Math.sin(t);draw()},30)}
+  e.target.classList.toggle("on",!!sway);draw();
+};
+
+/* drag uprights on the bench */
+let drag=null;
+const bx=e=>{const r=bc.getBoundingClientRect();return((e.clientX-r.left)*1200/r.width-50)/7.3};
+bc.onpointerdown=e=>{
+  const c=bx(e),keys=["O","L1","N"].concat(part===2?["L2"]:[]).filter(k=>!locked(k));
+  keys.sort((a,b)=>Math.abs(S[a]-c)-Math.abs(S[b]-c));
+  if(keys.length&&Math.abs(S[keys[0]]-c)<4){drag=keys[0];bc.setPointerCapture(e.pointerId)}
+};
+bc.onpointermove=e=>{if(drag)set(drag,bx(e))};
+bc.onpointerup=bc.onpointercancel=()=>drag=null;
+
+function hintText(I){
+  if(!visible(I))return"No image on the bench. Adjust the lens positions.";
+  if(Math.abs(S.N-I.pos)<=TOL)return"No parallax: the two move together.";
+  return S.N<I.pos?"The needle moves WITH the eye, so it is farther from the eye. Move it towards the eye (right).":"The needle moves AGAINST the eye, so it is nearer to the eye. Move it towards the lens (left).";
+}
+function draw(){
+  const I=image();
+  drawBench(I);drawEye(I);
+  defs.forEach(([k])=>{
+    const r=$("r"+k);
+    r.style.display=k==="L2"&&part===1?"none":"";
+    r.querySelector("input").value=S[k];
+    r.querySelectorAll("input,button").forEach(x=>x.disabled=locked(k));
+    r.lastElementChild.textContent=S[k].toFixed(1)+" cm";
+  });
+  $("t2").textContent=cur.I===undefined?"🔒 Part II: Add concave lens":"Part II: Add concave lens";
+  [1,2].forEach(p=>$("t"+p).classList.toggle("on",p===part));
+  $("eyeS").value=eye;$("eyeV").textContent=eye<-.02?"Left":eye>.02?"Right":"Centre";
+  $("hint").textContent=showHint?hintText(I):"";
+  const tips=Math.abs(S.ho)<.05&&Math.abs(S.hn)<.05;
+  $("status").textContent=msg||(!tips?"Step: use ▲ Up / ▼ Down until the needle tip(s) touch the principal axis."
+    :part===1?"Part I: move the image needle until there is no parallax, then Record."
+    :"Part II: O and L₁ are locked. Set L₂, move the image needle to remove parallax, then Record.");
+  $("msg2").textContent=msg;
+  $("tb").innerHTML=obs.length?obs.map((o,i)=>`<tr><td>${i+1}</td>${["O","L1","I","L2","I2","u","v"].map(k=>`<td>${o[k].toFixed(1)}</td>`).join("")}<td>${o.f.toFixed(1)}</td></tr>`).join(""):'<tr><td colspan="9">No readings yet</td></tr>';
+  $("res").textContent=obs.length?"Mean focal length of concave lens = "+(obs.reduce((a,o)=>a+o.f,0)/obs.length).toFixed(1)+" cm":"";
+}
+reset();draw();
+window.lab={get S(){return S},image,get F2(){return F2}};
+</script>
+</body>
+</html>

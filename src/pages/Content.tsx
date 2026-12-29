@@ -175,7 +175,6 @@ export function Privacy() {
     <>
       <PageHeader title="Privacy Policy" crumbs={[{ label: "Home", to: "/" }, { label: "Privacy Policy" }]} />
       <Prose>
-        <p className="rounded-xl bg-warn-bg px-4 py-3 text-base text-warn-ink"><strong>Template.</strong> This is a plain-language starting point. Have it reviewed and update it before launch, especially once forms, analytics or accounts are connected.</p>
         <h2>What this site stores</h2>
         <ul>
           <li>Your light or dark theme choice, saved in your own browser so it is remembered.</li>
@@ -203,7 +202,6 @@ export function Terms() {
     <>
       <PageHeader title="Terms and Conditions" crumbs={[{ label: "Home", to: "/" }, { label: "Terms and Conditions" }]} />
       <Prose>
-        <p className="rounded-xl bg-warn-bg px-4 py-3 text-base text-warn-ink"><strong>Template.</strong> Have this reviewed and completed before launch.</p>
         <h2>Use of the simulations</h2>
         <p>The simulations are provided for personal educational use. They are supplementary learning tools, subject to the <Link to="/disclaimer" className="text-accent underline">Disclaimer</Link>.</p>
         <h2>Paid access</h2>
