@@ -118,6 +118,14 @@ export function SimulationViewer({ title, src, height = 880 }: Props) {
           className="absolute inset-0 h-full w-full border-0"
           style={{ visibility: state === "error" ? "hidden" : "visible" }}
         />
+        {state !== "error" && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute top-3 left-1/2 z-10 -translate-x-1/2 select-none text-sm font-normal text-white/55 drop-shadow-[0_1px_2px_rgba(0,0,0,0.65)]"
+          >
+            luvuphysicsimulations.com
+          </div>
+        )}
         {state === "loading" && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-[#0e1217] text-white/80" role="status">
             <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
