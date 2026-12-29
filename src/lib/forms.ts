@@ -1,24 +1,61 @@
 /**
- * Form submission. No backend ships with v1, so by default forms validate and
- * then show a clearly labelled DEMO result: nothing is sent and no success
- * message is shown. To go live, set VITE_FORM_ENDPOINT to any service that
- * accepts a JSON POST (Formspree, Web3Forms, a Cloudflare Worker, Supabase Edge
- * Function, ...). Success is reported only when that endpoint replies 2xx.
+ * Form submission via Formspree AJAX JSON endpoint.
+ * Success is reported only when Formspree responds 2xx without validation errors.
+ * Can be overridden by setting VITE_FORM_ENDPOINT in the environment.
  */
-const ENDPOINT = import.meta.env.VITE_FORM_ENDPOINT as string | undefined;
+export const FORMSPREE_ENDPOINT = "https://formspree.io/f/mjyrllee";
+const ENDPOINT = (import.meta.env.VITE_FORM_ENDPOINT as string | undefined)?.trim() || FORMSPREE_ENDPOINT;
 
-export type SubmitResult = "sent" | "demo" | "error";
+export type FormKind = "feedback" | "simulation-request";
 
-export async function submitForm(kind: "feedback" | "simulation-request", data: Record<string, string>): Promise<SubmitResult> {
-  if (!ENDPOINT) return "demo";
+export interface SubmitResult {
+  ok: boolean;
+  message?: string;
+}
+
+const FORM_META: Record<FormKind, { label: string; subject: string }> = {
+  feedback: { label: "Feedback", subject: "LuvUphysics — Feedback" },
+  "simulation-request": { label: "Simulation Request", subject: "LuvUphysics — Simulation Request" },
+};
+
+export async function submitForm(kind: FormKind, data: Record<string, string>): Promise<SubmitResult> {
+  const cleaned: Record<string, string> = {};
+  for (const [k, v] of Object.entries(data)) {
+    const trimmed = v.trim();
+    if (trimmed) cleaned[k] = trimmed;
+  }
+
+  const meta = FORM_META[kind];
+  const payload = {
+    form_type: kind,
+    form_label: meta.label,
+    _subject: meta.subject,
+    source_page: typeof window !== "undefined" ? window.location.pathname : "",
+    ...cleaned,
+  };
+
   try {
     const res = await fetch(ENDPOINT, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Accept: "application/json" },
-      body: JSON.stringify({ kind, ...data }),
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
     });
-    return res.ok ? "sent" : "error";
+
+    if (res.ok) {
+      return { ok: true };
+    }
+
+    try {
+      const body = (await res.json()) as { error?: string; errors?: Array<{ message?: string }> };
+      const detail = body.errors?.map((e) => e.message).filter(Boolean).join(" ") || body.error;
+      return { ok: false, message: detail };
+    } catch {
+      return { ok: false };
+    }
   } catch {
-    return "error";
+    return { ok: false, message: "Network error. Please check your connection and try again." };
   }
 }

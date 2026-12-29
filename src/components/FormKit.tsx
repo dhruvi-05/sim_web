@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, Info } from "lucide-react";
-import { submitForm, type SubmitResult } from "../lib/forms";
+import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
+import { submitForm, type FormKind, type SubmitResult } from "../lib/forms";
 
 export interface FieldDef {
   name: string;
@@ -27,7 +27,7 @@ export function validate(fields: FieldDef[], v: Record<string, string>) {
   return e;
 }
 
-export function Form({ kind, fields, submitLabel, initial = {} }: { kind: "feedback" | "simulation-request"; fields: FieldDef[]; submitLabel: string; initial?: Record<string, string> }) {
+export function Form({ kind, fields, submitLabel, initial = {} }: { kind: FormKind; fields: FieldDef[]; submitLabel: string; initial?: Record<string, string> }) {
   const [values, setValues] = useState<Record<string, string>>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -37,6 +37,7 @@ export function Form({ kind, fields, submitLabel, initial = {} }: { kind: "feedb
 
   async function onSubmit(ev: React.FormEvent) {
     ev.preventDefault();
+    if (busy) return;
     const e = validate(fields, values);
     setErrors(e);
     setResult(null);
@@ -45,14 +46,22 @@ export function Form({ kind, fields, submitLabel, initial = {} }: { kind: "feedb
       return;
     }
     setBusy(true);
-    const r = await submitForm(kind, values);
-    setBusy(false);
-    setResult(r);
-    if (r === "sent") { setValues({}); }
+    try {
+      const r = await submitForm(kind, values);
+      setResult(r);
+      if (r.ok) {
+        setValues({});
+      }
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
     <form onSubmit={onSubmit} noValidate className="space-y-5">
+      <input type="hidden" name="form_type" value={kind} />
+      <input type="hidden" name="_subject" value={kind === "feedback" ? "LuvUphysics — Feedback" : "LuvUphysics — Simulation Request"} />
+
       {fields.map((f) => {
         const id = `f-${f.name}`;
         const err = errors[f.name];
@@ -60,6 +69,7 @@ export function Form({ kind, fields, submitLabel, initial = {} }: { kind: "feedb
           id,
           name: f.name,
           value: values[f.name] ?? "",
+          disabled: busy,
           "aria-invalid": !!err,
           "aria-describedby": err ? `${id}-err` : f.hint ? `${id}-hint` : undefined,
           className: input,
@@ -91,27 +101,22 @@ export function Form({ kind, fields, submitLabel, initial = {} }: { kind: "feedb
         );
       })}
 
-      <button type="submit" disabled={busy} className="rounded-full bg-accent px-7 py-3 font-semibold text-on-accent hover:opacity-90 disabled:opacity-60">
+      <button type="submit" disabled={busy} className="inline-flex items-center gap-2 rounded-full bg-accent px-7 py-3 font-semibold text-on-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60">
+        {busy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
         {busy ? "Sending…" : submitLabel}
       </button>
 
       <div aria-live="polite">
-        {result === "demo" && (
-          <div className="flex gap-3 rounded-2xl border border-line bg-warn-bg p-4 text-warn-ink">
-            <Info className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-            <p><strong>Demonstration only: nothing was sent.</strong> Your entries passed validation, but this site is not connected to a form service yet, so no one received them.</p>
-          </div>
-        )}
-        {result === "sent" && (
+        {result?.ok && (
           <div className="flex gap-3 rounded-2xl border border-ok/40 bg-ok/10 p-4 text-ink">
             <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-ok" aria-hidden="true" />
-            <p><strong>Thank you.</strong> Your message has been sent.</p>
+            <p><strong>Thank you.</strong> {kind === "feedback" ? "Your feedback has been sent." : "Your simulation request has been submitted."}</p>
           </div>
         )}
-        {result === "error" && (
-          <div className="flex gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-ink">
+        {result && !result.ok && (
+          <div className="flex gap-3 rounded-2xl border border-red-500/40 bg-red-500/10 p-4 text-ink" role="alert">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-red-600" aria-hidden="true" />
-            <p><strong>Your message was not sent.</strong> The form service did not accept it. Check your connection and try again.</p>
+            <p><strong>Your message was not sent.</strong> {result.message || "The form service did not accept it. Check your connection and try again."}</p>
           </div>
         )}
       </div>
