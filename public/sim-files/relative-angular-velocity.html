@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relative Angular Velocity on a Rigid Body</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#18202b;--mute:#5d6878;--line:#d8dde5;--a:#d9480f;--b:#1864ab;--rel:#7b2cbf;--p:#2b8a3e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,Segoe UI,Arial,sans-serif;padding:14px}
+h1{font-size:20px;margin:0 0 2px}h2{font-size:13px;margin:0 0 8px}
+p{margin:0}.sub{color:var(--mute);margin-bottom:12px}
+.wrap{display:grid;grid-template-columns:270px minmax(0,1fr) 310px;gap:12px;align-items:start}
+@media(max-width:1050px){.wrap{grid-template-columns:1fr}.mid{order:-1}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+button{font:inherit;padding:5px 9px;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:6px;cursor:pointer}
+button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center}
+.lab{font-size:12px;color:var(--mute);width:100%}
+input[type=number]{width:72px;font:inherit;padding:3px 5px;border:1px solid var(--line);border-radius:5px}
+input[type=range]{width:100%}
+select{font:inherit;padding:3px}
+canvas{display:block;width:100%;background:#fff;border:1px solid var(--line);border-radius:10px;touch-action:none}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td{padding:3px 0;border-bottom:1px solid #eef0f4;vertical-align:top}td:last-child{text-align:right;white-space:nowrap;padding-left:6px}
+.big{font-size:24px;font-weight:700;color:var(--rel);font-variant-numeric:tabular-nums}
+.note{font-size:12px;color:var(--mute)}
+code{background:#eef0f4;padding:1px 4px;border-radius:4px}
+</style>
+</head>
+<body>
+<h1>Relative angular velocity of point B with respect to point A</h1>
+<p class="sub">Planar motion of a rigid body. Drag A, B, the axis O or the ground observer P on the canvas. Counter-clockwise is positive.</p>
+<div class="wrap">
+<div>
+  <div class="card">
+    <h2>Symmetric bodies</h2><div class="row" id="sym"></div>
+    <h2>Asymmetric bodies</h2><div class="row" id="asym"></div>
+  </div>
+  <div class="card">
+    <h2>Motion</h2>
+    <label>Angular velocity ω (rad/s)</label>
+    <div class="row"><input type="range" id="wR" min="-10" max="10" step="0.1"><input type="number" id="wN" min="-10" max="10" step="0.1"><span class="note" id="rpm"></span></div>
+    <label>Angular acceleration α (rad/s²), ω is limited to ±10</label>
+    <div class="row"><input type="range" id="al" min="-3" max="3" step="0.1" value="0"><span id="alV"></span></div>
+    <label>Translation of axis O (m/s)</label>
+    <div class="row">vx <input type="number" id="vx" value="0" step="0.1" min="-3" max="3"> vy <input type="number" id="vy" value="0" step="0.1" min="-3" max="3"></div>
+    <div class="row"><button id="play">Pause</button><button id="step">Step 0.05 s</button><button id="reset">Reset</button></div>
+    <label>Playback speed</label> <select id="spd"><option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option></select>
+  </div>
+  <div class="card">
+    <h2>Points (body coordinates, m)</h2>
+    <p class="note">Measured from the centre of mass, in axes fixed to the body. A point outside the body moves to the nearest point on it.</p>
+    <div class="row" style="color:var(--a)"><b>A</b> x <input type="number" id="Ax" step="0.1"> y <input type="number" id="Ay" step="0.1"></div>
+    <div class="row" style="color:var(--b)"><b>B</b> x <input type="number" id="Bx" step="0.1"> y <input type="number" id="By" step="0.1"></div>
+    <div class="row"><b>Axis O</b> x <input type="number" id="Ox" step="0.1"> y <input type="number" id="Oy" step="0.1"></div>
+    <div class="row"><button id="swap">Swap A and B</button><button id="rand">Random A, B</button><button id="atCM">O at centre of mass</button></div>
+  </div>
+</div>
+
+<div class="mid">
+  <canvas id="main" height="560"></canvas>
+  <div class="row" style="margin-top:8px">
+    <label><input type="checkbox" id="showV" checked> Velocity vectors</label>
+    <label><input type="checkbox" id="showT" checked> Trails</label>
+    <label><input type="checkbox" id="showP" checked> Ground observer P</label>
+    <button id="png">Save picture (PNG)</button><button id="csv">Save data (CSV)</button>
+  </div>
+  <div class="card"><h2>Angle of line AB against time (degrees). Its slope is the relative angular velocity.</h2><canvas id="graph" height="170"></canvas></div>
+</div>
+
+<div>
+  <div class="card">
+    <h2>Result: ω of B relative to A</h2>
+    <div class="big" id="res"></div>
+    <p class="note" id="resNote"></p>
+  </div>
+  <div class="card">
+    <h2>Live calculation</h2>
+    <table id="tbl"></table>
+  </div>
+  <div class="card">
+    <h2>B as seen from A (axes do not rotate)</h2>
+    <canvas id="rel" height="260"></canvas>
+  </div>
+  <div class="card">
+    <h2>Physics used</h2>
+    <p><code>r = r<sub>B</sub> − r<sub>A</sub></code>, length d is constant</p>
+    <p><code>v<sub>P</sub> = v<sub>O</sub> + ω × r<sub>P/O</sub></code></p>
+    <p><code>v<sub>B/A</sub> = v<sub>B</sub> − v<sub>A</sub> = ω × r</code></p>
+    <p><code>ω<sub>B/A</sub> = (r<sub>x</sub>v<sub>y</sub> − r<sub>y</sub>v<sub>x</sub>) / d² = ω</code></p>
+    <p><code>a<sub>B/A</sub> = α × r − ω² r</code></p>
+    <p class="note" style="margin-top:6px">So every pair of distinct body points has the same relative angular velocity, whatever the shape, axis position or translation. Symmetry affects the centre of mass and the forces needed to drive the motion, not this result. P is fixed to the ground, not to the body, so the angular velocity of B about P is generally different from ω.</p>
+    <p class="note">Assumptions: flat (2D) rigid body, uniform density unless stated, ω and α set by an external drive. A translating body that leaves the view re-enters from the other side.</p>
+  </div>
+</div>
+</div>
+
+<script>
+/* ---------- PHYSICS (no drawing code here) ---------- */
+const rot=(p,t)=>({x:p.x*Math.cos(t)-p.y*Math.sin(t),y:p.x*Math.sin(t)+p.y*Math.cos(t)});
+const add=(a,b)=>({x:a.x+b.x,y:a.y+b.y}), sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y});
+const mag=a=>Math.hypot(a.x,a.y), dot=(a,b)=>a.x*b.x+a.y*b.y, cross=(a,b)=>a.x*b.y-a.y*b.x;
+const wxr=(w,r)=>({x:-w*r.y,y:w*r.x});
+function angVel(rel,vrel){const d2=dot(rel,rel);return d2<1e-8?null:cross(rel,vrel)/d2;}
+function centroid(pts){let A=0,cx=0,cy=0;pts.forEach((p,i)=>{const q=pts[(i+1)%pts.length],c=cross(p,q);A+=c;cx+=(p.x+q.x)*c;cy+=(p.y+q.y)*c;});return{x:cx/(3*A),y:cy/(3*A)};}
+
+/* ---------- BODIES: every shape is shifted so its centre of mass is (0,0) ---------- */
+const P=a=>a.map(([x,y])=>({x,y}));
+function poly(name,list){const pts=P(list),c=centroid(pts);return{name,type:'poly',pts:pts.map(p=>sub(p,c))};}
+function disc(name,R,hr,hx){ // optional circular hole of radius hr centred at (hx,0)
+  const cm=hr?-hx*hr*hr/(R*R-hr*hr):0;
+  return{name,type:'disc',c:{x:-cm,y:0},R,hr:hr||0,h:{x:(hx||0)-cm,y:0}};
+}
+function dumbbell(){ // point masses 3 kg and 1 kg, 3 m apart, massless rod
+  const m1=3,m2=1,L=3,x1=-m2*L/(m1+m2),x2=m1*L/(m1+m2);
+  return{name:'Unequal dumbbell (3 kg, 1 kg)',type:'poly',pts:P([[x1,-.07],[x2,-.07],[x2,.07],[x1,.07]]),masses:[{x:x1,r:.34},{x:x2,r:.2}]};
+}
+const SYM=[disc('Disc',1.6),disc('Ring',1.6,1.15,0),
+  poly('Rectangle',[[-1.7,-1],[1.7,-1],[1.7,1],[-1.7,1]]),
+  poly('Uniform rod',[[-1.9,-.1],[1.9,-.1],[1.9,.1],[-1.9,.1]]),
+  poly('Equilateral triangle',[[-1.7,-.98],[1.7,-.98],[0,1.9645]])];
+const ASYM=[poly('L shape',[[0,0],[2.8,0],[2.8,.9],[.9,.9],[.9,2.8],[0,2.8]]),
+  poly('Scalene triangle',[[0,0],[3.4,0],[.8,2.4]]),
+  poly('Irregular plate',[[0,.3],[1.5,0],[3,.8],[2.5,2],[1.6,1.5],[.6,2.6],[-.3,1.5]]),
+  disc('Disc with off-centre hole',1.6,.55,.8),dumbbell()];
+
+function inPoly(p,v){let c=false;for(let i=0,j=v.length-1;i<v.length;j=i++){const a=v[i],b=v[j];if((a.y>p.y)!=(b.y>p.y)&&p.x<(b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)c=!c;}return c;}
+function clampToBody(p,b){
+  if(b.type==='disc'){
+    let q={...p},d=mag(sub(q,b.c));
+    if(d>b.R)q=add(b.c,{x:(q.x-b.c.x)*b.R/d,y:(q.y-b.c.y)*b.R/d});
+    if(b.hr){const h=sub(q,b.h),dh=mag(h);if(dh<b.hr)q=dh<1e-9?{x:b.h.x-b.hr,y:b.h.y}:{x:b.h.x+h.x*b.hr/dh,y:b.h.y+h.y*b.hr/dh};}
+    return q;
+  }
+  if(inPoly(p,b.pts))return{...p};
+  if(b.masses)for(const m of b.masses)if(Math.hypot(p.x-m.x,p.y)<=m.r)return{...p};
+  let best,bd=1e9;
+  b.pts.forEach((a,i)=>{const c=b.pts[(i+1)%b.pts.length],e=sub(c,a),t=Math.max(0,Math.min(1,dot(sub(p,a),e)/dot(e,e))),q={x:a.x+t*e.x,y:a.y+t*e.y},d=mag(sub(p,q));if(d<bd){bd=d;best=q;}});
+  return best;
+}
+
+/* ---------- STATE ---------- */
+const WMAX=10;
+let S={body:SYM[0],A:{x:.9,y:0},B:{x:-.3,y:1},O:{x:0,y:0},obs:{x:-3,y:-2.2},pos:{x:0,y:0},th:0,w:1.5,al:0,v:{x:0,y:0},t:0,run:true,spd:1};
+let hist=[],trA=[],trB=[];
+const effAlpha=()=>((S.w>=WMAX&&S.al>0)||(S.w<=-WMAX&&S.al<0))?0:S.al;
+/* world position of body point p, tau seconds from now (exact for constant alpha) */
+function worldAt(p,tau=0){
+  const th=S.th+S.w*tau+.5*effAlpha()*tau*tau;
+  const o={x:S.pos.x+S.v.x*tau,y:S.pos.y+S.v.y*tau};
+  return add(o,rot(sub(p,S.O),th));
+}
+function state(){
+  const A=worldAt(S.A),B=worldAt(S.B),O=S.pos,al=effAlpha();
+  const vA=add(S.v,wxr(S.w,sub(A,O))),vB=add(S.v,wxr(S.w,sub(B,O)));
+  const r=sub(B,A),vr=sub(vB,vA),d=mag(r),wBA=angVel(r,vr);
+  const h=1e-5,a1=sub(worldAt(S.B,h),worldAt(S.A,h)),a0=sub(worldAt(S.B,-h),worldAt(S.A,-h));
+  const num=d<1e-4?null:Math.atan2(cross(a0,a1),dot(a0,a1))/(2*h);
+  const aRel={x:-al*r.y-S.w*S.w*r.x,y:al*r.x-S.w*S.w*r.y};
+  const rP=sub(B,S.obs),wP=angVel(rP,vB);
+  return{A,B,O,vA,vB,r,vr,d,wBA,num,aRel,wP,al};
+}
+function advance(dt){
+  let left=dt;
+  const al=effAlpha();
+  if(al){const lim=al>0?WMAX:-WMAX,tl=(lim-S.w)/al,u=Math.min(left,tl);S.th+=S.w*u+.5*al*u*u;S.w+=al*u;left-=u;if(left>0)S.w=lim;}
+  S.th+=S.w*left;
+  S.pos.x+=S.v.x*dt;S.pos.y+=S.v.y*dt;S.t+=dt;
+}
+
+/* ---------- DRAWING ---------- */
+const $=id=>document.getElementById(id);
+const cv=$('main'),gr=$('graph'),rl=$('rel');
+let SC=70;
+function fit(c){const r=window.devicePixelRatio||1,w=c.clientWidth,h=+c.dataset.h||(c.dataset.h=c.getAttribute('height'),+c.dataset.h);if(c.width!==Math.round(w*r)){c.width=Math.round(w*r);c.height=Math.round(h*r);c.style.height=h+'px';}const g=c.getContext('2d');g.setTransform(r,0,0,r,0,0);return{g,w,h};}
+const toS=(p,w,h)=>({x:w/2+p.x*SC,y:h/2-p.y*SC});
+function line(g,a,b,col,wd=1.5,dash=[]){g.strokeStyle=col;g.lineWidth=wd;g.setLineDash(dash);g.beginPath();g.moveTo(a.x,a.y);g.lineTo(b.x,b.y);g.stroke();g.setLineDash([]);}
+function arrow(g,a,b,col,label){const an=Math.atan2(b.y-a.y,b.x-a.x);if(Math.hypot(b.x-a.x,b.y-a.y)<3)return;line(g,a,b,col,2.5);g.fillStyle=col;g.beginPath();g.moveTo(b.x,b.y);g.lineTo(b.x-10*Math.cos(an-.4),b.y-10*Math.sin(an-.4));g.lineTo(b.x-10*Math.cos(an+.4),b.y-10*Math.sin(an+.4));g.fill();if(label)g.fillText(label,b.x+5,b.y-5);}
+function dotAt(g,p,col,label,r=8){g.fillStyle=col;g.beginPath();g.arc(p.x,p.y,r,0,7);g.fill();g.font='bold 14px system-ui';g.fillText(label,p.x+10,p.y+16);}
+
+function drawMain(s){
+  const{g,w,h}=fit(cv);SC=Math.min(w,h)/8;
+  g.clearRect(0,0,w,h);g.font='12px system-ui';
+  for(let i=-12;i<=12;i++){const a=toS({x:i,y:i},w,h);line(g,{x:a.x,y:0},{x:a.x,y:h},i?'#eef0f4':'#cfd5de',1);line(g,{x:0,y:a.y},{x:w,y:a.y},i?'#eef0f4':'#cfd5de',1);}
+  const b=S.body,W=p=>toS(worldAt(p),w,h);
+  g.fillStyle='rgba(100,120,150,.18)';g.strokeStyle='#4a5568';g.lineWidth=2;
+  g.beginPath();
+  if(b.type==='disc'){const c=W(b.c);g.arc(c.x,c.y,b.R*SC,0,2*Math.PI);if(b.hr){const q=W(b.h);g.moveTo(q.x+b.hr*SC,q.y);g.arc(q.x,q.y,b.hr*SC,0,2*Math.PI,true);}}
+  else{b.pts.forEach((p,i)=>{const q=W(p);i?g.lineTo(q.x,q.y):g.moveTo(q.x,q.y);});g.closePath();}
+  g.fill('evenodd');g.stroke();
+  if(b.masses)b.masses.forEach(m=>{const q=W({x:m.x,y:0});g.beginPath();g.arc(q.x,q.y,m.r*SC,0,7);g.fill();g.stroke();});
+  if(b.type==='disc')line(g,W(b.c),W({x:b.c.x+b.R,y:b.c.y}),'#8792a5',1,[3,4]);
+  if($('showT').checked)[[trA,'#d9480f'],[trB,'#1864ab']].forEach(([t,c])=>{for(let i=1;i<t.length;i++){if(mag(sub(t[i],t[i-1]))>1)continue;g.globalAlpha=i/t.length*.6;line(g,toS(t[i-1],w,h),toS(t[i],w,h),c,2);}g.globalAlpha=1;});
+  const a=toS(s.A,w,h),bb=toS(s.B,w,h),o=toS(s.O,w,h),cm=W({x:0,y:0});
+  line(g,a,bb,'#7b2cbf',2,[7,5]);
+  line(g,{x:cm.x-7,y:cm.y},{x:cm.x+7,y:cm.y},'#000',2);line(g,{x:cm.x,y:cm.y-7},{x:cm.x,y:cm.y+7},'#000',2);g.fillStyle='#000';g.fillText('CM',cm.x+8,cm.y-6);
+  g.strokeStyle='#000';g.lineWidth=2;g.beginPath();g.arc(o.x,o.y,10,0,7);g.stroke();g.fillText('O (axis)',o.x-48,o.y+22);
+  if($('showP').checked){const p=toS(S.obs,w,h);line(g,p,bb,'#2b8a3e',1,[2,5]);dotAt(g,p,'#2b8a3e','P (ground)',7);}
+  if($('showV').checked){
+    const k=.2,end=(p,v)=>({x:p.x+v.x*SC*k,y:p.y-v.y*SC*k});
+    arrow(g,a,end(a,s.vA),'#d9480f','vA');arrow(g,bb,end(bb,s.vB),'#1864ab','vB');arrow(g,bb,end(bb,s.vr),'#7b2cbf','vB/A');
+  }
+  dotAt(g,a,'#d9480f','A');dotAt(g,bb,'#1864ab','B');
+  g.fillStyle='#5d6878';g.font='12px system-ui';g.fillText('Grid: 1 m   Arrows: 1 m/s = 0.2 m   t = '+S.t.toFixed(2)+' s',10,h-10);
+}
+function drawRel(s){
+  const{g,w,h}=fit(rl);g.clearRect(0,0,w,h);g.font='12px system-ui';
+  const c={x:w/2,y:h/2},R=Math.min(w,h)*.3,k=s.d>1e-4?R/s.d:0;
+  line(g,{x:0,y:c.y},{x:w,y:c.y},'#dde1e8');line(g,{x:c.x,y:0},{x:c.x,y:h},'#dde1e8');
+  dotAt(g,c,'#d9480f','A',6);
+  if(!k)return;
+  const b={x:c.x+s.r.x*k,y:c.y-s.r.y*k};
+  g.strokeStyle='#aab';g.setLineDash([4,4]);g.beginPath();g.arc(c.x,c.y,R,0,7);g.stroke();g.setLineDash([]);
+  line(g,c,b,'#7b2cbf',2);
+  const m=mag(s.vr);if(m>1e-6){const L=Math.min(45,8+m*4);arrow(g,b,{x:b.x+s.vr.x/m*L,y:b.y-s.vr.y/m*L},'#7b2cbf','vB/A');}
+  dotAt(g,b,'#1864ab','B',6);
+  g.fillStyle='#5d6878';g.fillText('radius d = '+s.d.toFixed(3)+' m',8,h-8);
+}
+function drawGraph(){
+  const{g,w,h}=fit(gr);g.clearRect(0,0,w,h);g.font='11px system-ui';g.fillStyle='#5d6878';
+  if(hist.length<2){g.fillText('Press Play or Step to plot.',50,h/2);return;}
+  const t1=hist[hist.length-1].t,t0=Math.max(hist[0].t,t1-8);
+  const v=hist.filter(p=>p.t>=t0);let lo=Math.min(...v.map(p=>p.a)),hi=Math.max(...v.map(p=>p.a));
+  if(hi-lo<20){const m=(hi+lo)/2;lo=m-10;hi=m+10;}
+  const X=t=>50+(t-t0)/Math.max(8,t1-t0)*(w-60),Y=a=>h-20-(a-lo)/(hi-lo)*(h-30);
+  line(g,{x:50,y:10},{x:50,y:h-20},'#99a');line(g,{x:50,y:h-20},{x:w-10,y:h-20},'#99a');
+  g.fillText(hi.toFixed(0)+'°',4,14);g.fillText(lo.toFixed(0)+'°',4,h-20);g.fillText(t0.toFixed(1)+' s',50,h-6);g.fillText((t0+8).toFixed(1)+' s',w-45,h-6);
+  g.strokeStyle='#7b2cbf';g.lineWidth=2;g.beginPath();v.forEach((p,i)=>i?g.lineTo(X(p.t),Y(p.a)):g.moveTo(X(p.t),Y(p.a)));g.stroke();
+}
+const f=(x,n=3)=>x===null?'undefined':(Math.abs(x)<5e-4?0:x).toFixed(n);
+const V=v=>'('+f(v.x,2)+', '+f(v.y,2)+')';
+function readout(s){
+  $('res').textContent=s.wBA===null?'undefined':f(s.wBA)+' rad/s';
+  $('resNote').textContent=s.wBA===null?'A and B coincide (d = 0). Move one of them.':Math.abs(s.wBA)<5e-4?'Not rotating.':(s.wBA>0?'Counter-clockwise':'Clockwise')+', equal to the body ω.';
+  const rows=[['Body ω',f(S.w)+' rad/s'],['r = B − A (m)',V(s.r)],['d = |r| (m)',f(s.d)],['vA (m/s)',V(s.vA)],['vB (m/s)',V(s.vB)],['vB/A = vB − vA (m/s)',V(s.vr)],['|vB/A| (m/s)',f(mag(s.vr))],['|ω| d (check)',f(Math.abs(S.w)*s.d)],['r · vB/A (should be 0)',f(dot(s.r,s.vr))],['(r × vB/A) / d²',f(s.wBA)],['Slope of angle AB (numerical)',f(s.num)],['ω of A relative to B',f(angVel({x:-s.r.x,y:-s.r.y},{x:-s.vr.x,y:-s.vr.y}))],['aB/A (m/s²)',V(s.aRel)]];
+  if($('showP').checked)rows.push(['ω of B about ground point P',f(s.wP)]);
+  $('tbl').innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('');
+}
+function record(s){
+  if(s.d<1e-4)return;
+  let a=Math.atan2(s.r.y,s.r.x)*180/Math.PI;
+  if(hist.length){const p=hist[hist.length-1].a;a+=360*Math.round((p-a)/360);}
+  hist.push({t:S.t,a,w:S.w,wBA:s.wBA,d:s.d,vr:mag(s.vr)});if(hist.length>3000)hist.shift();
+  trA.push(s.A);trB.push(s.B);if(trA.length>150){trA.shift();trB.shift();}
+}
+const clearHist=()=>{hist=[];trA=[];trB=[];};
+function render(){const s=state();drawMain(s);drawRel(s);drawGraph();readout(s);}
+
+/* ---------- CONTROLS ---------- */
+function syncInputs(){
+  for(const k of['A','B','O']){for(const c of['x','y']){const e=$(k+c);if(document.activeElement!==e)e.value=+S[k][c].toFixed(2);}}
+  $('wR').value=S.w;if(document.activeElement!==$('wN'))$('wN').value=+S.w.toFixed(2);
+  $('rpm').textContent=(S.w*60/(2*Math.PI)).toFixed(1)+' rpm';$('alV').textContent=(+S.al).toFixed(1);
+}
+function randomPoint(){for(;;){const p={x:Math.random()*6-3,y:Math.random()*6-3},q=clampToBody(p,S.body);if(mag(sub(p,q))<1e-9)return p;}}
+function setBody(b){
+  S.body=b;S.O={x:0,y:0};S.pos={x:0,y:0};S.th=0;
+  S.A=clampToBody({x:1,y:-.2},b);S.B=clampToBody({x:-.8,y:.9},b);
+  if(mag(sub(S.A,S.B))<.3)S.B=clampToBody({x:-1.5,y:0},b);
+  document.querySelectorAll('#sym button,#asym button').forEach(e=>e.classList.toggle('on',e.textContent===b.name));
+  clearHist();syncInputs();
+}
+[['sym',SYM],['asym',ASYM]].forEach(([id,list])=>list.forEach(b=>{const e=document.createElement('button');e.textContent=b.name;e.onclick=()=>{setBody(b);render();};$(id).appendChild(e);}));
+/* moving the axis keeps the body where it is at that instant */
+function setAxis(p){const np=worldAt(p);S.O=p;S.pos=np;}
+function setPoint(k,p){const q=clampToBody(p,S.body);if(k==='O')setAxis(q);else S[k]=q;clearHist();}
+for(const k of['A','B','O'])for(const c of['x','y'])$(k+c).onchange=()=>{const x=parseFloat($(k+'x').value),y=parseFloat($(k+'y').value);if(isFinite(x)&&isFinite(y))setPoint(k,{x,y});document.activeElement.blur();syncInputs();render();};
+const setW=v=>{if(!isFinite(v))return;S.w=Math.max(-WMAX,Math.min(WMAX,v));syncInputs();render();};
+$('wR').oninput=e=>setW(+e.target.value);
+$('wN').onchange=e=>{e.target.blur();setW(parseFloat(e.target.value));syncInputs();};
+$('al').oninput=e=>{S.al=+e.target.value;syncInputs();render();};
+for(const c of['x','y'])$('v'+c).onchange=e=>{const v=Math.max(-3,Math.min(3,parseFloat(e.target.value)||0));e.target.value=v;S.v[c]=v;render();};
+$('play').onclick=()=>{S.run=!S.run;$('play').textContent=S.run?'Pause':'Play';};
+$('step').onclick=()=>{S.run=false;$('play').textContent='Play';if(!hist.length)record(state());advance(.05);wrap();record(state());syncInputs();render();};
+$('reset').onclick=()=>{S.t=0;S.w=1.5;S.al=0;$('al').value=0;S.v={x:0,y:0};$('vx').value=0;$('vy').value=0;S.obs={x:-3,y:-2.2};setBody(S.body);render();};
+$('spd').onchange=e=>S.spd=+e.target.value;
+$('swap').onclick=()=>{[S.A,S.B]=[S.B,S.A];clearHist();syncInputs();render();};
+$('rand').onclick=()=>{S.A=randomPoint();do S.B=randomPoint();while(mag(sub(S.A,S.B))<.5);clearHist();syncInputs();render();};
+$('atCM').onclick=()=>{S.O={x:0,y:0};S.pos={x:0,y:0};clearHist();syncInputs();render();};
+for(const id of['showV','showT','showP'])$(id).onchange=render;
+function save(url,name){const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();}
+$('png').onclick=()=>{const c=document.createElement('canvas');c.width=cv.width;c.height=cv.height;const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(cv,0,0);save(c.toDataURL('image/png'),'rigid_body.png');};
+$('csv').onclick=()=>{const rows=['time_s,angle_AB_deg,body_omega_rad_s,omega_B_rel_A_rad_s,d_m,v_B_rel_A_m_s'].concat(hist.map(p=>[p.t,p.a,p.w,p.wBA,p.d,p.vr].map(x=>x.toFixed(5)).join(',')));save(URL.createObjectURL(new Blob([rows.join('\n')],{type:'text/csv'})),'relative_omega.csv');};
+
+/* dragging */
+let drag=null;
+function mouse(e){const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left-r.width/2)/SC,y:-(e.clientY-r.top-r.height/2)/SC};}
+cv.onpointerdown=e=>{
+  const m=mouse(e),s=state(),c=[['A',s.A],['B',s.B],['O',s.O]];if($('showP').checked)c.push(['obs',S.obs]);
+  let best=18/SC;drag=null;for(const[k,p]of c){const d=mag(sub(m,p));if(d<best){best=d;drag=k;}}
+  if(drag)cv.setPointerCapture(e.pointerId);
+};
+cv.onpointermove=e=>{
+  if(!drag)return;const m=mouse(e);
+  if(drag==='obs')S.obs=m;
+  else{const th=S.th,local=add(rot(sub(m,S.pos),-th),S.O);setPoint(drag,local);}
+  syncInputs();render();
+};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+window.onresize=render;
+
+function wrap(){
+  const lx=cv.clientWidth/2/SC+1,ly=cv.clientHeight/2/SC+1;let j=false;
+  if(Math.abs(S.pos.x)>lx){S.pos.x=-Math.sign(S.pos.x)*lx;j=true;}
+  if(Math.abs(S.pos.y)>ly){S.pos.y=-Math.sign(S.pos.y)*ly;j=true;}
+  if(j){trA=[];trB=[];}
+}
+let last=null;
+function loop(ts){
+  const dt=last===null?0:Math.min(.05,(ts-last)/1000);last=ts;
+  if(S.run&&dt>0){advance(dt*S.spd);wrap();if(!drag)record(state());syncInputs();render();}
+  requestAnimationFrame(loop);
+}
+setBody(SYM[0]);render();requestAnimationFrame(loop);
+</script>
+</body>
+</html>

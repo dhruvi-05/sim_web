@@ -1138,6 +1138,83 @@ export const SIMULATIONS: Simulation[] = [
       "Zero parallax occurs only when the image needle tip coincides with the real inverted image.",
     ],
   },
+  {
+    id: "sim069", title: "Angular Momentum Collision Lab", slug: "angular-momentum-collision", category: "mechanics", status: "live",
+    file: "/sim-files/angular-momentum-collision.html", thumbnail: "/assets/thumbnails/angular-momentum-collision.png",
+    description: "Simulate a particle colliding perpendicularly with a free or hinged uniform rod on a smooth horizontal table and compare linear momentum, angular momentum, and kinetic energy about any axis.",
+    levels: [],
+    keywords: ["angular momentum", "collision", "rod", "hinge", "centre of percussion", "impulse", "restitution", "conservation", "mechanics"],
+    objectives: [
+      "Compare free and hinged rod collisions across elastic, partially elastic, and sticking cases.",
+      "Check conservation of angular momentum L about different fixed axes before and after impact.",
+      "Locate the centre of percussion where the hinge experiences zero impulse.",
+    ],
+    equations: [
+      { label: "Free rod collision", lines: ["J = (1 + e)u / (1/m + 1/M + d²/I)", "I = Mℓ² / 12,  ω = Jd / I"] },
+      { label: "Hinged rod & centre of percussion", lines: ["J = (1 + e)u / (1/m + b²/I_h)", "d = −ℓ² / (12h) ⇒ zero hinge impulse"] },
+    ],
+    observations: [
+      "For a free rod, angular momentum is conserved about every fixed axis.",
+      "For a hinged rod, angular momentum is conserved about the hinge axis, while linear momentum changes due to the hinge impulse.",
+    ],
+  },
+  {
+    id: "sim070", title: "Angular Momentum Simulator (2D)", slug: "angular-momentum-2d", category: "mechanics", status: "live",
+    file: "/sim-files/angular-momentum-2d.html", thumbnail: "/assets/thumbnails/angular-momentum-2d.png",
+    description: "Visualize angular momentum L = r × p, lever arm r⊥, and torque τ = r × F about any movable axis for straight-line, circular, elliptical, wavy, and projectile motion.",
+    levels: [],
+    keywords: ["angular momentum", "torque", "lever arm", "cross product", "orbit", "projectile", "kepler", "mechanics", "2d"],
+    objectives: [
+      "Drag the axis O to see how L and τ change for the same motion.",
+      "Observe that L stays constant in straight-line motion about any axis and in circular/elliptical motion about the force centre.",
+      "Verify that the slope of the L-versus-time graph equals the torque τ.",
+    ],
+    equations: [
+      { label: "Angular momentum & torque", lines: ["L = r × p = m(x v_y − y v_x)", "|L| = m v r⊥", "τ = r × F = dL / dt"] },
+    ],
+    observations: [
+      "Even when distance r changes continuously in straight-line motion, L stays constant because r⊥ is fixed.",
+      "In an elliptical orbit, L is constant about the focus but varies about the centre or the other focus.",
+    ],
+  },
+  {
+    id: "sim071", title: "Angular Velocity Simulator (2D)", slug: "angular-velocity-2d", category: "mechanics", status: "live",
+    file: "/sim-files/angular-velocity-2d.html", thumbnail: "/assets/thumbnails/angular-velocity-2d.png",
+    description: "Explore how angular velocity ω = v⊥ / r depends on the chosen axis O across straight-line, circular, elliptical, sine-wave, and projectile paths.",
+    levels: [],
+    keywords: ["angular velocity", "radial velocity", "transverse velocity", "projectile", "circle", "ellipse", "mechanics", "2d"],
+    objectives: [
+      "Decompose velocity into radial (v∥) and perpendicular (v⊥) components relative to axis O.",
+      "See how moving axis O changes the ω(t) graph and direction of rotation.",
+      "Compare ω about a chosen axis with the turning rate of the velocity vector in projectile motion.",
+    ],
+    equations: [
+      { label: "Angular velocity about axis O", lines: ["ω = v⊥ / r = (r × v) / r²", "v∥ = (r · v) / r"] },
+    ],
+    observations: [
+      "Only the component v⊥ perpendicular to r contributes to rotation about O.",
+      "For a point on a circle, ω about a point on the circumference is constant and equals v / (2R).",
+    ],
+  },
+  {
+    id: "sim072", title: "Relative Angular Velocity on a Rigid Body", slug: "relative-angular-velocity", category: "mechanics", status: "live",
+    file: "/sim-files/relative-angular-velocity.html", thumbnail: "/assets/thumbnails/relative-angular-velocity.png",
+    description: "Pick symmetric or asymmetric 2D rigid bodies, drag points A, B, and axis O, and verify that the relative angular velocity ω of B with respect to A always equals the body's ω.",
+    levels: [],
+    keywords: ["relative angular velocity", "rigid body", "planar motion", "rotation", "translation", "asymmetric body", "mechanics", "2d"],
+    objectives: [
+      "Test discs, rings, triangles, L-shapes, irregular plates, and unequal dumbbells under combined rotation and translation.",
+      "Compare the velocity of B relative to A with the angular velocity ω_B/A = (r × v_B/A) / d².",
+      "Contrast the body-fixed observer A with a ground-fixed observer P.",
+    ],
+    equations: [
+      { label: "Relative kinematics on a rigid body", lines: ["v_B/A = v_B − v_A = ω × r", "ω_B/A = (r_x v_y − r_y v_x) / d² = ω", "a_B/A = α × r − ω² r"] },
+    ],
+    observations: [
+      "Every pair of distinct points on a rigid body has the exact same relative angular velocity, independent of shape, axis position, or translation.",
+      "A ground-fixed observer P generally measures a different angular velocity for B than an observer fixed at A.",
+    ],
+  },
 
   // ─────────────────── COMING SOON (placeholders) ───────────────────
   // Titles below are standard-curriculum placeholders so the library has shape.

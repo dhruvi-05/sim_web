@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Angular Momentum Collision Lab</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:16px;font:14px/1.5 system-ui,Segoe UI,Arial,sans-serif;background:#f4f6f8;color:#17202a}
+main{max-width:1180px;margin:auto}
+h1{font-size:21px;margin:0 0 2px}
+h2{font-size:15px;margin:0 0 8px}
+.sub{color:#5b6773;margin:0 0 12px}
+.card{background:#fff;border:1px solid #dde3e9;border-radius:10px;padding:12px;margin-bottom:12px;min-width:0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:850px){.row,.two,.three{grid-template-columns:minmax(0,1fr)}}
+button{font:inherit;padding:6px 11px;border:1px solid #b9c4cf;border-radius:7px;background:#fff;color:inherit;cursor:pointer}
+button:hover{background:#eef4fb}
+button.on{background:#1d5fa8;border-color:#1d5fa8;color:#fff}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+label{display:block;margin-bottom:7px}
+label b{float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%}
+select,input[type=number]{font:inherit;padding:3px}
+input[type=number]{width:74px}
+canvas{display:block;width:100%}
+#view{height:520px;cursor:crosshair;border-radius:6px;background:#fbfcfd}
+.plot{height:180px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid #e4e9ee;padding:5px 8px;text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+tr.sel{background:#eaf3ff}
+.ok{color:#0a7a3d;font-weight:600}.no{color:#b3261e;font-weight:600}
+#msg{min-height:21px;color:#8a4b00;margin-top:6px}
+.note{color:#5b6773;font-size:13px}
+</style>
+</head>
+<body>
+<main>
+<h1>Angular Momentum Collision Lab</h1>
+<p class="sub">Top view of a smooth horizontal table. A particle moving at right angles to a uniform rod at rest collides with it.</p>
+
+<div class="card"><h2>Situations</h2><div class="btns" id="presets"></div><p class="note" id="about" style="margin:8px 0 0"></p></div>
+
+<div class="row">
+ <div class="card">
+  <canvas id="view"></canvas>
+  <div class="btns" style="margin-top:8px">
+   <button id="play">Play</button><button id="step">Step</button><button id="reset">Reset</button>
+   <label style="margin:0">Playback <select id="rate"><option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5" selected>0.5×</option><option value="1">1×</option></select></label>
+   <label style="margin:0"><input type="checkbox" id="follow"> camera follows centre of mass</label>
+   <label style="margin:0"><input type="checkbox" id="trail" checked> trails</label>
+   <button id="png">Save picture</button>
+  </div>
+  <div id="msg"></div>
+  <div class="note">Red dot: particle. Blue: rod. ◆ system centre of mass. ✚ selected axis (click the picture to place your own). ▲ hinge (drag it along the rod).</div>
+ </div>
+ <div class="card">
+  <h2>Parameters</h2>
+  <label>Particle mass m (kg) <b id="v_m"></b><input type="range" id="m" min="0.1" max="10" step="0.1"></label>
+  <label>Rod mass M (kg) <b id="v_M"></b><input type="range" id="M" min="0.1" max="10" step="0.1"></label>
+  <label>Rod length ℓ (m) <b id="v_L"></b><input type="range" id="L" min="1" max="4" step="0.1"></label>
+  <label>Particle speed u (m/s) <b id="v_u"></b><input type="range" id="u" min="0.5" max="6" step="0.1"></label>
+  <label>Coefficient of restitution e <b id="v_e"></b><input type="range" id="e" min="0" max="1" step="0.01"></label>
+  <label>Impact point d from rod centre <b id="v_d"></b><input type="range" id="d" min="-0.5" max="0.5" step="0.005"></label>
+  <label><input type="checkbox" id="hinged"> Rod is hinged (pivoted to the table)</label>
+  <label>Hinge position h from centre <b id="v_h"></b><input type="range" id="h" min="-0.5" max="0.5" step="0.005"></label>
+  <label>Exact hinge position (m) <input type="number" id="hm" step="0.05"></label>
+  <p class="note">Move the hinge by dragging ▲ along the rod in the picture, with the slider, or by typing a value.</p>
+  <p class="note">e = 0 is treated as the particle sticking to the rod.</p>
+ </div>
+</div>
+
+<div class="card">
+ <h2>Angular momentum and angular velocity about different axes</h2>
+ <p class="note">Every axis is perpendicular to the table and passes through a point fixed to the ground. x is measured along the rod's starting line from its starting centre. Values are just before and just after the first impact. Anticlockwise is positive. Click a row to select that axis.</p>
+ <div class="scroll"><table id="axes"></table></div>
+ <p style="margin:8px 0 0">Custom axis: x <input type="number" id="cx" step="0.1" value="-0.5"> m, y <input type="number" id="cy" step="0.1" value="-0.8"> m</p>
+</div>
+
+<div class="two">
+ <div class="card"><h2>Collision results</h2><div class="scroll"><table id="res"></table></div></div>
+ <div class="card"><h2>Live values</h2><div class="scroll"><table id="live"></table></div></div>
+</div>
+
+<div class="three">
+ <div class="card"><h2>L about selected axis (kg·m²/s)</h2><canvas class="plot" id="g1"></canvas></div>
+ <div class="card"><h2>System centre of mass position (m)</h2><canvas class="plot" id="g2"></canvas></div>
+ <div class="card"><h2>System centre of mass velocity (m/s)</h2><canvas class="plot" id="g3"></canvas></div>
+</div>
+
+<div class="card">
+ <h2>Physics used</h2>
+ <p><b>Impulse.</b> The rod is smooth, so the impulse J acts at right angles to it. Restitution applies to the velocities of the two points that touch: (separation speed) = e × (approach speed).</p>
+ <p><b>Free rod.</b> No external horizontal impulse, so linear momentum is conserved, and angular momentum is conserved about <i>every</i> fixed axis.<br>
+ J = (1+e)u / (1/m + 1/M + d²/I), where I = Mℓ²/12<br>
+ particle: v = u − J/m &nbsp; rod centre: V = J/M &nbsp; rod: ω = Jd/I<br>
+ If it sticks: ω = μud/(I + μd²), where μ = mM/(m+M). The pair spins about its own centre of mass, which moves at mu/(m+M).</p>
+ <p><b>Hinged rod.</b> With b = d − h (distance from hinge to impact) and I<sub>h</sub> = Mℓ²/12 + Mh²:<br>
+ J = (1+e)u / (1/m + b²/I<sub>h</sub>), &nbsp; ω = Jb/I<sub>h</sub>.<br>
+ The hinge can push on the rod, so linear momentum is generally not conserved. Angular momentum is conserved about the hinge axis. During the impact it is also unchanged about any point on the line of the hinge impulse (x = h). Afterwards the hinge keeps pulling along the rod, so L about other axes changes with time.</p>
+ <p><b>Centre of percussion.</b> If d = −ℓ²/(12h), the hinge gets no impulse.</p>
+ <p><b>Angular velocity and axis.</b> A rigid rod has one ω, the same about every parallel axis. A particle's angular velocity about a point is (r × v)/r², so it depends on the point and changes as the particle moves. It is undefined if the particle is at the point. Angular momentum of the rod about point P is I ω + M (r<sub>C</sub> − r<sub>P</sub>) × V.</p>
+ <p><b>Energy.</b> Kinetic energy is conserved only when e = 1. No friction or gravity acts in the plane of the table. The particle is a point and the rod has no thickness. Later repeat collisions are also simulated.</p>
+</div>
+</main>
+
+<script id="core">
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1];
+const axesOf=th=>({t:[Math.cos(th),Math.sin(th)],n:[-Math.sin(th),Math.cos(th)]});
+const rodI=p=>p.M*p.L*p.L/12;
+
+function init(p){
+  const D=0.8*p.L;
+  return {t:0,p:[p.d,-D],v:[0,p.u],C:[0,0],V:[0,0],th:0,w:0,side:-1,stuck:false,hits:0,halt:false};
+}
+/* rod centre position and velocity follow from the hinge */
+function pinRod(s,p){
+  const {t,n}=axesOf(s.th);
+  s.C=[p.h-p.h*t[0],-p.h*t[1]];
+  s.V=[-s.w*p.h*n[0],-s.w*p.h*n[1]];
+}
+function collide(s,p){
+  const {t,n}=axesOf(s.th);
+  const a=dot([s.p[0]-s.C[0],s.p[1]-s.C[1]],t);
+  const vrel=dot([s.v[0]-s.V[0],s.v[1]-s.V[1]],n)-s.w*a;
+  if(vrel*s.side>=0) return null;
+  const e=p.e;
+  let J,hingeJ=0;
+  if(p.hinged){
+    const b=a-p.h, Ih=rodI(p)+p.M*p.h*p.h;
+    J=-(1+e)*vrel/(1/p.m+b*b/Ih);      /* impulse on particle along n */
+    s.w-=J*b/Ih;
+    hingeJ=J*(1+p.M*p.h*b/Ih);         /* impulse from hinge on rod along n */
+  }else{
+    J=-(1+e)*vrel/(1/p.m+1/p.M+a*a/rodI(p));
+    s.V=[s.V[0]-J/p.M*n[0],s.V[1]-J/p.M*n[1]];
+    s.w-=J*a/rodI(p);
+  }
+  s.v=[s.v[0]+J/p.m*n[0],s.v[1]+J/p.m*n[1]];
+  if(p.hinged) pinRod(s,p);
+  s.hits++;
+  if(e===0){
+    s.stuck=true; s.a=a;
+    if(!p.hinged){
+      const f=p.m/(p.m+p.M);
+      s.G=[s.C[0]+f*(s.p[0]-s.C[0]),s.C[1]+f*(s.p[1]-s.C[1])];
+      s.Vg=[(p.M*s.V[0]+p.m*s.v[0])/(p.M+p.m),(p.M*s.V[1]+p.m*s.v[1])/(p.M+p.m)];
+    }
+  }
+  return {J:Math.abs(J),hingeJ:Math.abs(hingeJ),vrel:Math.abs(vrel),a};
+}
+function drift(s,p,dt){
+  const o={...s,t:s.t+dt,th:s.th+s.w*dt,p:[s.p[0]+s.v[0]*dt,s.p[1]+s.v[1]*dt]};
+  if(p.hinged) pinRod(o,p); else o.C=[s.C[0]+s.V[0]*dt,s.C[1]+s.V[1]*dt];
+  return o;
+}
+function driftStuck(s,p,dt){
+  s.t+=dt; s.th+=s.w*dt;
+  const {t,n}=axesOf(s.th);
+  if(p.hinged){
+    pinRod(s,p);
+    const b=s.a-p.h;
+    s.p=[p.h+b*t[0],b*t[1]];
+    s.v=[s.w*b*n[0],s.w*b*n[1]];
+  }else{
+    const f=p.m/(p.m+p.M);
+    s.G=[s.G[0]+s.Vg[0]*dt,s.G[1]+s.Vg[1]*dt];
+    s.C=[s.G[0]-f*s.a*t[0],s.G[1]-f*s.a*t[1]];
+    s.p=[s.C[0]+s.a*t[0],s.C[1]+s.a*t[1]];
+    s.V=[s.Vg[0]-f*s.a*s.w*n[0],s.Vg[1]-f*s.a*s.w*n[1]];
+    s.v=[s.V[0]+s.a*s.w*n[0],s.V[1]+s.a*s.w*n[1]];
+  }
+}
+const offset=s=>dot([s.p[0]-s.C[0],s.p[1]-s.C[1]],axesOf(s.th).n);
+/* advance one small step, locating any collision inside it */
+function advance(s,p,dt){
+  if(s.halt) return null;
+  if(s.stuck){driftStuck(s,p,dt);return null;}
+  let o=drift(s,p,dt);
+  if(offset(o)*s.side>0){Object.assign(s,o);return null;}
+  let lo=0,hi=dt;
+  for(let i=0;i<40;i++){const mid=(lo+hi)/2; if(offset(drift(s,p,mid))*s.side>0) lo=mid; else hi=mid;}
+  const c=drift(s,p,lo);
+  const a=dot([c.p[0]-c.C[0],c.p[1]-c.C[1]],axesOf(c.th).t);
+  if(Math.abs(a)>p.L/2+1e-6){ o.side=-s.side; Object.assign(s,o); return null; } /* passed round the end */
+  Object.assign(s,c);
+  const info=collide(s,p);
+  if(info){
+    /* many tiny rebounds mean the particle is now resting or sliding on the rod */
+    if(!s.stuck && (s.hits>25 || info.vrel<1e-3*p.u)) s.halt=true;
+    if(dt-lo>1e-12) { if(s.stuck) driftStuck(s,p,dt-lo); else Object.assign(s,drift(s,p,dt-lo)); }
+  } else Object.assign(s,drift(s,p,dt-lo));
+  return info;
+}
+function angMom(s,p,P){
+  const part=p.m*((s.p[0]-P[0])*s.v[1]-(s.p[1]-P[1])*s.v[0]);
+  const rod=p.M*((s.C[0]-P[0])*s.V[1]-(s.C[1]-P[1])*s.V[0])+rodI(p)*s.w;
+  return {part,rod,total:part+rod};
+}
+function particleOmega(s,P){
+  const x=s.p[0]-P[0],y=s.p[1]-P[1],r2=x*x+y*y;
+  return r2<1e-8?null:(x*s.v[1]-y*s.v[0])/r2;
+}
+function system(s,p){
+  const T=p.m+p.M, mix=(a,b)=>[(p.m*a[0]+p.M*b[0])/T,(p.m*a[1]+p.M*b[1])/T];
+  return {X:mix(s.p,s.C),V:mix(s.v,s.V),
+    mom:[p.m*s.v[0]+p.M*s.V[0],p.m*s.v[1]+p.M*s.V[1]],
+    KE:0.5*p.m*dot(s.v,s.v)+0.5*p.M*dot(s.V,s.V)+0.5*rodI(p)*s.w*s.w};
+}
+/* state just before and just after the first impact */
+function impact(p){
+  const b=init(p); b.t=0.8*p.L/p.u; b.p=[p.d,0];
+  const a={...b}; const info=collide(a,p);
+  return {before:b,after:a,info};
+}
+</script>
+
+<script>
+const $=id=>document.getElementById(id);
+const BASE={m:1,M:3,L:2,u:3,e:1,d:0.3,hinged:false,h:-0.5};  /* d and h are fractions of length */
+const PRESETS=[
+ ['Elastic (e = 1)',{},'Kinetic energy, linear momentum and angular momentum are all conserved.'],
+ ['Partially elastic',{e:0.5},'Momentum and angular momentum are conserved. Some kinetic energy is lost.'],
+ ['Sticks (e = 0)',{e:0},'The pair translates with its centre of mass and rotates about it.'],
+ ['Hits the centre',{d:0},'No torque about the rod centre, so the rod only translates.'],
+ ['Hits the end',{d:0.5},'The largest lever arm: compare ω with the other cases.'],
+ ['Particle stops dead',{d:0.25,e:7/12},'Here e = m(1/M + d²/I), so the particle is at rest after impact.'],
+ ['Repeat collision',{m:3,M:1,d:0.15,e:0.6},'A heavy particle can catch or be caught by the rotating rod again.'],
+ ['Hinged at end',{hinged:true,h:-0.5,d:0.4},'Linear momentum changes because of the hinge. L about the hinge is conserved.'],
+ ['Hinged at centre',{hinged:true,h:0,d:0.4},'The rod can only rotate. Its centre stays fixed.'],
+ ['Centre of percussion',{hinged:true,h:-0.5,d:1/6},'Impact at 2ℓ/3 from the hinge: the hinge gets no impulse.'],
+ ['Hinged and sticks',{hinged:true,h:-0.5,d:0.4,e:0},'The rod and particle rotate together about the hinge.']
+];
+let cfg={...BASE},P,S,IMP,playing=false,hist=[],trails=[],axisSel=0,last=null,clock=0;
+
+function params(){return {m:cfg.m,M:cfg.M,L:cfg.L,u:cfg.u,e:cfg.e,d:cfg.d*cfg.L,hinged:cfg.hinged,h:cfg.hinged?cfg.h*cfg.L:0};}
+function axisList(){
+  const L=P.L, list=[
+   ['Rod centre (start)',[0,0]],['Point of impact',[P.d,0]],
+   ['Left end',[-L/2,0]],['Right end',[L/2,0]],
+   ['System centre of mass at impact',[P.m*P.d/(P.m+P.M),0]]];
+  if(P.hinged) list.push(['Hinge',[P.h,0]]);
+  list.push(['Custom point',[+$('cx').value||0,+$('cy').value||0]]);
+  return list;
+}
+const selected=()=>{const l=axisList();return l[Math.min(axisSel,l.length-1)];};
+const f=(x,k=3)=>x===null?'undefined':(Math.abs(x)<5e-4?0:x).toFixed(k);
+const vec=v=>'('+f(v[0],2)+', '+f(v[1],2)+')';
+
+function syncUI(){
+  for(const k of ['m','M','L','u','e','d','h']) $(k).value=cfg[k];
+  $('v_m').textContent=cfg.m.toFixed(1); $('v_M').textContent=cfg.M.toFixed(1);
+  $('v_L').textContent=cfg.L.toFixed(1); $('v_u').textContent=cfg.u.toFixed(1);
+  $('v_e').textContent=cfg.e.toFixed(2);
+  $('v_d').textContent=(cfg.d*cfg.L).toFixed(2)+' m';
+  $('v_h').textContent=cfg.hinged?(cfg.h*cfg.L).toFixed(2)+' m':'off';
+  $('hinged').checked=cfg.hinged; $('h').disabled=$('hm').disabled=!cfg.hinged;
+  if(document.activeElement!==$('hm')) $('hm').value=cfg.hinged?(cfg.h*cfg.L).toFixed(2):'';
+}
+function reset(){
+  P=params(); S=init(P); IMP=impact(P); hist=[]; trails=[]; playing=false; clock=0;
+  $('play').textContent='Play'; $('msg').textContent='';
+  syncUI(); tables(); record(); render();
+}
+function tables(){
+  const list=axisList(); axisSel=Math.min(axisSel,list.length-1);
+  const {before:b,after:a,info}=IMP;
+  let h='<tr><th>Axis through</th><th>x, y (m)</th><th>ω rod before → after (rad/s)</th><th>ω particle before → after (rad/s)</th><th>L before</th><th>L after</th><th>L conserved?</th></tr>';
+  list.forEach(([name,Q],i)=>{
+    const Lb=angMom(b,P,Q).total, La=angMom(a,P,Q).total, ok=Math.abs(La-Lb)<1e-8;
+    h+=`<tr data-i="${i}" class="${i===axisSel?'sel':''}"><td>${name}</td><td>${vec(Q)}</td><td>0 → ${f(a.w)}</td><td>${f(particleOmega(b,Q))} → ${f(particleOmega(a,Q))}</td><td>${f(Lb)}</td><td>${f(La)}</td><td class="${ok?'ok':'no'}">${ok?'Yes':'No'}</td></tr>`;
+  });
+  $('axes').innerHTML=h;
+  const sb=system(b,P), sa=system(a,P);
+  const row=(n,x,y)=>`<tr><td>${n}</td><td>${x}</td><td>${y}</td></tr>`;
+  let r='<tr><th>Quantity</th><th>Before</th><th>After</th></tr>'
+   +row('Particle velocity (m/s)',vec(b.v),vec(a.v))
+   +row('Rod centre velocity (m/s)',vec(b.V),vec(a.V))
+   +row('Rod ω (rad/s)',f(b.w),f(a.w))
+   +row('System COM position at impact (m)',vec(sb.X),vec(sa.X))
+   +row('System COM velocity (m/s)',vec(sb.V),vec(sa.V))
+   +row('Linear momentum (kg·m/s)',vec(sb.mom),vec(sa.mom))
+   +row('Kinetic energy (J)',f(sb.KE),f(sa.KE))
+   +row('Impulse on particle (N·s)','—',f(info?info.J:0));
+  if(P.hinged) r+=row('Impulse from hinge (N·s)','—',f(info?info.hingeJ:0));
+  else if(Math.abs(a.w)>1e-9){
+    const x=-a.V[1]/a.w;
+    r+=row('Rod point at rest just after impact','—','x = '+f(x)+' m'+(Math.abs(x)>P.L/2?' (off the rod)':''));
+  }
+  $('res').innerHTML=r;
+}
+$('axes').onclick=ev=>{const tr=ev.target.closest('tr[data-i]'); if(tr){axisSel=+tr.dataset.i; retrace();}};
+function retrace(){tables(); hist=[]; record(); render();}
+function record(){
+  const Q=selected()[1], L=angMom(S,P,Q), c=system(S,P);
+  hist.push({t:S.t,a:L.total,b:L.part,c:L.rod,x:c.X[0],y:c.X[1],vx:c.V[0],vy:c.V[1]});
+  if(hist.length>3000) hist=hist.filter((_,i)=>i%2===0);
+}
+function live(){
+  const Q=selected()[1], L=angMom(S,P,Q), c=system(S,P);
+  const r=(n,v)=>`<tr><td>${n}</td><td>${v}</td></tr>`;
+  $('live').innerHTML=r('Time (s) / collisions',f(S.t,2)+' / '+S.hits)
+   +r('System COM position (m)',vec(c.X))+r('System COM velocity (m/s)',vec(c.V))
+   +r('Rod COM position (m)',vec(S.C))+r('Rod COM velocity (m/s)',vec(S.V))
+   +r('Particle position (m)',vec(S.p))+r('Particle velocity (m/s)',vec(S.v))
+   +r('Rod ω (rad/s), angle (°)',f(S.w)+', '+f(S.th*180/Math.PI,1))
+   +r('Particle ω about selected axis (rad/s)',f(particleOmega(S,Q)))
+   +r('L about selected axis: particle + rod',f(L.part)+' + '+f(L.rod))
+   +r('Total L about selected axis',f(L.total))+r('Kinetic energy (J)',f(c.KE));
+}
+function fit(cv){
+  const r=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;
+  if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r);}
+  const g=cv.getContext('2d'); g.setTransform(r,0,0,r,0,0); g.clearRect(0,0,w,h); return {g,w,h};
+}
+let cam={x:0,y:0,k:100};
+function render(){
+  const {g,w,h}=fit($('view'));
+  const c=system(S,P);
+  cam.k=Math.min(w,h)/(2.9*P.L);
+  cam.x=$('follow').checked?c.X[0]:0; cam.y=$('follow').checked?c.X[1]:0.35*P.L;
+  const X=x=>w/2+(x-cam.x)*cam.k, Y=y=>h/2-(y-cam.y)*cam.k;
+  g.strokeStyle='#e6ebf0'; g.lineWidth=1; g.fillStyle='#8a96a3'; g.font='11px system-ui';
+  const hx=w/2/cam.k, hy=h/2/cam.k;
+  for(let x=Math.ceil((cam.x-hx)*2)/2;x<=cam.x+hx;x+=0.5){g.beginPath();g.moveTo(X(x),0);g.lineTo(X(x),h);g.stroke(); if(x%1===0) g.fillText(x+' m',X(x)+2,h-4);}
+  for(let y=Math.ceil((cam.y-hy)*2)/2;y<=cam.y+hy;y+=0.5){g.beginPath();g.moveTo(0,Y(y));g.lineTo(w,Y(y));g.stroke(); if(y%1===0) g.fillText(y+' m',3,Y(y)-2);}
+  if($('trail').checked){
+    for(const [i,col] of [[0,'#e8a19c'],[1,'#9bbbe0'],[2,'#c2a5d8']]){
+      g.strokeStyle=col; g.lineWidth=1.5; g.beginPath();
+      trails.forEach((q,j)=>{j?g.lineTo(X(q[i][0]),Y(q[i][1])):g.moveTo(X(q[i][0]),Y(q[i][1]));}); g.stroke();
+    }
+  }
+  const {t}=axesOf(S.th);
+  g.strokeStyle='#1d5fa8'; g.lineWidth=8; g.lineCap='round'; g.beginPath();
+  g.moveTo(X(S.C[0]-t[0]*P.L/2),Y(S.C[1]-t[1]*P.L/2));
+  g.lineTo(X(S.C[0]+t[0]*P.L/2),Y(S.C[1]+t[1]*P.L/2)); g.stroke(); g.lineCap='butt';
+  const dotAt=(q,r,col)=>{g.fillStyle=col;g.beginPath();g.arc(X(q[0]),Y(q[1]),r,0,7);g.fill();};
+  dotAt(S.C,4,'#fff');
+  /* particle drawn just touching the near face; physics treats it as a point */
+  const n=axesOf(S.th).n, gap=10/cam.k*S.side;
+  const pd=[S.p[0]+n[0]*gap,S.p[1]+n[1]*gap];
+  dotAt(pd,7,'#c5362c');
+  const arrow=(q,v,col,label)=>{
+    const s=0.18*cam.k*P.L/2, dx=v[0]*s, dy=-v[1]*s, len=Math.hypot(dx,dy); if(len<3) return;
+    const x=X(q[0]),y=Y(q[1]),a=Math.atan2(dy,dx);
+    g.strokeStyle=g.fillStyle=col; g.lineWidth=2; g.beginPath(); g.moveTo(x,y); g.lineTo(x+dx,y+dy); g.stroke();
+    g.beginPath(); g.moveTo(x+dx,y+dy); g.lineTo(x+dx-8*Math.cos(a-.4),y+dy-8*Math.sin(a-.4)); g.lineTo(x+dx-8*Math.cos(a+.4),y+dy-8*Math.sin(a+.4)); g.fill();
+    g.font='12px system-ui'; g.fillText(label,x+dx+6,y+dy);
+  };
+  arrow(pd,S.v,'#c5362c','v'); arrow(S.C,S.V,'#1d5fa8','V'); arrow(c.X,c.V,'#6b2d91','V cm');
+  g.fillStyle='#6b2d91'; const gx=X(c.X[0]),gy=Y(c.X[1]);
+  g.beginPath(); g.moveTo(gx,gy-7);g.lineTo(gx+7,gy);g.lineTo(gx,gy+7);g.lineTo(gx-7,gy);g.fill();
+  if(P.hinged){g.fillStyle='#333';const x=X(P.h),y=Y(0);g.beginPath();g.moveTo(x,y);g.lineTo(x-8,y+14);g.lineTo(x+8,y+14);g.fill();
+    g.strokeStyle='#e08a00';g.lineWidth=2;g.beginPath();g.arc(x,y,11,0,7);g.stroke();}
+  const [name,Q]=selected();
+  g.strokeStyle='#0a7a3d'; g.lineWidth=2.5; g.beginPath();
+  g.moveTo(X(Q[0])-8,Y(Q[1]));g.lineTo(X(Q[0])+8,Y(Q[1]));g.moveTo(X(Q[0]),Y(Q[1])-8);g.lineTo(X(Q[0]),Y(Q[1])+8);g.stroke();
+  g.fillStyle='#17202a'; g.font='13px system-ui';
+  g.fillText('Axis: '+name,10,18); g.fillText(S.hits?'After collision':'Before collision',10,36);
+  live();
+  plot('g1',[['a','total','#17202a'],['b','particle','#c5362c'],['c','rod','#1d5fa8']]);
+  plot('g2',[['x','x','#1d5fa8'],['y','y','#c5362c']]);
+  plot('g3',[['vx','Vx','#1d5fa8'],['vy','Vy','#c5362c']]);
+}
+function plot(id,series){
+  const {g,w,h}=fit($(id));
+  let lo=0,hi=0; for(const q of hist) for(const [k] of series){lo=Math.min(lo,q[k]);hi=Math.max(hi,q[k]);}
+  if(hi-lo<0.1) hi=lo+1;
+  const pad=(hi-lo)*0.1; lo-=pad; hi+=pad;
+  const T=Math.max(hist[hist.length-1].t,1.6*P.L/P.u);
+  const X=t=>40+(w-48)*t/T, Y=v=>18+(h-34)*(hi-v)/(hi-lo);
+  g.strokeStyle='#cfd7df'; g.beginPath(); g.moveTo(40,18);g.lineTo(40,h-16);g.moveTo(40,Y(0));g.lineTo(w-8,Y(0));g.stroke();
+  g.fillStyle='#5b6773'; g.font='11px system-ui';
+  g.fillText((hi-pad).toFixed(2),2,Y(hi-pad)+4); g.fillText((lo+pad).toFixed(2),2,Y(lo+pad)+4);
+  g.fillText('time (s)  '+T.toFixed(1),w-80,h-3);
+  series.forEach(([k,name,col],i)=>{
+    g.strokeStyle=g.fillStyle=col; g.lineWidth=k==='a'?3:1.7; g.beginPath();
+    hist.forEach((q,j)=>{j?g.lineTo(X(q.t),Y(q[k])):g.moveTo(X(q.t),Y(q[k]));}); g.stroke();
+    g.fillText(name,48+i*60,11);
+  });
+}
+function tick(dt){
+  const n=Math.max(1,Math.ceil(dt/0.001));
+  for(let i=0;i<n;i++) advance(S,P,dt/n);
+  trails.push([S.p.slice(),S.C.slice(),system(S,P).X]);
+  if(trails.length>1500) trails.shift();
+  record();
+  if(S.halt) stop('Paused: the rebounds have become tiny or very frequent, so the particle is effectively sliding on the rod. This model stops here.');
+  else if(S.t>0.8*P.L/P.u+12 || Math.hypot(...system(S,P).X)>6*P.L) stop('End of run. Press Reset to replay.');
+}
+function stop(text){playing=false;$('play').textContent='Play';$('msg').textContent=text;}
+function loop(now){
+  if(playing){const dt=Math.min(0.05,last===null?0.016:(now-last)/1000); tick(dt*+$('rate').value); render();}
+  last=now; requestAnimationFrame(loop);
+}
+$('play').onclick=()=>{ if(S.halt) return; playing=!playing; $('play').textContent=playing?'Pause':'Play'; $('msg').textContent='';};
+$('step').onclick=()=>{playing=false;$('play').textContent='Play';tick(0.05);render();};
+$('reset').onclick=reset;
+$('follow').onchange=$('trail').onchange=()=>render();
+$('png').onclick=()=>{
+  const src=$('view'),c=document.createElement('canvas'); c.width=src.width;c.height=src.height;
+  const g=c.getContext('2d'); g.fillStyle='#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(src,0,0);
+  const a=document.createElement('a'); a.href=c.toDataURL('image/png'); a.download='collision.png'; a.click();
+};
+/* moving the hinge by hand: any change restarts the run */
+function setHinge(x){
+  const h=Math.max(-cfg.L/2,Math.min(cfg.L/2,Math.round(x*100)/100));
+  cfg.h=h/cfg.L; mark(null); reset();
+}
+const local=ev=>{const r=$('view').getBoundingClientRect();return [ev.clientX-r.left-r.width/2,ev.clientY-r.top-r.height/2];};
+function onHinge(ev){
+  if(!P.hinged) return false;
+  const [px,py]=local(ev);
+  return Math.hypot(px-(P.h-cam.x)*cam.k, py-(cam.y*cam.k)-6)<22;
+}
+let dragging=false,dragged=false;
+$('view').onpointerdown=ev=>{
+  dragged=false;
+  if(!onHinge(ev)) return;
+  dragging=dragged=true; $('view').setPointerCapture(ev.pointerId); $('view').style.cursor='grabbing'; ev.preventDefault();
+};
+$('view').onpointermove=ev=>{
+  if(dragging) setHinge(cam.x+local(ev)[0]/cam.k);
+  else $('view').style.cursor=onHinge(ev)?'grab':'crosshair';
+};
+$('view').onpointerup=$('view').onpointercancel=()=>{dragging=false;$('view').style.cursor='crosshair';};
+/* stop touch screens scrolling the page while the hinge is dragged */
+$('view').addEventListener('touchstart',ev=>{if(onHinge(ev.touches[0])) ev.preventDefault();},{passive:false});
+$('hm').onchange=ev=>{const x=parseFloat(ev.target.value); ev.target.blur(); if(isFinite(x)) setHinge(x); else syncUI();};
+$('view').onclick=ev=>{
+  if(dragged){dragged=false;return;}
+  const r=$('view').getBoundingClientRect();
+  $('cx').value=(cam.x+(ev.clientX-r.left-r.width/2)/cam.k).toFixed(2);
+  $('cy').value=(cam.y-(ev.clientY-r.top-r.height/2)/cam.k).toFixed(2);
+  axisSel=axisList().length-1; retrace();
+};
+$('cx').oninput=$('cy').oninput=()=>{axisSel=axisList().length-1; retrace();};
+for(const k of ['m','M','L','u','e','d','h']) $(k).oninput=ev=>{cfg[k]=+ev.target.value; mark(null); reset();};
+$('hinged').onchange=ev=>{cfg.hinged=ev.target.checked; mark(null); reset();};
+function mark(btn){[...$('presets').children].forEach(b=>b.classList.toggle('on',b===btn)); if(!btn) $('about').textContent='Custom settings.';}
+PRESETS.forEach(([name,over,text])=>{
+  const b=document.createElement('button'); b.textContent=name;
+  b.onclick=()=>{cfg={...BASE,...over}; mark(b); $('about').textContent=text; reset();};
+  $('presets').appendChild(b);
+});
+addEventListener('resize',()=>render());
+$('presets').firstChild.click();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

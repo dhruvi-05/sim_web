@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Angular Velocity Simulator</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:#0f172a;color:#e2e8f0;padding:12px}
+h1{font-size:20px;margin:0 0 10px}
+h3{font-size:13px;margin:0 0 8px;color:#93c5fd;text-transform:uppercase;letter-spacing:.05em}
+button{background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:7px;padding:7px 11px;cursor:pointer;font-size:14px}
+button:hover{border-color:#93c5fd}
+button.on{background:#2563eb;border-color:#60a5fa;color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}
+.layout{display:flex;gap:12px;align-items:flex-start}
+.main{flex:1;min-width:0}
+.side{width:320px}
+.card{background:#1e293b;border-radius:10px;padding:12px;margin-bottom:10px}
+canvas{width:100%;display:block;background:#020617;border-radius:10px;touch-action:none}
+#scene{height:56vh;min-height:340px;cursor:crosshair}
+#graph{height:200px;margin-top:10px}
+label{display:block;font-size:13px;margin:6px 0 2px}
+input[type=range]{width:100%}
+.pad{display:grid;grid-template-columns:repeat(3,48px);gap:5px;justify-content:center;margin:6px 0}
+table{width:100%;font-size:13px;border-collapse:collapse}
+td{padding:3px 0;border-bottom:1px solid #334155}
+td+td{text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:13px;line-height:1.5;color:#cbd5e1}
+.legend span{margin-right:12px;font-size:12px;white-space:nowrap}
+@media(max-width:850px){.layout{flex-direction:column}.side,.main{width:100%}}
+</style>
+</head>
+<body>
+<h1>Angular Velocity Simulator (2D)</h1>
+<div class="row" id="cases">
+  <button data-case="line">1. Straight line</button>
+  <button data-case="curve">2. Curved path</button>
+  <button data-case="proj">3. Projectile motion</button>
+</div>
+<div class="row" id="shapes">
+  <button data-shape="circle">Circle</button>
+  <button data-shape="ellipse">Ellipse</button>
+  <button data-shape="sine">Sine wave</button>
+</div>
+
+<div class="layout">
+<div class="main">
+  <canvas id="scene"></canvas>
+  <div class="row legend" style="margin-top:8px">
+    <span style="color:#4ade80">■ velocity v</span>
+    <span style="color:#f472b6">■ v⊥ (causes rotation)</span>
+    <span style="color:#94a3b8">■ v∥ (radial)</span>
+    <span style="color:#fbbf24">■ position vector r, angle θ</span>
+    <span style="color:#f87171">● axis O</span>
+  </div>
+  <div class="row">
+    <button id="play">▶ Play</button>
+    <button id="step">Step</button>
+    <button id="restart">⟲ Restart</button>
+    <button data-rate="0.25">0.25×</button>
+    <button data-rate="0.5">0.5×</button>
+    <button data-rate="1" class="on">1×</button>
+  </div>
+  <label>Time: <b id="tlabel"></b></label>
+  <input type="range" id="time" min="0" max="1000" value="0">
+  <canvas id="graph"></canvas>
+</div>
+
+<div class="side">
+  <div class="card">
+    <h3>Move axis of rotation</h3>
+    <div class="note">The axis passes through O, perpendicular to the screen. Use the buttons, arrow keys, or drag on the picture.</div>
+    <div class="pad">
+      <span></span><button data-move="0,1">↑</button><span></span>
+      <button data-move="-1,0">←</button><button id="home" title="Reset axis">⌂</button><button data-move="1,0">→</button>
+      <span></span><button data-move="0,-1">↓</button><span></span>
+    </div>
+    <div class="row" style="justify-content:center">
+      <button data-fine="0.2">Fine step</button>
+      <button data-fine="1" class="on">Normal step</button>
+    </div>
+    <div class="row" id="presets" style="justify-content:center"></div>
+  </div>
+  <div class="card">
+    <h3>Live values</h3>
+    <table id="values"></table>
+  </div>
+  <div class="card">
+    <h3>Settings</h3>
+    <div id="params"></div>
+  </div>
+  <div class="card">
+    <h3>Physics</h3>
+    <div class="note" id="explain"></div>
+  </div>
+</div>
+</div>
+
+<script>
+/*PHYSICS-START*/
+const RAD = Math.PI / 180;
+
+/* Position, velocity and acceleration of the object at time t (SI units) */
+function state(c, p, t) {
+  if (c === 'line') {
+    const cs = Math.cos(p.dir * RAD), sn = Math.sin(p.dir * RAD);
+    const s = p.v * (t - duration(c, p) / 2);
+    return { x: s * cs, y: p.off + s * sn, vx: p.v * cs, vy: p.v * sn, ax: 0, ay: 0 };
+  }
+  if (c === 'circle') {
+    const W = p.v / p.R, C = Math.cos(W * t), S = Math.sin(W * t);
+    return { x: p.R * C, y: p.R * S, vx: -p.R * W * S, vy: p.R * W * C,
+             ax: -p.R * W * W * C, ay: -p.R * W * W * S };
+  }
+  if (c === 'ellipse') {
+    const W = 2 * Math.PI / p.T, C = Math.cos(W * t), S = Math.sin(W * t);
+    return { x: p.a * C, y: p.b * S, vx: -p.a * W * S, vy: p.b * W * C,
+             ax: -p.a * W * W * C, ay: -p.b * W * W * S };
+  }
+  if (c === 'sine') {
+    const k = 2 * Math.PI / p.wl, x = -10 + p.vx * t;
+    return { x, y: p.A * Math.sin(k * x), vx: p.vx, vy: p.A * k * p.vx * Math.cos(k * x),
+             ax: 0, ay: -p.A * k * k * p.vx * p.vx * Math.sin(k * x) };
+  }
+  const ux = p.u * Math.cos(p.ang * RAD), uy = p.u * Math.sin(p.ang * RAD);
+  return { x: ux * t, y: p.h + uy * t - 0.5 * p.g * t * t, vx: ux, vy: uy - p.g * t, ax: 0, ay: -p.g };
+}
+
+function duration(c, p) {
+  if (c === 'line') return 20 / p.v;
+  if (c === 'circle') return 2 * Math.PI * p.R / p.v;
+  if (c === 'ellipse') return p.T;
+  if (c === 'sine') return 20 / p.vx;
+  const uy = p.u * Math.sin(p.ang * RAD);
+  return (uy + Math.sqrt(uy * uy + 2 * p.g * p.h)) / p.g;
+}
+
+/* Angular quantities about axis O. Counter-clockwise is positive. */
+function angular(s, O) {
+  const rx = s.x - O.x, ry = s.y - O.y;
+  const r2 = rx * rx + ry * ry, r = Math.sqrt(r2);
+  const v2 = s.vx * s.vx + s.vy * s.vy, v = Math.sqrt(v2);
+  const turn = v2 > 1e-12 ? (s.vx * s.ay - s.vy * s.ax) / v2 : 0; /* rate at which velocity direction turns */
+  if (r < 1e-6) {
+    /* Object is on the axis: r x v / r^2 is 0/0. The limit is (v x a)/(2 v^2). */
+    return { rx, ry, r: 0, v, theta: null, omega: turn / 2, vperp: 0, vpar: v, turn, onAxis: true };
+  }
+  const cross = rx * s.vy - ry * s.vx;
+  return { rx, ry, r, v, theta: Math.atan2(ry, rx), omega: cross / r2,
+           vperp: cross / r, vpar: (rx * s.vx + ry * s.vy) / r, turn, onAxis: false };
+}
+/*PHYSICS-END*/
+
+const $ = id => document.getElementById(id);
+const all = sel => document.querySelectorAll(sel);
+
+const P = {
+  line: { v: 4, dir: 0, off: 3 },
+  circle: { R: 5, v: 4 },
+  ellipse: { a: 7, b: 4, T: 8 },
+  sine: { A: 3, wl: 10, vx: 3 },
+  proj: { u: 20, ang: 45, g: 9.8, h: 0 }
+};
+const SLIDERS = {
+  line: [['v','Speed v (m/s)',1,10,.5],['dir','Direction (degrees)',-60,60,5],['off','Line height at midpoint (m)',-5,5,.5]],
+  circle: [['R','Radius R (m)',2,6,.5],['v','Speed v (m/s)',1,10,.5]],
+  ellipse: [['a','Semi-axis a (m)',3,9,.5],['b','Semi-axis b (m)',2,6,.5],['T','Period (s)',3,15,.5]],
+  sine: [['A','Amplitude (m)',.5,5,.5],['wl','Wavelength (m)',4,20,1],['vx','Horizontal speed (m/s)',1,8,.5]],
+  proj: [['u','Launch speed u (m/s)',5,30,1],['ang','Launch angle (degrees)',5,85,1],['h','Launch height (m)',0,20,1],['g','Gravity g (m/s²)',1.6,15,.1]]
+};
+const HOME = { line:{x:0,y:0}, circle:{x:0,y:0}, ellipse:{x:0,y:0}, sine:{x:0,y:-5}, proj:{x:0,y:0} };
+
+let mode = 'line', shape = 'circle', t = 0, playing = false, rate = 1, fine = 1, last = null;
+let O = { x: 0, y: 0 }, view = null, samples = [];
+const key = () => mode === 'curve' ? shape : mode;
+const par = () => P[key()];
+const T = () => duration(key(), par());
+
+function presets() {
+  const k = key(), p = par();
+  if (k === 'line') return [['Below the path',0,0],['On the path',0,p.off],['Above the path',0,p.off+3]];
+  if (k === 'circle') return [['Centre',0,0],['On the circle',p.R,0],['Inside',p.R/2,0],['Outside',p.R+3,0]];
+  if (k === 'ellipse') { const f = Math.sqrt(Math.abs(p.a*p.a - p.b*p.b));
+    return [['Centre',0,0],['Focus', p.a>=p.b?f:0, p.a>=p.b?0:f],['Outside',p.a+2,0]]; }
+  if (k === 'sine') return [['Below',0,-5],['Centre',0,0],['Above',0,5]];
+  const Tf = T(), top = Math.max(0, p.u*Math.sin(p.ang*RAD)/p.g), a = state('proj',p,top), end = state('proj',p,Tf);
+  return [['Launch point',0,p.h],['Below apex',a.x,0],['Apex',a.x,a.y],['Landing point',end.x,0]];
+}
+
+function bounds() {
+  if (mode === 'line') {
+    const ys = [state('line',P.line,0).y, state('line',P.line,T()).y];
+    return { x0:-11, x1:11, y0:Math.min(-7, ...ys.map(y=>y-1)), y1:Math.max(7, ...ys.map(y=>y+1)) };
+  }
+  if (mode !== 'proj') return { x0:-11, x1:11, y0:-7, y1:7 };
+  const p = par(), Tf = T();
+  const R = state('proj',p,Tf).x, H = state('proj',p,Math.max(0,p.u*Math.sin(p.ang*RAD)/p.g)).y;
+  const span = Math.max(R, H, 5), m = span * .12;
+  return { x0:-m, x1:R+m, y0:-m, y1:H+m };
+}
+
+function resize(c) {
+  const d = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== Math.round(w*d) || c.height !== Math.round(h*d)) { c.width = Math.round(w*d); c.height = Math.round(h*d); }
+  const g = c.getContext('2d'); g.setTransform(d,0,0,d,0,0); g.clearRect(0,0,w,h);
+  return { g, w, h };
+}
+
+/* Same scale on x and y so that angles are true */
+function makeView(w, h) {
+  const b = bounds(), s = Math.min(w/(b.x1-b.x0), h/(b.y1-b.y0));
+  const cx = (b.x0+b.x1)/2, cy = (b.y0+b.y1)/2;
+  return { s, X: x => w/2 + (x-cx)*s, Y: y => h/2 - (y-cy)*s,
+           inv: (px,py) => ({ x: cx + (px-w/2)/s, y: cy - (py-h/2)/s }) };
+}
+
+function line(g, x1,y1,x2,y2,color,width=1.5,dash=[]) {
+  g.strokeStyle=color; g.lineWidth=width; g.setLineDash(dash);
+  g.beginPath(); g.moveTo(x1,y1); g.lineTo(x2,y2); g.stroke(); g.setLineDash([]);
+}
+function arrow(g, x1,y1,x2,y2,color,label) {
+  const L = Math.hypot(x2-x1,y2-y1); if (L < 4) return;
+  const a = Math.atan2(y2-y1,x2-x1);
+  line(g,x1,y1,x2,y2,color,3);
+  g.fillStyle=color; g.beginPath(); g.moveTo(x2,y2);
+  g.lineTo(x2-10*Math.cos(a-.4), y2-10*Math.sin(a-.4));
+  g.lineTo(x2-10*Math.cos(a+.4), y2-10*Math.sin(a+.4)); g.fill();
+  if (label) g.fillText(label, x2+6, y2-6);
+}
+
+function drawScene() {
+  const { g, w, h } = resize($('scene'));
+  view = makeView(w,h);
+  const { X, Y, s:sc } = view, k = key(), p = par();
+  g.font = '12px system-ui';
+
+  const gs = [1,2,5,10,20,50].find(v => v*sc >= 35) || 100;
+  const a = view.inv(0,h), b = view.inv(w,0);
+  g.fillStyle = '#475569';
+  for (let x = Math.ceil(a.x/gs)*gs; x <= b.x; x += gs) { line(g,X(x),0,X(x),h,'#1e293b',1); g.fillText(+x.toFixed(1), X(x)+2, h-4); }
+  for (let y = Math.ceil(a.y/gs)*gs; y <= b.y; y += gs) { line(g,0,Y(y),w,Y(y),'#1e293b',1); g.fillText(+y.toFixed(1), 3, Y(y)-2); }
+  if (k === 'proj') line(g,0,Y(0),w,Y(0),'#854d0e',3);
+
+  g.strokeStyle='#38bdf8'; g.lineWidth=2; g.beginPath();
+  for (let i=0;i<=400;i++) { const q = state(k,p,T()*i/400); i ? g.lineTo(X(q.x),Y(q.y)) : g.moveTo(X(q.x),Y(q.y)); }
+  g.stroke();
+
+  const s = state(k,p,t), q = angular(s,O), ox = X(O.x), oy = Y(O.y), px = X(s.x), py = Y(s.y);
+  line(g,0,oy,w,oy,'#64748b',1,[6,5]); line(g,ox,0,ox,h,'#64748b',1,[6,5]);
+  g.fillStyle='#94a3b8'; g.fillText("x'", w-16, oy-5); g.fillText("y'", ox+5, 12);
+
+  if (!q.onAxis) {
+    line(g,ox,oy,px,py,'#fbbf24',2);
+    g.strokeStyle='#fbbf24'; g.beginPath(); g.arc(ox,oy,28,0,-q.theta, q.theta>0); g.stroke();
+    g.fillStyle='#fbbf24'; g.fillText('θ', ox+34*Math.cos(q.theta/2)-3, oy-34*Math.sin(q.theta/2)+4);
+    g.fillText('r', (ox+px)/2+5, (oy+py)/2-5);
+  }
+
+  /* one common arrow scale so that v, v⊥ and v∥ add correctly */
+  let vmax = 0; for (let i=0;i<=100;i++) { const z=state(k,p,T()*i/100); vmax=Math.max(vmax,Math.hypot(z.vx,z.vy)); }
+  const vs = Math.min(w,h)*.2/(vmax||1);
+  if (!q.onAxis) {
+    const ex = q.rx/q.r, ey = q.ry/q.r;
+    const par_x = px + q.vpar*ex*vs, par_y = py - q.vpar*ey*vs;
+    const per_x = px - q.vperp*ey*vs, per_y = py - q.vperp*ex*vs;
+    const tx = px + s.vx*vs, ty = py - s.vy*vs;
+    line(g,par_x,par_y,tx,ty,'#475569',1,[3,3]); line(g,per_x,per_y,tx,ty,'#475569',1,[3,3]);
+    arrow(g,px,py,par_x,par_y,'#94a3b8','v∥');
+    arrow(g,px,py,per_x,per_y,'#f472b6','v⊥');
+  }
+  arrow(g,px,py,px+s.vx*vs,py-s.vy*vs,'#4ade80','v');
+
+  g.fillStyle='#fff'; g.beginPath(); g.arc(px,py,7,0,7); g.fill();
+  g.fillStyle='#f87171'; g.beginPath(); g.arc(ox,oy,7,0,7); g.fill(); g.fillText('O', ox-16, oy+17);
+
+  g.font='bold 14px system-ui'; g.fillStyle='#e2e8f0';
+  const dirTxt = Math.abs(q.omega) < 5e-4 ? 'no rotation at this instant' : q.omega > 0 ? '↺ anticlockwise (+)' : '↻ clockwise (−)';
+  g.fillText(`ω = ${q.omega.toFixed(3)} rad/s   ${dirTxt}`, 12, 22);
+}
+
+function computeSamples() {
+  const k = key(), p = par();
+  samples = Array.from({length:801}, (_,i) => angular(state(k,p,T()*i/800),O));
+}
+
+function drawGraph() {
+  const { g, w, h } = resize($('graph'));
+  const showTurn = mode === 'proj';
+  const vals = samples.map(q => Math.abs(q.omega)).sort((a,b)=>a-b);
+  const peak = vals[vals.length-1];
+  let m = Math.min(peak, Math.max(4*vals[Math.floor(vals.length*.9)], .1));
+  if (showTurn) m = Math.max(m, ...samples.map(q => Math.abs(q.turn)));
+  m = (m || 1) * 1.15;
+  const L=48, R=10, top=24, bot=18;
+  const X = i => L + (w-L-R)*i/800, Y = v => top + (h-top-bot)*(1 - (v+m)/(2*m));
+  g.font='11px system-ui'; g.fillStyle='#94a3b8';
+  [m/1.15, 0, -m/1.15].forEach(v => { line(g,L,Y(v),w-R,Y(v), v?'#1e293b':'#475569',1); g.fillText(v.toFixed(2), 6, Y(v)+4); });
+  g.fillText('t = 0', L, h-5); g.fillText(T().toFixed(2)+' s', w-52, h-5);
+  g.save(); g.beginPath(); g.rect(L,top,w-L-R,h-top-bot); g.clip();
+  const plot = (f,color) => { g.strokeStyle=color; g.lineWidth=2; g.beginPath(); samples.forEach((q,i)=> i?g.lineTo(X(i),Y(f(q))):g.moveTo(X(i),Y(f(q)))); g.stroke(); };
+  if (showTurn) plot(q=>q.turn,'#a78bfa');
+  plot(q=>q.omega,'#f472b6');
+  g.restore();
+  const i = 800*t/T();
+  line(g,X(i),top,X(i),h-bot,'#e2e8f0',1);
+  g.fillStyle='#f472b6'; g.fillText('ω about O (rad/s) vs time', L, 14);
+  if (showTurn) { g.fillStyle='#a78bfa'; g.fillText('turning rate of v', L+160, 14); }
+  if (peak > m) { g.fillStyle='#fbbf24'; g.fillText('peak off scale: '+peak.toFixed(1), w-140, 14); }
+}
+
+function drawValues() {
+  const s = state(key(),par(),t), q = angular(s,O);
+  const rows = [
+    ['Axis O (x, y)', `(${O.x.toFixed(2)}, ${O.y.toFixed(2)}) m`],
+    ['Object (x, y)', `(${s.x.toFixed(2)}, ${s.y.toFixed(2)}) m`],
+    ['Speed v', q.v.toFixed(3)+' m/s'],
+    ['Distance r from axis', q.r.toFixed(3)+' m'],
+    ['Angle θ', q.theta === null ? 'undefined' : (q.theta/RAD).toFixed(1)+'°'],
+    ['v⊥ (+ is anticlockwise)', q.onAxis ? '0 (on axis)' : q.vperp.toFixed(3)+' m/s'],
+    ['v∥ (+ is moving away)', q.onAxis ? 'on axis' : q.vpar.toFixed(3)+' m/s'],
+    ['<b>Angular velocity ω</b>', '<b>'+q.omega.toFixed(4)+' rad/s</b>'],
+    ['Angular speed |ω|', Math.abs(q.omega).toFixed(4)+' rad/s']
+  ];
+  if (mode === 'proj') rows.push(['Turning rate of v', q.turn.toFixed(4)+' rad/s']);
+  $('values').innerHTML = rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('') +
+    (q.onAxis ? '<tr><td colspan="2" style="color:#fbbf24;text-align:left">Object is on the axis. θ is undefined here; ω shown is the limiting value.</td></tr>' : '');
+}
+
+const TEXT = {
+  line: `<b>ω = v⊥ / r = v·d / r²</b><br>d = perpendicular distance from O to the line. Even at constant velocity, ω changes because r changes. |ω| is largest (v/d) at the closest point. If O lies on the line, d = 0 and ω = 0 (θ jumps by 180° as the object passes O).`,
+  circle: `Circle at constant speed.<br>About the <b>centre</b>: ω = v/R, constant.<br>About a <b>point on the circle</b>: ω = v/2R, also constant (angle at centre is twice the angle at the circumference).<br>About other points ω varies, and can change sign if O is outside.`,
+  ellipse: `x = a cos Wt, y = b sin Wt, with W = 2π / period.<br>About the centre: ω = abW / r², fastest where r is smallest. This is <b>not</b> a planet orbit: a planet sweeps equal areas about a focus, while this path does so about the centre.`,
+  sine: `x increases uniformly and y = A sin(2πx/λ). ω depends on both where the object is and which way it is heading, so it can change sign.`,
+  proj: `x = u cosα·t, y = h + u sinα·t − ½gt²<br><b>ω about O = (x′v<sub>y</sub> − y′v<sub>x</sub>) / (x′² + y′²)</b>, where x′, y′ are measured from O.<br>About the launch point (start of motion): ω → −g cosα / 2u.<br><br><b>Turning rate of v</b> (purple) = −g u cosα / v². Its size is largest at the apex: g / (u cosα). It does not depend on where O is.`
+};
+
+function refresh() {
+  t = Math.min(t, T());
+  $('presets').innerHTML = '';
+  presets().forEach(([name,x,y]) => {
+    const b = document.createElement('button'); b.textContent = name;
+    b.onclick = () => { O = {x,y}; changed(); };
+    $('presets').appendChild(b);
+  });
+  changed();
+}
+function changed() { computeSamples(); draw(); }
+function draw() {
+  $('time').value = Math.round(1000*t/T());
+  $('tlabel').textContent = `${t.toFixed(2)} / ${T().toFixed(2)} s`;
+  $('play').textContent = playing ? '❚❚ Pause' : '▶ Play';
+  drawScene(); drawGraph(); drawValues();
+}
+
+function buildParams() {
+  $('params').innerHTML = '';
+  SLIDERS[key()].forEach(([id,name,min,max,step]) => {
+    const l = document.createElement('label'), i = document.createElement('input');
+    const show = () => l.textContent = `${name}: ${par()[id]}`;
+    i.type='range'; i.min=min; i.max=max; i.step=step; i.value=par()[id];
+    i.oninput = () => { par()[id] = +i.value; t = 0; playing = false; show(); if (mode==='proj' && id==='h') O = {x:0,y:+i.value}; refresh(); };
+    show(); $('params').append(l,i);
+  });
+}
+
+function select() {
+  t = 0; playing = false; O = {...HOME[key()]};
+  if (mode === 'proj') O = {x:0, y:P.proj.h};
+  all('[data-case]').forEach(b => b.classList.toggle('on', b.dataset.case === mode));
+  all('[data-shape]').forEach(b => b.classList.toggle('on', b.dataset.shape === shape));
+  $('shapes').style.display = mode === 'curve' ? 'flex' : 'none';
+  $('explain').innerHTML = TEXT[key()];
+  buildParams(); refresh();
+}
+
+function move(dx,dy) {
+  const b = bounds(), step = fine * (mode === 'proj' ? Math.max(1, Math.round((b.x1-b.x0)/40)) : .5);
+  O = { x: +(O.x + dx*step).toFixed(6), y: +(O.y + dy*step).toFixed(6) };
+  changed();
+}
+
+all('[data-case]').forEach(b => b.onclick = () => { mode = b.dataset.case; select(); });
+all('[data-shape]').forEach(b => b.onclick = () => { shape = b.dataset.shape; select(); });
+all('[data-move]').forEach(b => b.onclick = () => move(...b.dataset.move.split(',').map(Number)));
+all('[data-fine]').forEach(b => b.onclick = () => { fine = +b.dataset.fine; all('[data-fine]').forEach(x=>x.classList.toggle('on',x===b)); });
+all('[data-rate]').forEach(b => b.onclick = () => { rate = +b.dataset.rate; all('[data-rate]').forEach(x=>x.classList.toggle('on',x===b)); });
+$('home').onclick = () => { O = mode==='proj' ? {x:0,y:P.proj.h} : {...HOME[key()]}; changed(); };
+$('play').onclick = () => { if (!playing && t >= T()) t = 0; playing = !playing; last = null; draw(); };
+$('step').onclick = () => { playing = false; t = Math.min(T(), t + T()/50); draw(); };
+$('restart').onclick = () => { t = 0; playing = false; draw(); };
+$('time').oninput = e => { playing = false; t = T()*e.target.value/1000; draw(); };
+
+window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') return;
+  const d = {ArrowUp:[0,1],ArrowDown:[0,-1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+  if (d) { e.preventDefault(); move(...d); }
+});
+let dragging = false;
+function drag(e) {
+  const r = $('scene').getBoundingClientRect(), q = view.inv(e.clientX-r.left, e.clientY-r.top);
+  const snap = presets().find(([,x,y]) => Math.hypot(x-q.x,y-q.y)*view.s < 9);
+  O = snap ? {x:snap[1], y:snap[2]} : q; changed();
+}
+$('scene').onpointerdown = e => { dragging = true; $('scene').setPointerCapture(e.pointerId); drag(e); };
+$('scene').onpointermove = e => { if (dragging) drag(e); };
+$('scene').onpointerup = $('scene').onpointercancel = () => dragging = false;
+window.addEventListener('resize', draw);
+
+function loop(now) {
+  if (playing) {
+    if (last !== null) t += Math.min(.05,(now-last)/1000) * rate;
+    if (t >= T()) { t = T(); playing = false; }
+    draw();
+  }
+  last = now; requestAnimationFrame(loop);
+}
+select(); requestAnimationFrame(loop);
+</script>
+</body>
+</html>

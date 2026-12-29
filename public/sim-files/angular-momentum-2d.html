@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Angular Momentum Simulator</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--ink:#17202e;--mute:#5d6b7e;--line:#d9dfe8;--acc:#2456d6}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--ink);padding:16px}
+h1{font-size:1.35rem;margin:0 0 10px}
+h2{font-size:.85rem;margin:0 0 8px;color:var(--mute);text-transform:uppercase;letter-spacing:.05em}
+button{font:inherit;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px}
+@media(max-width:860px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+canvas{display:block;width:100%;touch-action:none}
+#world{cursor:crosshair}
+label{display:block;font-size:.85rem;margin-bottom:8px}
+input[type=range]{width:100%}
+input[type=number]{width:72px;font:inherit;padding:4px;border:1px solid var(--line);border-radius:6px}
+.pad{display:grid;grid-template-columns:repeat(3,48px);gap:4px;justify-content:center;margin-bottom:10px}
+.pad button{padding:8px 0}
+table{width:100%;border-collapse:collapse;font-size:.9rem}
+td{padding:3px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.big{font-size:1.25rem;font-weight:700;margin:6px 0}
+#note{font-size:.9rem;line-height:1.5}
+.key{display:flex;flex-wrap:wrap;font-size:.8rem;color:var(--mute);margin-top:6px}
+.key b{margin-right:12px;white-space:nowrap}
+</style>
+</head>
+<body>
+<h1>Angular Momentum Simulator (2D)</h1>
+<div class="row" id="cases">
+  <button data-c="line">1. Straight line</button>
+  <button data-c="circle">2. Circle</button>
+  <button data-c="ellipse">3. Ellipse (orbit)</button>
+  <button data-c="wave">4. Wavy curve</button>
+  <button data-c="proj">5. Projectile</button>
+</div>
+
+<div class="grid">
+<main>
+  <div class="card">
+    <canvas id="world"></canvas>
+    <div class="key">
+      <b style="color:#2456d6">→ r (from axis)</b><b style="color:#0a8a4a">→ p = mv</b><b style="color:#d9480f">→ F</b><b style="color:#8a3ffc">┄ r⊥ (lever arm)</b><b>✚ axis O (click or drag to move)</b>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row">
+      <button id="play">⏸ Pause</button><button id="step">Step ▸</button><button id="reset">↺ Restart</button>
+      <span>Speed</span>
+      <button data-s="0.25">¼×</button><button data-s="0.5">½×</button><button data-s="1" class="on">1×</button><button data-s="2">2×</button>
+    </div>
+    <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Time">
+  </div>
+  <div class="card"><h2>Angular momentum L vs time (kg·m²/s)</h2><canvas id="gL"></canvas></div>
+  <div class="card"><h2>Torque τ vs time (N·m), equal to the slope of the L graph</h2><canvas id="gT"></canvas></div>
+</main>
+
+<aside>
+  <div class="card">
+    <h2>Move the axis O</h2>
+    <div class="pad">
+      <span></span><button data-m="0,1" aria-label="Axis up">▲</button><span></span>
+      <button data-m="-1,0" aria-label="Axis left">◀</button><button id="home" aria-label="Reset axis">⌂</button><button data-m="1,0" aria-label="Axis right">▶</button>
+      <span></span><button data-m="0,-1" aria-label="Axis down">▼</button><span></span>
+    </div>
+    <div class="row">x <input type="number" id="ox" step="0.5"> y <input type="number" id="oy" step="0.5"> m</div>
+    <div class="row" id="presets"></div>
+  </div>
+  <div class="card">
+    <h2>Live values</h2>
+    <div class="big" id="Lbig"></div>
+    <div id="dir"></div>
+    <table id="vals"></table>
+  </div>
+  <div class="card"><h2>Settings</h2><div id="sliders"></div></div>
+  <div class="card"><h2>What to observe</h2><div id="note"></div></div>
+</aside>
+</div>
+
+<script id="physics">
+// SI units. x to the right, y up. Positive L and torque = anticlockwise (out of the screen).
+const G = 9.8;
+const rad = d => d * Math.PI / 180;
+
+const PHYS = {
+  line: {
+    duration: p => 24 / p.v,
+    state(p, t) {
+      const c = Math.cos(rad(p.ang)), s = Math.sin(rad(p.ang)), d = p.v * t - 12;
+      return {x: d * c, y: p.h + d * s, vx: p.v * c, vy: p.v * s, ax: 0, ay: 0};
+    }
+  },
+  circle: {
+    duration: p => 2 * Math.PI / p.w,
+    state(p, t) {
+      const th = p.w * t, c = Math.cos(th), s = Math.sin(th), R = p.R, w = p.w;
+      return {x: R * c, y: R * s, vx: -R * w * s, vy: R * w * c, ax: -R * w * w * c, ay: -R * w * w * s};
+    }
+  },
+  ellipse: {
+    // Inverse-square attraction to the focus at (0,0); mu = G*M of the central body.
+    duration: p => 2 * Math.PI * Math.sqrt(p.a ** 3 / p.mu),
+    state(p, t) {
+      const a = p.a, e = p.e, b = a * Math.sqrt(1 - e * e), n = Math.sqrt(p.mu / a ** 3);
+      const M = n * t;
+      let E = e > 0.8 ? Math.PI : M;
+      const Mm = ((M % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+      if (e <= 0.8) E = Mm; 
+      for (let i = 0; i < 40; i++) E -= (E - e * Math.sin(E) - Mm) / (1 - e * Math.cos(E));
+      const Edot = n / (1 - e * Math.cos(E));
+      const x = a * (Math.cos(E) - e), y = b * Math.sin(E);
+      const r3 = Math.hypot(x, y) ** 3;
+      return {x, y, vx: -a * Math.sin(E) * Edot, vy: b * Math.cos(E) * Edot, ax: -p.mu * x / r3, ay: -p.mu * y / r3};
+    }
+  },
+  wave: {
+    // y = A sin(kx) traced with constant horizontal velocity, so the net force is purely vertical.
+    duration: p => 24 / p.vx,
+    state(p, t) {
+      const x = -12 + p.vx * t, k = p.k, A = p.A;
+      return {x, y: A * Math.sin(k * x), vx: p.vx, vy: A * k * p.vx * Math.cos(k * x),
+              ax: 0, ay: -A * k * k * p.vx * p.vx * Math.sin(k * x)};
+    }
+  },
+  proj: {
+    // Level ground, no air resistance, launched from (0,0).
+    duration: p => 2 * p.u * Math.sin(rad(p.th)) / G,
+    state(p, t) {
+      const ux = p.u * Math.cos(rad(p.th)), uy = p.u * Math.sin(rad(p.th));
+      return {x: ux * t, y: uy * t - 0.5 * G * t * t, vx: ux, vy: uy - G * t, ax: 0, ay: -G};
+    }
+  }
+};
+
+// L = r x p and torque = r x F, both about the fixed point O = (ox, oy).
+function rotational(m, s, ox, oy) {
+  const rx = s.x - ox, ry = s.y - oy;
+  return {rx, ry, L: m * (rx * s.vy - ry * s.vx), tau: m * (rx * s.ay - ry * s.ax)};
+}
+</script>
+
+<script>
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const S = (k, label, min, max, step, val) => ({k, label, min, max, step, val});
+const MASS = S('m', 'Mass m (kg)', 0.5, 5, 0.5, 1);
+
+const CASES = {
+  line: {
+    sliders: [MASS, S('v', 'Speed v (m/s)', 1, 8, 0.5, 4), S('h', 'Height of line at x = 0 (m)', -5, 5, 0.5, 3), S('ang', 'Direction of motion (°)', -30, 30, 5, 0)],
+    home: () => [0, 0],
+    presets: p => [['Below line', 0, p.h - 4], ['On the line', 0, p.h], ['Above line', 0, p.h + 3]],
+    note: 'Constant velocity, so no force and no torque. <b>L stays constant about any fixed axis</b>, even though r keeps changing, because the perpendicular distance r⊥ from O to the line never changes: |L| = m v r⊥.<br><br>Put O <b>on the line</b>: L = 0. Move O to the <b>other side</b>: L changes sign.'
+  },
+  circle: {
+    sliders: [MASS, S('R', 'Radius R (m)', 2, 6, 0.5, 4), S('w', 'Angular speed ω (rad/s)', 0.5, 3, 0.25, 1)],
+    home: () => [0, 0],
+    presets: p => [['Centre', 0, 0], ['On circle', -p.R, 0], ['Outside', -p.R - 3, 0]],
+    note: 'Uniform circular motion. The force always points to the centre.<br><br>About the <b>centre</b>, F is along r, so τ = 0 and <b>L = mR²ω is constant</b>.<br><br>About <b>any other point</b> the same force has a torque, so L changes with time. From a point outside the circle, L even changes sign.'
+  },
+  ellipse: {
+    sliders: [MASS, S('a', 'Semi-major axis a (m)', 3, 7, 0.5, 6), S('e', 'Eccentricity e', 0, 0.8, 0.05, 0.6), S('mu', 'Central pull GM (m³/s²)', 20, 150, 10, 60)],
+    home: () => [0, 0],
+    presets: p => [['Focus (Sun)', 0, 0], ['Centre', -p.a * p.e, 0], ['Other focus', -2 * p.a * p.e, 0]],
+    note: 'A planet-like orbit under an inverse-square force directed to the focus (yellow dot).<br><br>About the <b>focus</b>, τ = 0 and <b>L is constant</b>: the planet moves fast when near and slow when far (Kepler\'s second law).<br><br>About the centre or the other focus, L is not constant (except when e = 0).'
+  },
+  wave: {
+    sliders: [MASS, S('vx', 'Horizontal velocity (m/s)', 1, 5, 0.5, 3), S('A', 'Amplitude A (m)', 1, 4, 0.5, 2.5), S('k', 'Wave number k (1/m)', 0.3, 1.2, 0.1, 0.6)],
+    home: () => [0, 0],
+    presets: () => [['Origin', 0, 0], ['Far below', 0, -6], ['Far above', 0, 6]],
+    note: 'A general curved path, y = A sin(kx), with constant horizontal velocity. The net force is vertical and changes with position.<br><br>Here <b>L is generally not constant</b>. Watch both graphs: when τ is positive L rises, when τ is negative L falls, and where τ = 0 the L curve is flat.'
+  },
+  proj: {
+    sliders: [MASS, S('u', 'Launch speed u (m/s)', 5, 20, 1, 14), S('th', 'Launch angle θ (°)', 15, 80, 5, 45)],
+    home: () => [0, 0],
+    presets: p => {
+      const T = PHYS.proj.duration(p), top = PHYS.proj.state(p, T / 2), end = PHYS.proj.state(p, T);
+      return [['Launch point', 0, 0], ['Landing point', end.x, 0], ['Below the apex', top.x, 0], ['Apex', top.x, top.y]];
+    },
+    note: 'Gravity is the only force. About the <b>launch point</b>: τ = −mg·x and <b>L = −½ m g u cosθ · t²</b> (clockwise, growing).<br><br>At the apex |L| = m u³ sin²θ cosθ / 2g. Just before landing it is 4 times that.<br><br>Move O and compare. Torque is zero when the object is directly above or below O.'
+  }
+};
+
+let cur = 'line', P = {}, O = [0, 0], t = 0, playing = true, speed = 1, T = 1;
+let series = [], scale = {}, view = {}, last = null;
+const world = $('#world');
+
+const fmt = (v, d = 2) => (Math.abs(v) < 0.5 * 10 ** -d ? 0 : v).toFixed(d);
+
+function fit(cv, h) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); cv.style.height = h + 'px';
+  }
+  const g = cv.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  return [g, w, h];
+}
+
+function choose(c) {
+  cur = c; P = {}; t = 0; playing = true;
+  CASES[c].sliders.forEach(s => P[s.k] = s.val);
+  O = CASES[c].home(P);
+  $$('#cases button').forEach(b => b.classList.toggle('on', b.dataset.c === c));
+  $('#sliders').innerHTML = '';
+  CASES[c].sliders.forEach(s => {
+    const l = document.createElement('label');
+    l.innerHTML = `${s.label}: <b>${s.val}</b><input type="range" min="${s.min}" max="${s.max}" step="${s.step}" value="${s.val}">`;
+    l.querySelector('input').oninput = e => {
+      P[s.k] = +e.target.value; l.querySelector('b').textContent = e.target.value;
+      t = 0; playing = true; recompute(); makePresets();
+    };
+    $('#sliders').appendChild(l);
+  });
+  $('#note').innerHTML = CASES[c].note;
+  makePresets(); recompute();
+}
+
+function makePresets() {
+  $('#presets').innerHTML = '';
+  CASES[cur].presets(P).forEach(([name, x, y]) => {
+    const b = document.createElement('button');
+    b.textContent = name; b.onclick = () => setAxis(x, y);
+    $('#presets').appendChild(b);
+  });
+}
+
+function setAxis(x, y) {
+  const lim = v => Math.max(-50, Math.min(50, v));
+  O = [lim(x), lim(y)]; recompute();
+}
+
+// Sample the whole motion once: used for graphs, view limits and arrow scales.
+function recompute() {
+  T = PHYS[cur].duration(P);
+  series = [];
+  let x0 = O[0], x1 = O[0], y0 = O[1], y1 = O[1], pm = 0, fm = 0, lm = 0, tm = 0;
+  for (let i = 0; i <= 600; i++) {
+    const s = PHYS[cur].state(P, T * i / 600), q = rotational(P.m, s, O[0], O[1]);
+    series.push({...s, L: q.L, tau: q.tau});
+    x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x); y0 = Math.min(y0, s.y); y1 = Math.max(y1, s.y);
+    pm = Math.max(pm, P.m * Math.hypot(s.vx, s.vy)); fm = Math.max(fm, P.m * Math.hypot(s.ax, s.ay));
+    lm = Math.max(lm, Math.abs(q.L)); tm = Math.max(tm, Math.abs(q.tau));
+  }
+  scale = {pm, fm, lm, tm};
+  view = {x0, x1, y0, y1};
+  if (document.activeElement !== $('#ox')) $('#ox').value = +O[0].toFixed(2);
+  if (document.activeElement !== $('#oy')) $('#oy').value = +O[1].toFixed(2);
+  draw();
+}
+
+let tx, ty, inv;
+function arrow(g, x1, y1, x2, y2, color, label) {
+  const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+  if (len < 3) return;
+  const a = Math.atan2(dy, dx), h = Math.min(11, len * 0.5);
+  g.strokeStyle = g.fillStyle = color; g.lineWidth = 2.5;
+  g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke();
+  g.beginPath(); g.moveTo(x2, y2);
+  g.lineTo(x2 - h * Math.cos(a - 0.42), y2 - h * Math.sin(a - 0.42));
+  g.lineTo(x2 - h * Math.cos(a + 0.42), y2 - h * Math.sin(a + 0.42));
+  g.fill();
+  g.font = 'bold 14px system-ui'; g.fillText(label, x2 + 6, y2 - 6);
+}
+const seg = (g, a, b, c, d) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); };
+const dot = (g, x, y, r, color) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
+
+function drawWorld() {
+  const [g, w, h] = fit(world, Math.max(320, Math.min(540, world.clientWidth * 0.66)));
+  // equal scale on both axes, so angles and perpendiculars look true
+  const k = Math.min((w - 70) / Math.max(view.x1 - view.x0, 4), (h - 70) / Math.max(view.y1 - view.y0, 4));
+  const cx = (view.x0 + view.x1) / 2, cy = (view.y0 + view.y1) / 2;
+  tx = x => w / 2 + (x - cx) * k; ty = y => h / 2 - (y - cy) * k;
+  inv = (px, py) => [cx + (px - w / 2) / k, cy - (py - h / 2) / k];
+
+  const stepG = k > 30 ? 1 : k > 12 ? 2 : 5;
+  const [lx, hy] = inv(0, 0), [hx, ly] = inv(w, h);
+  g.lineWidth = 1; g.font = '11px system-ui'; g.fillStyle = '#8a96a8';
+  for (let x = Math.ceil(lx / stepG) * stepG; x <= hx; x += stepG) {
+    g.strokeStyle = x === 0 ? '#b5bfce' : '#eaedf3'; seg(g, tx(x), 0, tx(x), h); g.fillText(x, tx(x) + 2, h - 3);
+  }
+  for (let y = Math.ceil(ly / stepG) * stepG; y <= hy; y += stepG) {
+    g.strokeStyle = y === 0 ? '#b5bfce' : '#eaedf3'; seg(g, 0, ty(y), w, ty(y)); g.fillText(y, 3, ty(y) - 2);
+  }
+
+  g.strokeStyle = '#7b8798'; g.lineWidth = 2; g.setLineDash([2, 4]); g.beginPath();
+  series.forEach((s, i) => i ? g.lineTo(tx(s.x), ty(s.y)) : g.moveTo(tx(s.x), ty(s.y)));
+  g.stroke(); g.setLineDash([]);
+  if (cur === 'ellipse') dot(g, tx(0), ty(0), 9, '#f2b705');
+
+  const s = PHYS[cur].state(P, t), q = rotational(P.m, s, O[0], O[1]);
+  const px = tx(s.x), py = ty(s.y), qx = tx(O[0]), qy = ty(O[1]);
+
+  // lever arm: foot of the perpendicular from O onto the line of momentum
+  const v = Math.hypot(s.vx, s.vy);
+  if (v > 1e-9) {
+    const ux = s.vx / v, uy = s.vy / v, d = -(q.rx * ux + q.ry * uy);
+    const fx = tx(s.x + d * ux), fy = ty(s.y + d * uy);
+    g.strokeStyle = '#9aa5b5'; g.lineWidth = 1; g.setLineDash([6, 5]);
+    seg(g, px - ux * 2000, py + uy * 2000, px + ux * 2000, py - uy * 2000);
+    g.strokeStyle = '#8a3ffc'; g.lineWidth = 2.5; seg(g, qx, qy, fx, fy); g.setLineDash([]);
+    const perp = Math.abs(q.L) / (P.m * v);
+    if (perp * k > 24) { g.fillStyle = '#8a3ffc'; g.font = 'bold 13px system-ui'; g.fillText('r⊥ = ' + fmt(perp) + ' m', (qx + fx) / 2 + 6, (qy + fy) / 2); }
+  }
+
+  const unit = Math.min(w, h) * 0.2;
+  arrow(g, qx, qy, px, py, '#2456d6', '');
+  if (Math.hypot(px - qx, py - qy) > 30) { g.font = 'bold 14px system-ui'; g.fillStyle = '#2456d6'; g.fillText('r', (px + qx) / 2 - 12, (py + qy) / 2 - 6); }
+  arrow(g, px, py, px + s.vx * P.m / scale.pm * unit, py - s.vy * P.m / scale.pm * unit, '#0a8a4a', 'p');
+  if (scale.fm > 0) arrow(g, px, py, px + s.ax * P.m / scale.fm * unit * 0.8, py - s.ay * P.m / scale.fm * unit * 0.8, '#d9480f', 'F');
+  dot(g, px, py, 9, '#17202e');
+
+  g.strokeStyle = '#c4122f'; g.lineWidth = 3; seg(g, qx - 9, qy, qx + 9, qy); seg(g, qx, qy - 9, qx, qy + 9);
+  g.fillStyle = '#c4122f'; g.font = 'bold 14px system-ui'; g.fillText('O', qx + 8, qy + 18);
+
+  // rotation-sense badge: size of the arc shows |L| relative to its maximum for this axis
+  const bx = w - 38, by = 38, zero = Math.abs(q.L) < 1e-6;
+  g.strokeStyle = g.fillStyle = '#17202e'; g.lineWidth = 2;
+  g.beginPath(); g.arc(bx, by, 11, 0, 7); g.stroke();
+  if (!zero) {
+    if (q.L > 0) dot(g, bx, by, 4, '#17202e');
+    else { seg(g, bx - 7, by - 7, bx + 7, by + 7); seg(g, bx - 7, by + 7, bx + 7, by - 7); }
+    const sweep = 0.4 + 4.6 * Math.abs(q.L) / scale.lm, dir = q.L > 0 ? -1 : 1, start = -Math.PI / 2, end = start + dir * sweep;
+    g.strokeStyle = '#8a3ffc'; g.lineWidth = 3; g.beginPath(); g.arc(bx, by, 22, start, end, dir < 0); g.stroke();
+    const ex = bx + 22 * Math.cos(end), ey = by + 22 * Math.sin(end), ta = end + dir * Math.PI / 2;
+    g.fillStyle = '#8a3ffc'; g.beginPath();
+    g.moveTo(ex + 8 * Math.cos(ta), ey + 8 * Math.sin(ta));
+    g.lineTo(ex + 5 * Math.cos(end), ey + 5 * Math.sin(end));
+    g.lineTo(ex - 5 * Math.cos(end), ey - 5 * Math.sin(end)); g.fill();
+  }
+
+  $('#Lbig').textContent = 'L = ' + fmt(q.L) + ' kg·m²/s';
+  $('#dir').textContent = zero ? 'Zero' : q.L > 0 ? '⊙ Out of screen (anticlockwise about O)' : '⊗ Into screen (clockwise about O)';
+  const rows = [['Time t', fmt(t) + ' s'], ['r = (x, y) from O', `(${fmt(q.rx)}, ${fmt(q.ry)}) m`],
+    ['p = (px, py)', `(${fmt(P.m * s.vx)}, ${fmt(P.m * s.vy)}) kg·m/s`],
+    ['L = x·py − y·px', fmt(q.L) + ' kg·m²/s'], ['Lever arm r⊥', v > 1e-9 ? fmt(Math.abs(q.L) / (P.m * v)) + ' m' : '–'],
+    ['τ = x·Fy − y·Fx', fmt(q.tau) + ' N·m']];
+  $('#vals').innerHTML = rows.map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('');
+}
+
+function drawGraph(cv, key, max, color) {
+  const [g, w, h] = fit(cv, 140);
+  const m = Math.max(max, 1) * 1.15, X = i => 48 + (w - 56) * i, Y = v => h / 2 - v / m * (h / 2 - 10);
+  g.strokeStyle = '#b5bfce'; g.lineWidth = 1; seg(g, 48, h / 2, w - 8, h / 2); seg(g, 48, 4, 48, h - 4);
+  g.fillStyle = '#5d6b7e'; g.font = '11px system-ui';
+  g.fillText(fmt(m / 1.15, 1), 2, Y(m / 1.15) + 4); g.fillText('0', 34, h / 2 + 4); g.fillText(fmt(-m / 1.15, 1), 2, Y(-m / 1.15) + 4);
+  g.strokeStyle = color; g.lineWidth = 2.5; g.beginPath();
+  series.forEach((s, i) => i ? g.lineTo(X(i / 600), Y(s[key])) : g.moveTo(X(0), Y(s[key])));
+  g.stroke();
+  const q = rotational(P.m, PHYS[cur].state(P, t), O[0], O[1]);
+  g.strokeStyle = '#17202e'; g.lineWidth = 1; seg(g, X(t / T), 4, X(t / T), h - 4);
+  dot(g, X(t / T), Y(q[key]), 5, color);
+}
+
+function draw() {
+  drawWorld();
+  drawGraph($('#gL'), 'L', scale.lm, '#8a3ffc');
+  drawGraph($('#gT'), 'tau', scale.tm, '#d9480f');
+  $('#scrub').value = Math.round(t / T * 1000);
+  $('#play').textContent = playing ? '⏸ Pause' : '▶ Play';
+}
+
+function loop(now) {
+  if (playing && last !== null) {
+    t += Math.min((now - last) / 1000, 0.05) * speed;
+    if (t > T) t = 0;
+    draw();
+  }
+  last = now;
+  requestAnimationFrame(loop);
+}
+
+$$('#cases button').forEach(b => b.onclick = () => choose(b.dataset.c));
+$$('[data-m]').forEach(b => b.onclick = () => { const [dx, dy] = b.dataset.m.split(',').map(Number); setAxis(O[0] + dx, O[1] + dy); });
+$('#home').onclick = () => setAxis(...CASES[cur].home(P));
+$('#ox').oninput = e => { if (e.target.value !== '' && isFinite(+e.target.value)) setAxis(+e.target.value, O[1]); };
+$('#oy').oninput = e => { if (e.target.value !== '' && isFinite(+e.target.value)) setAxis(O[0], +e.target.value); };
+$('#play').onclick = () => { playing = !playing; draw(); };
+$('#reset').onclick = () => { t = 0; draw(); };
+$('#step').onclick = () => { playing = false; t = t >= T ? 0 : Math.min(T, t + T / 40); draw(); };
+$('#scrub').oninput = e => { playing = false; t = T * e.target.value / 1000; draw(); };
+$$('[data-s]').forEach(b => b.onclick = () => { speed = +b.dataset.s; $$('[data-s]').forEach(x => x.classList.toggle('on', x === b)); });
+
+let dragging = false;
+const point = e => {
+  const r = world.getBoundingClientRect(), [x, y] = inv(e.clientX - r.left, e.clientY - r.top);
+  setAxis(Math.round(x * 2) / 2, Math.round(y * 2) / 2);   // snaps to 0.5 m
+};
+world.onpointerdown = e => { dragging = true; world.setPointerCapture(e.pointerId); point(e); };
+world.onpointermove = e => { if (dragging) point(e); };
+world.onpointerup = world.onpointercancel = () => dragging = false;
+window.onresize = draw;
+
+choose('line');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
