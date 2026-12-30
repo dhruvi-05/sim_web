@@ -1215,6 +1215,25 @@ export const SIMULATIONS: Simulation[] = [
       "A ground-fixed observer P generally measures a different angular velocity for B than an observer fixed at A.",
     ],
   },
+  {
+    id: "sim073", title: "Ohm's Law (resistance/cm)", slug: "ohms-law-resistance-per-cm", category: "current-electricity", status: "live",
+    file: "/sim-files/ohms-law-resistance-per-cm.html", thumbnail: "/assets/thumbnails/ohms-law-resistance-per-cm.png",
+    description: "Measure the potential difference V and current I across a resistance wire on a 3D lab bench, vary the rheostat and wire length, plot V vs I, and determine resistance per unit length (R/L).",
+    levels: [], recordsReadings: true,
+    keywords: ["ohm's law", "resistance per cm", "resistivity", "ammeter", "voltmeter", "rheostat", "current electricity", "3d lab"],
+    objectives: [
+      "Connect and read the DC supply, voltmeter, ammeter, and rheostat on a 3D laboratory bench.",
+      "Record V and I across multiple rheostat settings and wire lengths (L) with optional zero-error practice.",
+      "Plot V against I to find total resistance R and calculate resistance per centimetre (R/L).",
+    ],
+    equations: [
+      { label: "Ohm's law & resistance per unit length", lines: ["V = I R", "R = ρ L / A", "Resistance per cm = R / L (Ω/cm)"] },
+    ],
+    observations: [
+      "For a uniform wire at constant temperature, the V–I graph is a straight line passing through the origin.",
+      "Doubling the wire length L doubles the resistance R, keeping R/L constant for a given material and gauge.",
+    ],
+  },
 
   // ─────────────────── COMING SOON (placeholders) ───────────────────
   // Titles below are standard-curriculum placeholders so the library has shape.
